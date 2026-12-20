@@ -1,4 +1,4 @@
-import {addResortData} from "./resort.mjs";
+import {addResortData,refreshStatus} from "./schedule.mjs";
 import { stamp, send, readBody, rollOver, readDay, contribute } from "./board.mjs";
 
 const encoder = new TextEncoder();
@@ -80,6 +80,12 @@ async function serve(request, env) {
 }
 
 export default {
+  async scheduled(controller,env) {
+    // Ignore late triggers rather than issuing requests outside their window.
+    const now=Date.now();
+    if (Math.floor(controller.scheduledTime/300000)!==Math.floor(now/300000)) return;
+    await refreshStatus(env,now);
+  },
   async fetch(request, env) {
     try {
       return cors(await serve(request,env));

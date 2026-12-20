@@ -12,7 +12,7 @@ function refreshInfo(reset=false){
  $('.legend').innerHTML=state.tab==='map'&&state.mapMode==='lifts'?'':traffic?`<span>Quiet</span><b class="spectrum"></b><span>Busy</span>`:state.tab==='day'&&state.track?`<span class="drawkey"></span> ${sessionKey==='sample'?'Sample route':'Your track'}`:Object.entries(grades).filter(([k])=>state.layers[k]&&state.layers.trails).map(([k,v])=>`<span>${diff({level:k})}${v}</span>`).join('');
  $('#actions').innerHTML=traffic||r||state.tab==='day'&&state.track?iconBtn('back','x','Close selection','closemap'):'';
  $('#work').className=(state.open?'opened ':'')+state.tab+(r?' hasdetail':'');
- if(state.tab==='lifts')clockTick();
+ if(state.tab==='lifts'){let bar=$('.homeBar');if(bar)el.style.setProperty('--home-h',bar.offsetHeight+'px');if(timer)clockTick()}
  atlas.render()
 }
 function render(reset=false){header();refreshInfo(reset);clockTick()}
@@ -43,7 +43,7 @@ function search(){
 function searchResults(){
  const clean=s=>s.toLowerCase().replace(/[^a-z0-9]/g,'');
  $('#filters').innerHTML=['all','runs','lifts'].map(k=>btn('filter:'+k,k[0].toUpperCase()+k.slice(1),'',filter===k?'pick':'')).join('');
- let rows=[...mountain.trails,...liftByTraffic].filter(f=>(filter==='all'||(filter==='lifts')===isLift(f.id))&&clean(f.name+' '+f.side).includes(clean(query)));
+ let rows=[...mountain.trails,...liftByTraffic].filter(f=>(filter==='all'||(filter==='lifts')===isLift(f.id))&&(clean(f.name+' '+f.side).includes(clean(query))||isLift(f.id)&&Object.keys(liftIDs).some(alias=>liftIDs[alias]===f.id&&alias.includes(clean(query)))));
  rows.sort((a,b)=>Number(clean(b.name).startsWith(clean(query)))-Number(clean(a.name).startsWith(clean(query)))||Number(b.side===state.side)-Number(a.side===state.side)||a.name.localeCompare(b.name));
  $('#results').innerHTML=rows.map(f=>`<button class="dayRow" data-act="pick:${f.id}">${isLift(f.id)?ico('chair'):diff(f)}<span><strong>${esc(f.name)}</strong><small>${f.side} · ${isLift(f.id)?'Lift':grades[f.level]} · ${miles(f.lengthM)} mi</small></span>${ico('chevron-right',17)}</button>`).join('')||'<p>No matches. Try a shorter name.</p>'
 }
@@ -94,7 +94,7 @@ function timerModal(id){
 function clockTick(){
  let v=timer?dur(Math.max(0,Math.floor((Date.now()-timer.start)/1000))):'';
  let e=$('#lineClock');if(e)e.innerHTML=timer?btn('timer:'+timer.liftId,v,'timer','dark'):'';
- for(const el of $('.clock'))el.textContent=v
+ for(const el of document.querySelectorAll('.clock'))el.textContent=v
 }
 async function boarded(){
  if(!timer)return;let t=timer;timer=null;write('timer',null);hideModal();clockTick();

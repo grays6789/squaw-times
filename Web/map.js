@@ -20,7 +20,8 @@ const atlas=(()=>{
  function fit(path,zoomMax=.56){
    if(!path?.length)return;
    if(c&&(c.clientWidth!==w||c.clientHeight!==h))siz();
-   let xs=path.map(v=>v[0]),ys=path.map(v=>v[1]);let l=Math.min(...xs),r=Math.max(...xs),t=Math.max(...ys),b=Math.min(...ys);
+   let l=Infinity,r=-Infinity,t=-Infinity,b=Infinity;
+   for(const [x,y] of path){l=Math.min(l,x);r=Math.max(r,x);t=Math.max(t,y);b=Math.min(b,y)}
    lng=(l+r)/2;lat=(t+b)/2;pad();
    z=clamp(Math.min((w-78)/((r-l)*86200+1),Math.max(140,h+dy*2-108)/((t-b)*111195+1)),.102,zoomMax);invalidate();
  }
@@ -32,7 +33,7 @@ const atlas=(()=>{
  }
  function circle(x,y,r,col,border,line=1){g.fillStyle=col;g.beginPath();g.arc(x,y,r,0,Math.PI*2);g.fill();if(border){g.strokeStyle=border;g.lineWidth=line;g.stroke()}}
  function text(t,x,y,font,col,halo=0){g.textAlign='center';g.textBaseline='middle';g.font=font;if(halo){g.lineWidth=halo;g.strokeStyle='rgba(255,255,255,.94)';g.strokeText(t,x,y)}g.fillStyle=col;g.fillText(t,x,y)}
- function round(x,y,w,h,r,col){g.fillStyle=col;g.beginPath();g.roundRect(x,y,w,h,r);g.fill()}
+ function round(x,y,w,h,r,col){g.fillStyle=col;g.beginPath();if(g.roundRect)g.roundRect(x,y,w,h,r);else g.rect(x,y,w,h);g.fill()}
  function at(path,pct){
    let lengths=path.slice(1).map((p,i)=>Math.hypot(path[i][0]-p[0],path[i][1]-p[1])),d=lengths.reduce((a,b)=>a+b,0)*pct;
    for(let i=0;i<lengths.length;i++){if(lengths[i]>=d){let t=d/(lengths[i]||1);return path[i].map((p,j)=>p+(path[i+1][j]-p)*t)}d-=lengths[i]}return path[0]

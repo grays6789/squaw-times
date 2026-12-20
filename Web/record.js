@@ -42,7 +42,7 @@ async function viewTrack(key){
  source(true);navigateTrack(demoDay,'sample','Sample day');
  }else{
   const p=await dbEntry('get',key);if(!p?.length)throw Error('Day unavailable.');
-  const q=new SkiEngine(mountain,p).summary();source(false,SkiEngine.clock(q.start).date);navigateTrack(q,key,read('days',[]).find(d=>d.id===key)?.title||'Saved day');
+  const q=new SkiEngine(mountain,p).summary();source(false,SkiEngine.clock(q.start).date);navigateTrack(q,key,read('days',[]).find(d=>d.id===key)?.title||'Saved day');if(offline){localCount(q);sync()}
  }
  }catch(e){toast(e.message)}
 }
@@ -53,7 +53,7 @@ async function importTrack(data){
  if(!pts.some(p=>inMap([p.lng,p.lat])))throw Error('The file does not intersect the Tahoe map.');
  const q=new SkiEngine(mountain,pts).summary();
  if(q.points.length<2)throw Error('Not enough usable GPS fixes.');
- hideModal();source(false,SkiEngine.clock(q.start).date>today()?today():SkiEngine.clock(q.start).date);navigateTrack(q,'import-'+Date.now(),'Imported GPX');if(await saveRecord(true))toast('Saved privately on this device.');
+ hideModal();source(false,SkiEngine.clock(q.start).date>today()?today():SkiEngine.clock(q.start).date);navigateTrack(q,'import-'+Date.now(),'Imported GPX');if(await saveRecord(true)){localCount(q);if(offline)sync();toast('Saved privately on this device.')}
  }catch(e){toast('Import failed. '+e.message)}
 }
 function downloadGPX(){
@@ -81,9 +81,9 @@ function receive(point){
  if(Date.now()-lastSummary<900){clearTimeout(gpsTimer);gpsTimer=setTimeout(snapshot,950)}else snapshot()
 }
 function snapshot(){
- if(!engine)return;lastSummary=Date.now();state.track=engine.summary();if(typeof ownMeasurement==='function')ownMeasurement(state.track);
+ if(!engine)return;const previousWaits=state.track?.waits?.length||0;lastSummary=Date.now();state.track=engine.summary();if(typeof ownMeasurement==='function')ownMeasurement(state.track);
  if(Date.now()-lastSaveAt>15000)saveRecord(false);if(Date.now()-lastPush>=30000)submitTrack(state.track,false);
- if(state.tab==='day'||state.tab==='lifts'||state.sel?.startsWith('l-'))refreshInfo();else atlas.refresh()
+ if(state.tab==='day'||state.tab==='lifts'&&state.track.waits.length!==previousWaits||state.sel?.startsWith('l-')&&state.track.waits.length!==previousWaits)refreshInfo();else atlas.refresh()
 }
 async function submitTrack(q,force){
  if(!q||sessionKey==='sample'||!(shareWaits||shareHits)||offline)return;const sid=sessionKey;if(pending){if(!force)return;await pending;if(sid!==sessionKey||!shareWaits&&!shareHits)return;}

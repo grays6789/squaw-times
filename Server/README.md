@@ -4,7 +4,7 @@ This optional Cloudflare Worker lets a small group of iPhones contribute to the 
 
 ## Verify locally
 
-Use Node.js 24 or newer. From this directory run `node test.mjs`. The tests create a temporary in-memory SQLite database from the supplied migration, adapt the Worker database interface and check bearer authentication, app-origin preflight requests, privacy, daily and hourly counts, median waits, deduplication, opt-out and day rollover. Test credentials exist only in memory. This is a local integration test. Check the deployed service with consenting testers before relying on any field data.
+Use Node.js 24 or newer. From this directory run `node test.mjs`. The tests create a temporary in-memory SQLite database from both supplied migrations, adapt the Worker database interface and check bearer authentication, app-origin preflight requests, privacy, daily and hourly counts, median waits, deduplication, opt-out and day rollover. The scheduler tests use fake HTTP responses and exercise overlapping triggers, pre-opening checks, failure recovery and expiry. Test credentials exist only in memory. This is a local integration test. Check the deployed service with consenting testers before relying on any field data.
 
 ## Deploy the service
 
@@ -34,6 +34,18 @@ The service retains a pseudonymous day key, location IDs and hours, and the late
 This is a cooperative beta. A token verifies access to the group, not a physical ski visit. Results describe participating testers, not all resort guests. Neither rider telemetry nor a wait estimate establishes lift or trail access.
 
 [Cloudflare D1 migrations](https://developers.cloudflare.com/d1/reference/migrations/) · [Worker secrets](https://developers.cloudflare.com/workers/configuration/secrets/)
+
+## Automatic lift checks
+
+The Worker has a five-minute Cloudflare Cron Trigger. Once deployed, it checks the published [Liftie API](https://github.com/pirxpilot/liftie) for both Palisades and Alpine, even with all phones locked or closed. A third request goes to the authorized resort adapter only when configured. Each request carries an app identifier. The scheduler never forwards skier information, tester tokens or device headers. A provider refusal ends that attempt.
+
+The server and app share `../Web/hours.js`. Keep both directories together when deploying. The scheduler evaluates the window in Pacific time, starts three hours before the planned opening and runs through the planned close. For example, an 8:30 a.m. start gives a 5:30 a.m. first check. A 9 a.m. start gives a 6 a.m. first check. Outside the active season or window, the trigger exits without contacting any provider. Update the shared schedule as hours change and redeploy the Worker. A planned time alone never establishes a lift or trail opening.
+
+The D1 table `ski_status_feed` holds a single row per source. Each five-minute slot is claimed before fetching. Duplicate triggers and repeated app refreshes cannot multiply provider requests. A failed call retains the last useful observation with its original timestamp. Today's authenticated GET may include `palisadesReport` (resort records) and `palisades` or `alpine` (Liftie status records). Each Liftie record has `lifts.timestamp` in epoch milliseconds and `lifts.status` keyed by lift name. The server omits unavailable observations, observations at least 15 minutes old, records from other Tahoe dates and data outside the scheduled window. No status information appears on historical board reads. The app must retrieve the updated board to show new results.
+
+For an existing beta, run `npx wrangler@4 d1 migrations apply squaw-times-beta --remote` to install the second migration, then run `npx wrangler@4 deploy` to publish the schedule and Worker. Check the Cron Triggers section in the Cloudflare dashboard. Trigger updates may take time to propagate. Removing tester access alone does not stop the scheduler. To stop provider requests, set `"crons": []` under `triggers` and deploy again.
+
+[Cloudflare Cron Triggers](https://developers.cloudflare.com/workers/configuration/cron-triggers/)
 
 ## Optional Palisades report
 

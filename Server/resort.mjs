@@ -1,33 +1,102 @@
-import {send} from './board.mjs';
-// Optional licensed adapter. Do not forward visitor credentials or data upstream.
-let cache;
-export async function report(env,now){
-  if(!env.PALISADES_REPORT_URL?.startsWith("https://"))return [];
-  if(cache?.until>now)return cache.rows;
-  let rows=[];
-  try{
-    const res=await fetch(env.PALISADES_REPORT_URL,{
-      headers:{Accept:"application/json",...(env.PALISADES_REPORT_TOKEN?{Authorization:"Bearer "+env.PALISADES_REPORT_TOKEN}:{})},
-      redirect:"error",signal:AbortSignal.timeout(4500)
+import ids from "./ids.mjs";
+import {stamp} from "./board.mjs";
+
+const lifts = new Set(ids.lifts);
+const userAgent = "SquawTimes-Beta/1.0 (+https://github.com/grays6789/squaw-times)";
+const statuses = new Map([
+  ["open","open"], ["closed","closed"], ["hold","hold"], ["onhold","hold"],
+  ["windhold","hold"], ["scheduled","scheduled"], ["expected","scheduled"],
+  ["delayed","delayed"], ["delay","delayed"],
+]);
+
+// Requests originate from the scheduler. Never forward request headers,
+// locations, group tokens or board contents to either provider.
+async function fetchJSON(url, token) {
+  const headers = {"Accept":"application/json","User-Agent":userAgent};
+  if (token) headers.Authorization = "Bearer "+token;
+  try {
+    const res = await fetch(url, {
+      method:"GET", headers, redirect:"error", credentials:"omit",
+      signal:AbortSignal.timeout(7500)
     });
-    if(res.ok&&Number(res.headers.get("content-length")||0)<400000){
-      const body=await res.text();
-      const data=body.length<400000?JSON.parse(body):null;
-      if(Array.isArray(data?.lifts)){
-        rows=data.lifts.slice(0,100).filter(r=>typeof r?.id==='string'&&/^l-[a-z0-9-]{1,64}$/.test(r.id)
-          &&["open","closed","hold","delayed","scheduled"].includes(r.status)
-          &&Number.isSafeInteger(r.observedAt)&&r.observedAt>now-900000&&r.observedAt<=now+30000)
-          .map(({id,status,minutes,observedAt})=>({id,status,observedAt,
-             minutes:status==="open"&&Number.isInteger(minutes)&&minutes>=0&&minutes<=180?minutes:null}));
-      }
+    const limit = 512*1024;
+    if (!res.ok || Number(res.headers.get("Content-Length")) > limit || !res.body) {
+      await res.body?.cancel();
+      return null;
     }
-  }catch{/* Keep the independent community board available. */}
-  cache={until:now+60000,rows};
-  return rows;
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let n=0, text="";
+    while (true) {
+      const {done,value} = await reader.read();
+      if (done) break;
+      n+=value.byteLength;
+      if (n>limit) {await reader.cancel();return null;}
+      text+=decoder.decode(value,{stream:true});
+    }
+    return JSON.parse(text+decoder.decode());
+  } catch { return null; }
 }
-export async function addResortData(res,env,now,day){
- if(!res.ok||!env.PALISADES_REPORT_URL)return res;
- const data=await res.json();
- if(data.date===day)data.palisadesReport=await report(env,now);
- return send(data);
+
+function fresh(time,now) {
+  return Number.isSafeInteger(time) && time>now-15*60000 && time<=now+30000 &&
+    stamp(time).day===stamp(now).day;
+}
+
+export function licensedEndpoint(env) {
+  try {
+    const url=new URL(env.PALISADES_REPORT_URL);
+    return url.protocol==="https:" && !url.username && !url.password && !url.hash ? url.href : null;
+  } catch { return null; }
+}
+
+// Filter on both storage and retrieval. A cache read cannot renew an observation.
+export function cleanReport(input,now) {
+  if (!Array.isArray(input)) return [];
+  const seen=new Map();
+  for (const row of input.slice(0,100)) {
+    if (!row || !lifts.has(row.id) || !fresh(row.observedAt,now) ||
+        !["open","closed","hold","scheduled","delayed"].includes(row.status)) continue;
+    const {id,status,observedAt,minutes}=row;
+    const old=seen.get(id);
+    if (old && old.observedAt>observedAt) continue;
+    seen.set(id,{id,status,observedAt,
+      minutes:status==="open" && Number.isInteger(minutes) && minutes>=0 && minutes<=180 ? minutes : null
+    });
+  }
+  return Array.from(seen.values());
+}
+
+export async function report(env,now) {
+  const url=licensedEndpoint(env);
+  if (!url) return [];
+  const data=await fetchJSON(url,env.PALISADES_REPORT_TOKEN);
+  return cleanReport(data?.lifts,now);
+}
+
+function stampMs(value) {
+  if (typeof value!=="string" && typeof value!=="number") return NaN;
+  let time=Number(value);
+  if (!Number.isFinite(time)) time=Date.parse(value);
+  return time<1e11 ? time*1000 : time;
+}
+
+export function cleanLiftie(raw,now) {
+  const list=raw?.lifts, items=list?.status;
+  if (!items || Array.isArray(items) || typeof items!=="object") return null;
+  const timestamp=stampMs(list.timestamp??list.updated??raw.timestamp?.lifts??raw.timestamp??raw.updated??raw.lastUpdated);
+  if (!fresh(timestamp,now)) return null;
+  const status=Object.create(null);
+  for (const [name,value] of Object.entries(items).slice(0,100)) {
+    if (typeof value!=="string" || !/^[A-Za-z0-9][\p{L}\p{N} .,&()'’+/#-]{0,95}$/u.test(name) ||
+        Object.hasOwn(Object.prototype,name)) continue;
+    const word=statuses.get(value.toLowerCase().replace(/[\s_-]/g,""));
+    if (word) status[name]=word;
+  }
+  return Object.keys(status).length ? {lifts:{timestamp,status}} : null;
+}
+
+export async function liftie(side,now) {
+  if (side!=="palisades" && side!=="alpine") return null;
+  return cleanLiftie(await fetchJSON("https://liftie.info/api/resort/"+side),now);
 }

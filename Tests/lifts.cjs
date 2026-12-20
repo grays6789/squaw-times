@@ -1,7 +1,7 @@
 const test=require('node:test'),assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs'),path=require('node:path');
 function app(){
  const bag={},c=vm.createContext({window:{},location:{protocol:'file:'},localStorage:{getItem:k=>bag[k],setItem:(k,v)=>bag[k]=v},matchMedia:()=>({matches:true}),console});
- c.window=c;for(const file of ['data','icons','engine','board','feeds','panels','lifts']){
+ c.window=c;for(const file of ['data','icons','engine','hours','board','feeds','panels','lifts']){
   vm.runInContext(fs.readFileSync(path.resolve(__dirname,'../Web/'+file+'.js'),'utf8'),c);
  }
  return src=>vm.runInContext(src,c);
@@ -59,4 +59,52 @@ test('Authorized server adapter strips extras and drops stale data',async()=>{
   assert.equal(rows.length,2);assert.equal(rows[0].minutes,14);
   assert.equal(rows[1].minutes,null);assert.equal(rows[0].other,undefined)
  }finally{global.fetch=prior}
+});
+test('All preloaded lifts belong to one foldable zone per mountain',()=>{
+ const run=app();
+ assert.equal(run('new Set(mountain.lifts.map(l=>l.id)).size'),44);
+ assert.ok(run('mountain.lifts.every(l=>TahoeHours.zone(l.id))'));
+ assert.equal(run('mountain.lifts.filter(l=>TahoeHours.schedule(l.id,TahoeHours.windowAt())).length'),37);
+ run('globalThis.document={querySelector:()=>null}; globalThis.refreshInfo=()=>{}');
+ for(const [side,up,down] of [['Palisades',17,13],['Alpine',5,9]]){
+   run("state.side='"+side+"'");
+   const count=()=>run("liftList()").match(/data-lift=/g)?.length||0;
+   assert.equal(count(),up+down);
+   run("toggleSection('upper')");
+   assert.equal(count(),down);
+   assert.match(run('liftList()'),/aria-expanded="false" aria-controls="zone-upper"/);
+   run("toggleSection('lower')");
+   assert.equal(count(),0);
+   run("toggleSection('upper')");
+   assert.equal(count(),up);
+   assert.ok(run("read('folded-v1',{})[sectionKey('lower')]"));
+ }
+});
+test('Status starts three hours early in Tahoe, including weekends, holiday and DST',()=>{
+ const run=app(), active=d=>run("TahoeHours.windowAt(Date.parse('"+d+":00Z')).active");
+ for(const [start,hour] of [['2027-01-12',14],['2027-03-16',13]]){
+   assert.equal(active(start+'T'+(hour-1)+':59'),false);
+   assert.equal(active(start+'T'+hour+':00'),true);
+ }
+ for(const day of ['2027-01-09','2026-12-25']){
+   assert.equal(active(day+'T13:29'),false);
+   assert.equal(active(day+'T13:30'),true);
+ }
+ assert.equal(active('2027-01-13T00:00'),true);
+ assert.equal(active('2027-01-13T00:05'),false);
+ assert.equal(active('2027-07-17T19:00'),false);
+});
+test('Warm launch, expired reports, partial updates and prevention of duplicate checks',async()=>{
+ const run=app();
+ run(`let fakeTime=Date.parse('2027-01-12T14:00:00Z');Date.now=()=>fakeTime;
+ state.day=today();globalThis.refreshInfo=()=>{};
+ const value={palisades:{timestamp:{lifts:fakeTime},lifts:{status:{'KT-22 Express':'open'}}}};
+ updateOperations(value); remote={};restoreOperations();`);
+ assert.equal(run("remote['l-kt-22'].status"),'open');
+ await run('syncResort()');
+ assert.equal(run('resortStarted===fakeTime'),true);
+ run("fakeTime+=300000;updateOperations({});");
+ assert.equal(run("remote['l-kt-22'].status"),'open');
+ run("fakeTime+=600000;restoreOperations()");
+ assert.equal(run("Object.keys(remote).length"),0);
 });

@@ -1,0 +1,106 @@
+// Only loaded into the disposable Simulator copy before boot.js.
+// Exercise the actual page, including native events, without starting location services.
+(() => {
+  'use strict';
+  const find = selector => document.querySelector(selector);
+  const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
+  const action = name => '[data-act="' + name + '"]';
+  const selected = tab => find('#mobile ' + action('tab:' + tab) + '[aria-pressed="true"]');
+  const title = () => find('#info h1')?.textContent.trim();
+  const steps = [];
+  let failure, recorder;
+  window.addEventListener('error', e => {
+    failure ||= e.message + ' at ' + e.filename?.split('/').pop() + ':' + e.lineno;
+  });
+  window.addEventListener('unhandledrejection', e => { failure ||= String(e.reason); });
+  window.addEventListener('squaw-state', e => { recorder = e.detail; });
+
+  async function until(label, check, limit = 6000) {
+    const end = Date.now() + limit;
+    while (Date.now() < end) {
+      if (failure) throw new Error(failure);
+      const result = check();
+      if (result) return result;
+      await delay(75);
+    }
+    throw new Error('Timed out waiting for ' + label);
+  }
+
+  async function click(selector) {
+    const target = await until('a tappable ' + selector, () => {
+      const button = find(selector);
+      if (!button || button.disabled) return;
+      button.scrollIntoView({ block: 'center', inline: 'nearest' });
+      const box = button.getBoundingClientRect();
+      if (!box.width || !box.height) return;
+      const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+      if (hit && button.contains(hit)) return button;
+    });
+    target.click();
+    await delay(100);
+  }
+
+  async function tab(name) {
+    await click('#mobile ' + action('tab:' + name));
+    await until(name + ' selected', () => selected(name));
+  }
+
+  async function run() {
+    await until('Lifts on launch', () => selected('lifts') && title() === 'Lifts', 15000);
+    if (!recorder) window.SquawNative.latest();
+    await until('Swift recorder state', () => recorder?.status === 'idle');
+    steps.push('Lifts and live Swift bridge');
+
+    for (const section of ['upper', 'lower']) {
+      const label = section + ' mountain';
+      const selector = action('section:' + section);
+      const expanded = () => find(selector)?.getAttribute('aria-expanded');
+      const rows = () => find('#zone-' + section + ' [data-lift]')?.offsetHeight;
+      await until(label, () => find(selector)?.textContent.toLowerCase().includes(label)
+        && expanded() === 'true' && rows());
+      await click(selector);
+      await until(label + ' collapsed', () => expanded() === 'false' && !rows());
+      await click(selector);
+      await until(label + ' reopened', () => expanded() === 'true' && rows());
+      steps.push(label + ' lift rows, collapse and reopen');
+    }
+
+    await tab('map');
+    await until('rendered map', () => find('#terrain')?.clientHeight > 200 && find('#scale span'));
+    const before = find('#scale span').style.width;
+    await click('#mapview ' + action('in'));
+    await until('map zoom', () => find('#scale span').style.width !== before);
+    steps.push('Map and zoom');
+
+    await tab('day');
+    await until('My day with iPhone recorder', () => title() === 'My day' && find(action('native')));
+    await click(action('sampleTrack'));
+    await until('seven sample runs', () => title() === 'Sample day' &&
+      find('#info .stats.trip > div:nth-child(3) b')?.textContent.trim() === '7', 12000);
+    await click('#info ' + action('play'));
+    await until('moving replay', () => Number(find('#position')?.value) > 0);
+    steps.push('My day, seven sample runs and replay');
+
+    await tab('traffic');
+    const count = () => Number(find('.trafik .number b')?.textContent.replace(/\D/g, ''));
+    const daily = await until('sample traffic', count);
+    await click(action('hour:11'));
+    await until('11 AM counts', () => find(action('hour:11') + '.cur') && count() > 0 && count() < daily);
+    await click(action('hour:-1'));
+    await until('all-day counts', () => find(action('hour:-1') + '.picked') && count() === daily);
+    steps.push('Hourly and all-day skier traffic');
+
+    await tab('lifts');
+    await until('Lifts after navigation', () => title() === 'Lifts' && find('#info [data-lift]'));
+    steps.push('Back to Lifts');
+  }
+
+  function report(error) {
+    window.SquawNative.share('ui-smoke.json', JSON.stringify({
+      ok: !error, error: error?.message, steps, title: title(),
+      viewport: [innerWidth, innerHeight], browser: navigator.userAgent,
+      toast: find('#toast.show')?.textContent
+    }));
+  }
+  run().then(() => report(), report);
+})();

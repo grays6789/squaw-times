@@ -202,3 +202,38 @@ h1{font-size:25px;letter-spacing:-.8px}h2{font-size:19px}.pad{padding-top:14px}.
 @media(max-height:560px){#work.lifts .homeBar{position:relative}.mapModes{bottom:30px!important}#work.map:not(.opened) .legend{display:none}}
 @media(prefers-reduced-motion:reduce){.loading svg{animation:none}}
 
+
+/* Lift directory, grouped by terrain served. */
+.grouped{padding:0}
+.liftZone{padding:0 var(--g)}
+.zoneToggle{display:flex;width:calc(100% + 2 * var(--g));margin:0 calc(-1 * var(--g));padding:0 var(--g);gap:10px;height:52px;text-align:left;background:#edf2f6;color:#142c40;border-bottom:1px solid #d9e3eb;letter-spacing:-.4px;font-size:17px}
+.zoneToggle span{margin-right:auto}
+.zoneToggle small{margin:0;color:#496074;font-size:13px;letter-spacing:0;white-space:nowrap;font-variant-numeric:tabular-nums}
+.zoneToggle svg{transition:transform .15s ease}
+.zoneToggle[aria-expanded=false] svg{transform:rotate(-90deg)}
+.zoneToggle:hover{background:#e5edf3}
+.liftZone h2{position:sticky;top:var(--home-h,150px);z-index:2}
+.liftZone .liftItem:last-child{border-bottom:0}
+.liftZone .liftItem .hours{font:14px Body;letter-spacing:-.15px;font-variant-numeric:tabular-nums;color:#4d6476;white-space:nowrap}
+.liftZone .liftItem .rowtext strong{flex-basis:auto}
+.liftZone .liftItem .rowtext .status{margin-left:auto;margin-right:24px}
+#work.lifts .reportline{background:white;border-bottom:none;padding-top:0;padding-bottom:0}
+#work.lifts .reportline>*{min-height:42px}
+.liftZone .liftItem .ib{min-width:43px}
+.liftZone .liftItem .liftRow{min-height:60px}
+@media(max-width:780px){
+ .zoneToggle{font-size:16px;height:48px;gap:7px}
+ .zoneToggle small{font-size:12px}
+ .liftZone .liftItem .liftRow{min-height:57px;gap:9px}
+ .liftZone .liftItem .rowtext .status{margin-right:0}
+ .liftZone .liftItem .hours{font-size:13px}
+ .liftZone .liftItem .rowtext strong{line-height:1.22}
+}
+@media(max-width:360px){
+ .zoneToggle{gap:6px;font-size:15px}
+ .zoneToggle small{font-size:12px}
+ .liftZone .liftItem .hours{font-size:12px}
+ .liftZone .liftItem .lIcon{display:none}
+}
+@media(max-height:560px){.liftZone h2{top:0}}
+

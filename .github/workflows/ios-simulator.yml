@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   check-ios:
-    name: Offline checks and unsigned Release build
+    name: Offline checks, unsigned Release build and iPhone smoke test
     runs-on: macos-26
     timeout-minutes: 20
     steps:
@@ -35,7 +35,13 @@ jobs:
           node --test Tests/lifts.cjs
           if [[ -f Server/test.mjs ]]; then node Server/test.mjs; fi
       - name: Build and check the unsigned simulator app
+        id: build
         run: bash ci_scripts/build_simulator.sh
+      - name: Launch the installed app and exercise its iPhone UI
+        timeout-minutes: 9
+        env:
+          SIMULATOR_APP: ${{ steps.build.outputs.app }}
+        run: /usr/bin/python3 ci_scripts/smoke_simulator.py "$SIMULATOR_APP"
 
   check-device:
     name: Verify unsigned arm64 iPhone archive

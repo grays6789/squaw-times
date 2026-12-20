@@ -7,6 +7,7 @@ async function act(action){
   case 'back':if(state.fromList&&state.tab==='map'){state.restoreList=state.listTop;return go('lifts')}return go('map');
   case 'mapMode':state.mapMode=v;state.layers.labels=true;if(v!=='runs')state.layers.lifts=true;if(v!=='lifts')state.layers.trails=true;return refreshInfo();
   case 'refresh':if(!resortPending){syncResort(true);sync();refreshInfo()}return;
+  case 'section':return toggleSection(v);
   case 'sources':return dataSources();
   case 'note':return noteModal(v);
   case 'saveNote':case 'eraseNote':return setNote(v,k==='eraseNote');
@@ -36,7 +37,7 @@ async function act(action){
   case 'side':state.fromList=false;state.side=v;state.sel=null;hideModal();if(state.tab==='map'){state.open=false;state.expanded=false}render(true);return atlas.home();
   case 'filters':return popup('sort','Lift list',`${btn('sort:popular','All lifts','chair','secondary wide')}${btn('sort:az','Alphabetical','list','secondary wide')}${btn('sort:short','Shortest reported waits','clock-3','secondary wide')}${btn('sort:saved','Saved lifts','star','secondary wide')}<p>Choose a side to show its lifts.</p><div class="btnrow">${btn('listSide:Palisades','Palisades')}${btn('listSide:Alpine','Alpine')}</div>`);
   case 'listSide':state.side=v;hideModal();render(true);return atlas.home();
-  case 'sort':hideModal();state.sort=v;return refreshInfo(true);
+  case 'sort':hideModal();state.sort=v;refreshInfo(true);if(v==='short'&&!getVisible().some(r=>reports(r.id)))toast('No recent waits to sort. Try the sample day.');return;
   case 'trafficHere':state.tab='traffic';state.cellMode=false;state.hour=-1;state.expanded=false;render(true);if(feat[state.sel])atlas.fit(feat[state.sel].path);return;
   case 'clear':state.sel=null;render(true);return atlas.home();
   case 'areaMode':case 'runsMode':state.cellMode=k==='areaMode';state.sel=null;return refreshInfo(true);
@@ -68,11 +69,11 @@ async function act(action){
   case 'import':hideModal();state.expanded=false;if(nativeApp)return nativeApp.importGPX();$('#importer').click();return;
   case 'export':return downloadGPX();
   case 'deleteDay':case 'clearManual':return popup('confirm','Delete from this device?',`<p>${k==='deleteDay'?'This removes the selected recording from My day.':'All manual timers will be cleared.'} Shared reports are managed separately in Privacy.</p>${btn('delete:'+k,'Delete','trash-2','dark wide')}`);
-  case 'delete':hideModal();if(v==='deleteDay'){ownRides={};stopPlay();await dbEntry('delete',sessionKey);write('days',read('days',[]).filter(d=>d.id!==sessionKey));state.track=null;state.focus=null;sessionKey=null;write('own',{});for(let rec of read('days',[]))if(rec.title==='Recorded day'){let points=await dbEntry('get',rec.id);if(points)localCount(new SkiEngine(mountain,points).summary())}if(offline)sync()}else write('manual',[]);return render(true);
+  case 'delete':hideModal();if(v==='deleteDay'){ownRides={};stopPlay();await dbEntry('delete',sessionKey);write('days',read('days',[]).filter(d=>d.id!==sessionKey));state.track=null;state.focus=null;sessionKey=null;write('own',{});for(let rec of read('days',[]))if(['Recorded day','Imported GPX'].includes(rec.title)){let points=await dbEntry('get',rec.id);if(points)localCount(new SkiEngine(mountain,points).summary())}if(offline)sync()}else write('manual',[]);return render(true);
   case 'fold':state.expanded=!state.expanded;render();return
  }
 }
-shell();render(true);atlas.start();initNative();initGroup();sync();
+shell();
 $('#ski').addEventListener('click',e=>{let a=e.target.closest('[data-act]');if(a){act(a.dataset.act).catch(err=>toast(err.message))}else if(e.target===$('#pop')){let r=e.target.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY>r.bottom||e.clientY<r.top)hideModal()}});
 $('#ski').addEventListener('input',e=>{
  const el=e.target;
@@ -90,6 +91,13 @@ $('#ski').addEventListener('change',async e=>{
 });
 document.addEventListener('keydown',e=>{if(e.key==='/'&&!$('#pop').open){e.preventDefault();search()}if(e.key==='Enter'&&e.target.id==='query')$('#results button')?.click();if(e.key==='Escape'&&!$('#pop').open&&state.tab!=='lifts')act('back')});
 let handle=$('.handle');handle.onpointerdown=e=>{dragY=e.clientY;handle.setPointerCapture(e.pointerId)};handle.onpointerup=e=>{const offset=e.clientY-dragY;if(Math.abs(offset)>18){handle.onclick=ev=>ev.stopPropagation();setTimeout(()=>handle.onclick=null,200);if(offset>0&&!state.expanded)return go('map');state.expanded=offset<0;render()}};
-setInterval(clockTick,1000);setInterval(()=>{if(!document.hidden&&!state.sample&&state.day===today())sync()},60000);
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&engine)saveRecord(false);else if(!document.hidden&&!state.sample)sync()});
+restoreOperations();
+render(true);atlas.start();initNative();initGroup();sync();scheduleOperations();
+setInterval(clockTick,1000);
+setInterval(()=>{if(!document.hidden){rollDate();if(!state.sample&&state.day===today())sync()}},60000);
+document.addEventListener('visibilitychange',()=>{
+ if(document.hidden){clearTimeout(operationsWake);if(engine)saveRecord(false)}
+ else{rollDate();scheduleOperations();if(!state.sample){render();sync()}}
+});
+window.addEventListener('online',()=>{if(!document.hidden&&!state.sample){if(resortFailed)resortStarted=0;sync()}});
 window.addEventListener('resize',()=>{atlas.render()});

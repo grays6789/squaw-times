@@ -36,3 +36,6 @@ for file in Web/*; do
 done
 echo "Verified the simulator executable, version, privacy manifest, and bundled offline map."
 echo "Simulator app at $app"
+if [[ -n "${GITHUB_OUTPUT:-}" ]]; then
+    printf 'app=%s\n' "$app" >> "$GITHUB_OUTPUT"
+fi
