@@ -1,4 +1,4 @@
-name: iPhone simulator
+name: iPhone build checks
 
 on:
   push:
@@ -36,3 +36,14 @@ jobs:
           if [[ -f Server/test.mjs ]]; then node Server/test.mjs; fi
       - name: Build and check the unsigned simulator app
         run: bash ci_scripts/build_simulator.sh
+
+  check-device:
+    name: Verify unsigned arm64 iPhone archive
+    runs-on: macos-26
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Archive for a physical iPhone without signing
+        run: bash ci_scripts/archive_device.sh

@@ -54,7 +54,7 @@ node Tests/pairing.cjs
 node Server/test.mjs
 ```
 
-On a Mac, run `bash ci_scripts/build_simulator.sh` for an unsigned Release build. The bundled native recorder lives in SquawTimes/. The Web/ folder contains the interface, GPS analysis and offline terrain. Keep the complete Web folder reference in Xcode.
+On a Mac, run `bash ci_scripts/build_simulator.sh` for an unsigned Release build or `bash ci_scripts/archive_device.sh` to validate a separate unsigned iPhone archive. TestFlight requires a signed archive from Xcode or Xcode Cloud. The bundled native recorder lives in SquawTimes/. The Web/ folder contains the interface, GPS analysis and offline terrain. Keep the complete Web folder reference in Xcode.
 
 ## Map and terrain credits
 
