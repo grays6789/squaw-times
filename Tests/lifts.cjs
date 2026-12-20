@@ -35,7 +35,7 @@ test('No inferred openings, stale or unmapped observations',()=>{
  assert.equal(run("reportFor('l-kt-22')"),null);
  assert.equal(run("reports('l-kt-22').minutes"),2);
 });
-test('Measured waits take priority. Holds suppress estimates. No mixing GPS, manual or notes',()=>{
+test('Measured waits take priority. Holds suppress estimates. No mixing GPS and manual',()=>{
  const run=app();
  run("remote=parseStatus({palisadesReport:[{id:'l-kt-22',observedAt:Date.now(),minutes:15,status:'open'}]});lastContact=Date.now()");
  assert.ok(run("reports('l-kt-22').resort"));
@@ -220,9 +220,6 @@ test('Forecasts require a reported opening and remain separate from resort and m
  const run=app();
  receive(run,{snowlist:queues()});
  assert.equal(run("reports('l-kt-22')"),null);
- run("personalNotes['l-kt-22']={status:'open',time:Date.now(),origin:'My note',minutes:null}");
- assert.equal(run("forecastFor('l-kt-22')"),null);
- run('personalNotes={}');
  receive(run,{statusLive:snapshot(),snowlist:queues()});
  const estimate=run("reports('l-kt-22')");
  assert.equal(estimate.forecast,true);
@@ -489,11 +486,8 @@ test('round only outside estimates to five minutes across the list, details and 
  assert.equal(run('reports(id).minutes'),13);
  const detail=run("liftInfo(feat[id])");
  assert.ok(detail.includes('>13 min<')&&detail.includes('>~15 min<'));
- run("board.lifts={};board.resort={};remote={};personalNotes[id]={status:'open',origin:'My note',time:Date.now(),minutes:17}");
- assert.equal(run("reports(id).minutes"),15);
- assert.equal(run("personalNotes[id].minutes"),17);
- run("remote[id]={origin:'Liftie',time:Date.now(),status:'open',minutes:null}");
- assert.equal(run("reports(id).minutes"),15);
+ run("board.lifts={};board.resort={};remote={}");
+ assert.equal(run("reports(id)"),null);
  run("write('manual',[{liftId:id,seconds:17*60,method:'manual',end:Date.now()}])");
  assert.equal(run("reports(id).minutes"),17);
 });
@@ -505,4 +499,15 @@ test('forecast rounding handles decimal midpoint and old whole-minute caches',()
  }
  run("forecasts['l-kt-22']={minutes:12,time:Date.now()}");
  assert.equal(run("reports('l-kt-22').minutes"),10);
+});
+
+test('obsolete handwritten readings cannot change lift status or wait times',()=>{
+ const run=app({'st2-resort-notes':JSON.stringify({'l-kt-22':{status:'open',origin:'My note',time:winterNoon,minutes:17}})});
+ assert.equal(run("reportFor('l-kt-22')"),null);
+ receive(run,{statusLive:snapshot()});
+ assert.equal(run("reports('l-kt-22')"),null);
+ run("state.expanded=true;const toFeet=m=>Math.round(m*3.28)");
+ const html=run("liftInfo(feat['l-kt-22'])");
+ assert.doesNotMatch(html,/My note|Ikon|data-act="note:/i);
+ assert.match(html,/Time my wait/);
 });

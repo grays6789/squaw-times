@@ -15,8 +15,6 @@ async function act(action){
   case 'alertDemo':return sampleAlert();
   case 'pushToggle':return togglePush();
   case 'sources':return dataSources();
-  case 'note':return noteModal(v);
-  case 'saveNote':case 'eraseNote':return setNote(v,k==='eraseNote');
   case 'group':return groupModal();
   case 'pairGroup':return pairGroup();
   case 'disconnectGroup':return disconnectGroup();
@@ -106,7 +104,6 @@ $('#ski').addEventListener('input',e=>{
 $('#ski').addEventListener('change',async e=>{
  let el=e.target;
  if(el.id==='importer'&&el.files?.[0]){let f=el.files[0];el.value='';if(f.size>36000000)return toast('Choose a GPX file under 36 MB.');await importTrack(await f.text());$('#info').scrollTop=0}
- if(el.id==='officialStatus')$('#estimate').disabled=el.value!=='open';
  if(el.id==='compareB')compare($('#compares').dataset.ids.split(',')[0],el.value);
  if(el.id.startsWith('layer-')){state.layers[el.id.slice(6)]=el.checked;write('layers',state.layers);refreshInfo()}
  if(el.id==='alertSwitch')write('activityAlerts',el.checked);

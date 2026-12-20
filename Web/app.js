@@ -45,7 +45,7 @@ function scheduleExpiry(){
      }
    }
  }
- for(const source of [remote,forecasts,personalNotes,board.resort||{}]){
+ for(const source of [remote,forecasts,board.resort||{}]){
    for(const item of Object.values(source))include(item.time+900000)
  }
  for(const w of [...read('manual',[]),...Object.values(ownRides)])include(w.end+900000);

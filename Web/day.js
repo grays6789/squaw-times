@@ -66,6 +66,7 @@ function dayInfo(){
   }else if(!live)html+='<p class="note">No downhill runs detected in this track.</p>';
   if(!run&&q.waits.length){
    html+='<h3>Lift waits</h3>'+q.waits.map((w,i)=>{
+    if(w.unclearEntry)return line(w.name,timeStr(w.end)+' · Unclear line entry','Excluded');
     const lane=gpsLane(w),canLabel=sessionName==='Recorded day'&&w.verified&&w.accepted&&!w.partial&&validStamp(w.end);
     const tag=w.partial?'Partial':!w.accepted?'Low confidence':!w.verified?'Unconfirmed':lane!=='all'?laneName(lane):'GPS';
     return line(w.name,timeStr(w.end)+' · '+tag,w.seconds===0?'Walk-on':dur(w.seconds).slice(w.seconds>=3600?0:3))+

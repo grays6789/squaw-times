@@ -1,6 +1,6 @@
 (async function(){
 window.resourcePath=new URL('.',document.currentScript.src).href;
-const revision=location.protocol==='file:'?'':'?v=20261220-9';
+const revision=location.protocol==='file:'?'':'?v=20261220-11';
 for(const url of ['data','icons','engine','sample','hours','board','feeds','snowy','operations','activity','beta','map','record','panels','lifts','day','app','events']){
 try{await new Promise((ok,fail)=>{const s=document.createElement('script');s.src=window.resourcePath+url+'.js'+revision;s.onload=ok;s.onerror=fail;document.body.appendChild(s)})}
 catch{document.getElementById("ski").innerHTML='<div class="splash">Unable to load '+url+'. <button onclick="location.reload()">Reload</button></div>';break}

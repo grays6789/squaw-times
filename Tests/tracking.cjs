@@ -192,3 +192,36 @@ test('synthetic traces follow the actual Wa She Shu and Alpine station paths',()
     assert.equal(result.ascents[0].queueSec,120);
   }
 });
+
+test('a stationary start is private and cannot influence an active line, a completed wait or an alert',()=>{
+  for (const speed of [true,false]) for(const step of [1,2,5]) for(const hold of [30,180]){
+    const p=ride({speed,step}), j=30/step, at=p[j], e=new SkiEngine(f,p.slice(0,j+1));
+    for(let t=step;t<=hold;t+=step){
+      e.add({...at,speed:speed?0:null,t:at.t+t*1000,lng:at.lng+Math.sin(t)*2/86200});
+    }
+    assert.equal(e.summary().queue,null);
+    for (const fix of p.slice(j+1)) {
+      e.add({...fix,t:fix.t+hold*1000});
+      if (fix.t<=at.t+120000) assert.equal(e.summary().queue,null);
+    }
+    const q=e.summary();
+    assert.ok(q.waits[0].unclearEntry);
+    assert.equal(q.waits[0].accepted,false);
+    assert.equal(q.waits[0].verified,false);
+    assert.equal(q.waitSec,0);
+    assert.ok(q.liftSec>0);
+    assert.equal(q.ascents.length,0);
+    assert.deepEqual(q,new SkiEngine(f,e.points).summary());
+  }
+});
+test('a stop after joining a moving line still counts in full',()=>{
+  for(const speed of [true,false]){
+    const p=ride({speed}),at=p[45],e=new SkiEngine(f,p.slice(0,46));
+    for(let t=2;t<=180;t+=2)e.add({...at,speed:speed?0:null,t:at.t+t*1000});
+    for(const fix of p.slice(46))e.add({...fix,t:fix.t+180000});
+    const q=e.summary();
+    assert.equal(q.waits[0].verified,true);
+    assert.equal(q.waits[0].seconds,300);
+    assert.equal(q.waitSec,300);
+  }
+});

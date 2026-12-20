@@ -32,7 +32,7 @@ While Today is visible, the app checks on launch or return and at five-minute cl
 
 ## What the readings mean
 
-**Palisades** is reserved for resort estimates. A first-party Ikon or Palisades feed is not included. Use the [official Mountain Report](https://www.palisadestahoe.com/mountain-information/mountain-report) to confirm access. A current reading entered manually is labeled **My note**, expires in 15 minutes and never contributes to the group. The optional server has a documented adapter for an authorized resort feed.
+**Palisades** is reserved for resort estimates. A first-party Ikon or Palisades feed is not included. Use the [official Mountain Report](https://www.palisadestahoe.com/mountain-information/mountain-report) to confirm access. The optional server has a documented adapter for an authorized resort feed.
 
 ### Live data in the personal test build
 
@@ -40,9 +40,11 @@ The phone and browser use [Snowy Roads](https://snowyroads.app/palisades) to rea
 
 The map contains extra historic carpets. Live resort totals omit those without a resort ID. The Ahsoka and Big Carpet map positions are approximate. [Liftie](https://liftie.info/?resorts=palisades,alpine) is a backup if the primary report is unavailable. Provider checks omit location and group tokens. Review provider licensing before redistribution or commercial deployment.
 
-**Forecast** uses the [Snowlist](https://snowlist.org/api) model with data from [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) under ODbL and [Open-Meteo](https://open-meteo.com/) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The app uses only current, non-simulated predictions at matching base stations with a separate open lift report. Ambiguous gondola directions and wind holds are excluded. Snowlist forecasts and resort estimates, including manually entered Ikon readings, display to the nearest five minutes. Squaw Times GPS and timed waits retain one-minute precision. An estimate entered by hand stays on the device. Verified opening, measured waits and forecast minutes are independent. On the map, ~ indicates an estimate.
+**Forecast** uses the [Snowlist](https://snowlist.org/api) model with data from [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) under ODbL and [Open-Meteo](https://open-meteo.com/) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The app uses only current, non-simulated predictions at matching base stations with a separate open lift report. Ambiguous gondola directions and wind holds are excluded. Snowlist forecasts and resort estimates display to the nearest five minutes. Squaw Times GPS and timed waits retain one-minute precision. Verified opening, measured waits and forecast minutes are independent. On the map, ~ indicates an estimate.
 
 ### Automatic queues and lift alerts
+
+The GPS detector screens the first 30 seconds of slow movement for a stationary start. With sufficient speed readings, it flags near-zero speed for at least 80% of the sampled time. Without reliable speed coverage, it checks the movement trend against GPS uncertainty. An unclear entry excludes the entire wait from shared line reports, boarding evidence and the personal line total. The private log marks the skip. Stops once a queue is moving still count. This can miss real lines that start at a standstill, and shorter meetups can still slip through. Start a manual timer only when you actually join the queue.
 
 Start a recording before reaching the terminal. The app times a slow approach near a unique loading station. It checks the boarding time against sustained uphill movement along the mapped cable. A provisional wait counts elapsed time so far. It is excluded from completed wait estimates. In a connected group, opt in to **Share GPS waits and lift activity**. The phone sends compact summaries of lift ID, timing, queue duration, accuracy score, distance and gain. No raw points leave the phone. Active line reports expire after 90 seconds and only groups of three or more appear. Pausing, ambiguous GPS or missing altitude can prevent detection.
 
@@ -70,7 +72,7 @@ Run these checks in the repository root with Node.js 24 or newer.
 
 ```sh
 bash ci_scripts/ci_pre_xcodebuild.sh
-node --test Tests/tracking.cjs Tests/lifts.cjs
+node --test Tests/tracking.cjs Tests/lifts.cjs Tests/wait-audit.cjs Tests/locked.cjs
 node Tests/bridge.cjs
 node Tests/pairing.cjs
 node Server/test.mjs

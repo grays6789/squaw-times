@@ -16,7 +16,7 @@ function activeSignals(id,now=Date.now()){
 }
 function movement(id,now=Date.now()){
  const u=activeSignals(id,now).uphill,r=reportFor(id);
- return u&&r&&r.origin!=='My note'&&['closed','hold','delayed','scheduled'].includes(r.status)&&r.time<u.since&&
+ return u&&r&&['closed','hold','delayed','scheduled'].includes(r.status)&&r.time<u.since&&
   ![remote[id],board.resort?.[id]].some(v=>canRide(v)&&validStamp(v.time,now))?u:null
 }
 function announceActivity(now=Date.now()){

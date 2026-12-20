@@ -418,6 +418,27 @@
       }
       return { index: candidate, atBase: true };
     }
+    // A long stop at the very start can mean meeting friends, or a genuine
+    // stalled queue. Never infer intent or subtract an arbitrary duration.
+    // Inspect only the opening window so a later line stoppage still counts.
+    _unclearEntry(j, k) {
+      const hist = this._meta, first = hist[j];
+      if (hist[k].t - first.t < 30000) return false;
+      let end = j, speedTime = 0, stoppedTime = 0, accuracy = 0;
+      while (end < k && hist[end].t - first.t < 30000) {
+        const h = hist[++end];
+        const dt = Math.min(h.dt, 30 - (hist[end - 1].t - first.t) / 1000);
+        accuracy += h.acc * dt;
+        if (h.speed == null) continue;
+        speedTime += dt;
+        if (h.speed < .03) stoppedTime += dt;
+      }
+      // Weight by elapsed seconds, not fix count. With sparse or missing
+      // speed, require a displacement trend beyond typical location noise.
+      if (speedTime >= 24) return stoppedTime >= .8 * speedTime;
+      const span = (hist[end].t - first.t) / 1000;
+      return trend(hist, j, end) * span < Math.max(4, accuracy / 30);
+    }
     // Use the same start rule while the rider is still waiting and when the
     // exact chair is known. No provisional observation counts as a boarding.
     _lineWindow(k, route) {
@@ -448,7 +469,7 @@
       const seconds = Math.max(0, Math.round((end - hist[j].t) / 1000));
       const partial = clipped || j === this._first || (j > this._first && hist[j].type === 'lift');
       const meanAcc = count ? totalAcc / count : hist[k].acc;
-      return { j, end, seconds, partial, meanAcc };
+      return { j, end, seconds, partial, meanAcc, unclearEntry: this._unclearEntry(j, k) };
     }
     _queueCandidate() {
       const hist = this._meta, i = hist.length - 1, h = hist[i];
@@ -470,8 +491,9 @@
         else if (d < second) second = d;
       }
       if (!route || best > 85 || second - best < Math.max(10, 1.5 * h.acc)) return null;
-      const { j, end, seconds, partial, meanAcc } = this._lineWindow(i, route);
-      if (seconds < 20 || meanAcc > 17 || i - j < 4) return null;
+      const { j, end, seconds, partial, meanAcc, unclearEntry } = this._lineWindow(i, route);
+      // Wait for the entire entry check before publishing provisional data.
+      if (unclearEntry || seconds < 30 || meanAcc > 17 || i - j < 4) return null;
       let early = j;
       while (early < recent && hist[early + 1].t - hist[j].t <= 8000) early++;
       const before = mean(j, early), approach = dist(before, route.base) - best;
@@ -485,13 +507,16 @@
     _line(k, route, pathError) {
       const hist = this._meta, window = this._lineWindow(k, route);
       if (!window) return;
-      const { j, end, seconds, partial, meanAcc } = window;
+      const { j, end, seconds, partial, meanAcc, unclearEntry } = window;
       const quality = Math.round(clamp(.99 - meanAcc / 110 - pathError / 115
         - (partial ? .43 : 0) - (hist[k].dt > 16 ? .26 : 0), .06, .98) * 100) / 100;
       if (partial && seconds === 0) return;
       const observation = { liftId: route.id, name: route.name, start: hist[j].t, end,
-        seconds, quality, partial, accepted: !partial && quality >= .65, verified: false, ...clock(end) };
+        seconds, quality, partial, unclearEntry, accepted: !partial && !unclearEntry && quality >= .65, verified: false, ...clock(end) };
       this.waits.push(observation);
+      // Keep the ride in the personal log, exclude the uncertain interval
+      // from both the personal line total and all public observations.
+      if (unclearEntry) return observation;
       this._dirty = Math.min(this._dirty, j + 1);
       for (let z = j + 1; z <= k; z++) {
         hist[z].type = 'wait'; hist[z].liftId = route.id; hist[z].trailId = null;

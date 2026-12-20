@@ -7,12 +7,12 @@ const statusLink=()=>external('https://status.live/ski/palisades','status.live')
 const mtLink=()=>external('https://www.palisadestahoe.com/mountain-information/lift-and-grooming-status','Palisades Tahoe');
 const snowLink=()=>external('https://snowlist.org/palisades-tahoe','Snowlist');
 const iceLink=()=>external('https://icecoast.us/developers','Icecoast');
-const sourceLinks=o=>o==='Snowy Roads'?`${snowyLink()} · ${mtLink()}`:o==='status.live'?`${statusLink()} · ${mtLink()}`:o==='Liftie'?liftieLink():o==='Icecoast'?iceLink():o==='Palisades'?mtLink():o==='My note'?'My note':'';
+const sourceLinks=o=>o==='Snowy Roads'?`${snowyLink()} · ${mtLink()}`:o==='status.live'?`${statusLink()} · ${mtLink()}`:o==='Liftie'?liftieLink():o==='Icecoast'?iceLink():o==='Palisades'?mtLink():'';
 const measuredName=x=>x?.own?'My wait':x?.manualOnly?'Timer':'Squaw Times';
 const labelAgo=n=>n?`${n}m ago`:'Just now';
 const statusHtml=r=>r?`<span class="status ${r.status}">${esc(statusWords[r.status])}</span>`:'';
-const sourceName=(v,r)=>v?.forecast?'Forecast':v?.resort?r?.origin==='My note'||r?.noteTime?'My note':'Palisades':measuredName(v);
-const freshReport=rows=>rows.map(x=>x.r).filter(x=>x&&x.origin!=='My note'&&x.origin!=='Sample').sort((a,b)=>b.time-a.time)[0];
+const sourceName=v=>v?.forecast?'Forecast':v?.resort?'Palisades':measuredName(v);
+const freshReport=rows=>rows.map(x=>x.r).filter(x=>x&&x.origin!=='Sample').sort((a,b)=>b.time-a.time)[0];
 const liftOrder={open:0,partial:0,wind:1,hold:1,delayed:2,scheduled:3,closed:4,unknown:5};
 function liftList(){
  const sample=state.sample,clock=TahoeHours.windowAt(),archived=!sample&&state.day!==today();
@@ -39,7 +39,7 @@ function liftList(){
   const tag=r?statusHtml(r):known?'<span class="status unknown">No report</span>':'';
   const minutes=value?.minutes??value?.band?.split(' ')[0];
   const estimate=value?.forecast||value?.resort;
-  const reading=value?`<span class="reading"><b class="bigwait">${estimate?'~':''}${esc(minutes)}<i>min</i></b><small>${sourceName(value,r)}${value.lane==='single'?' · Singles':value.lane==='regular'?' · Regular':''}</small></span>`:'';
+  const reading=value?`<span class="reading"><b class="bigwait">${estimate?'~':''}${esc(minutes)}<i>min</i></b><small>${sourceName(value)}${value.lane==='single'?' · Singles':value.lane==='regular'?' · Regular':''}</small></span>`:'';
   return `<div class="liftItem ${r?.status||'unknown'} ${value?'hasTime':''}">
     <button type="button" data-act="pick:${f.id}" class="liftRow" data-lift="${f.id}">
       <span class="rowtext"><strong>${esc(name)}</strong>${value?tag:''}${signal?`<small class="rideSignal">${esc(signal)}</small>`:''}</span>
@@ -117,12 +117,12 @@ function nearList(r){
 function liftInfo(r){
  const id=r.id,a=measured(id),b=reportFor(id),fav=state.fav.includes(id),demo=state.sample,off=isUnavailable(b);
  const forecast=b?.minutes==null?forecastFor(id,b):null;
- const reportOrigin=b?.origin==='My note'||b?.noteTime?'My note':demo?'Simulated':b?.origin==='Palisades'?'Resort feed':'';
+ const reportOrigin=demo?'Simulated':b?.origin==='Palisades'?'Resort feed':'';
  const main=reports(id);
  const lane=a?.lane&&a.lane!=='all'?laneName(a.lane):a?.own?'My wait':'All lines';
  const nearby=typeof atlas!=='undefined'&&!off?nearList(r):'';
  if(small()&&!state.fromList&&!state.expanded){
-   const label=main?.forecast||main?.resort?sourceName(main,b):a?(a.own?'My wait · '+(a.lane==='all'?'Unlabeled':lane):lane+' · '+(a.manualOnly?'Timers':'GPS')):'';
+   const label=main?.forecast||main?.resort?sourceName(main):a?(a.own?'My wait · '+(a.lane==='all'?'Unlabeled':lane):lane+' · '+(a.manualOnly?'Timers':'GPS')):'';
    return `<div class="focusCard">
     <div class="spread"><h1>${esc(liftName(r))}</h1><strong>${main?(main.forecast||main.resort?'~':'')+waitText(main):'—'}</strong></div>
     <div class="spread"><span>${statusHtml(b)||'No report'} · ${toFeet(r.verticalM)} ft</span><small>${esc(label||'No estimate')}</small></div>
@@ -141,7 +141,7 @@ function liftInfo(r){
  ${off?'<div class="reportNote">'+(b.status==='wind'?'The resort reports windy conditions. Public access is unconfirmed.':'No wait estimate for this status.')+'</div>':`<div class="compareBoard">
 
    <div class="${a?'myMain':''}"><strong>${title}</strong><b style="color:${waitHue(a?.minutes)}">${a?waitText(a):'—'}</b><small>${a&&!a.own?lane+' · ':a?.lane&&a.lane!=='all'?lane+' · ':''}${message}</small></div>
-   <div><strong>${forecast?'Forecast':reportOrigin==='My note'?'My note':'Palisades'}</strong><b>${forecast?'~'+forecast.minutes+' min':b?.minutes!=null?'~'+b.minutes+' min':'—'}</b><small>${forecast?snowLink()+' · '+timeStr(forecast.time):b?.minutes!=null?reportOrigin+' · '+(demo?'Estimate':timeStr(b.noteTime||b.time)):'No estimate'}</small></div>
+   <div><strong>${forecast?'Forecast':'Palisades'}</strong><b>${forecast?'~'+forecast.minutes+' min':b?.minutes!=null?'~'+b.minutes+' min':'—'}</b><small>${forecast?snowLink()+' · '+timeStr(forecast.time):b?.minutes!=null?reportOrigin+' · '+(demo?'Estimate':timeStr(b.time)):'No estimate'}</small></div>
  </div>`}
  ${demo?'<div class="demonote">Sample day · All values are simulated</div>':''}
  ${off&&timer?btn('timer:'+id,'View timer','timer','dark wide'):''}
@@ -149,7 +149,6 @@ function liftInfo(r){
  ${lineReadings(a)}
  ${a?.manual?.n?`<div class="line">Manual timers<strong>${waitText(a.manual)}</strong></div>`:''}
  ${nearby}
- ${!off&&!demo&&state.day===today()&&(b?.origin!=='Palisades'||b?.minutes==null)?btn('note:'+id,'Add an Ikon estimate','clock-3','secondary wide'):''}
  ${!demo&&a?.band&&a.minutes==null?'<p class="note">Share one timed wait today to see minute estimates.</p>':''}
  <p class="note">${b?.time?sourceLinks(b.origin)+' · '+timeStr(b.time)+' PT. ':''}${providerNames[id]?'Carpet location is approximate. ':''}Confirm access with the resort.${forecast?'<br>Forecast by '+snowLink()+' · '+weatherCredit():''}</p>
  ${officialLink()}${btn('sources','How waits work','info','bare')}</div>`
@@ -161,32 +160,14 @@ function dataSources(){
  <p>While Today is active, we check every five minutes from ${TahoeHours.time(clock.open-180)} to ${TahoeHours.time(clock.close)} PT during winter, starting three hours before the first scheduled public lift. The app checks again when you return.</p>
  <p>${last?'Last check at '+last+'. ':''}Lift status via ${snowyLink()} from ${mtLink()}, ${liftieLink()} or a connected provider. Snowy Roads typically updates every ten minutes. Reports expire after 15 minutes. Windy conditions and wind holds have separate labels.</p>
  ${btn('alerts','Lift alerts','bell','secondary wide')}
- <h3>Forecasts</h3><p>${snowLink()} models line lengths. Forecasts appear only for lifts reported open. We round forecasts and Palisades or Ikon estimates to the nearest five minutes. Squaw Times measurements keep their one-minute precision. ${weatherCredit()}.</p>
- <h3>Palisades</h3><p>${Object.values(board.resort||remote).some(r=>r.origin==='Palisades'&&validStamp(r.time))?'Estimates come from the resort feed.':'No current resort wait feed. Tap a lift to log an estimate you see in Ikon or at the mountain. It’s labeled “My note” and stays on this device.'}</p>
+ <h3>Forecasts</h3><p>${snowLink()} models line lengths. Forecasts appear only for lifts reported open. We round forecasts and resort estimates to the nearest five minutes. Squaw Times measurements keep their one-minute precision. ${weatherCredit()}.</p>
+ <h3>Palisades</h3><p>${Object.values(board.resort||remote).some(r=>r.origin==='Palisades'&&validStamp(r.time))?'Estimates come from the resort feed.':'No current resort wait feed.'}</p>
  <h3>Squaw Times</h3><p>We show the median of completed waits from at least three different skiers in 15 minutes. At least one must be from the last five minutes. GPS and timers are counted separately. We show GPS first, then timers. All lines includes unlabeled waits. Each lane needs three skiers of its own. You can label a verified GPS ride in My day within 15 minutes. Leave mixed lines unlabeled.</p>
+ <p>If you stop to meet friends before joining a line, GPS can’t always tell when you joined. We exclude waits with a stationary start of 30 seconds or more. Stops after you’re moving in line still count.</p>
  <p>On the map, waits darken from orange to red. Gray means no time. A ~ marks an estimate. A dashed lift has an access restriction.</p>
  <p>Your own recent wait is labeled “My wait”. Measured waits take priority over estimates. Lines can change before you reach them.</p>
  ${nativeApp?btn('group',offline?'Connect a test group':'Manage test group','key-round','secondary wide'):''}
  ${btn(state.sample?'live':'sample',state.sample?'Return to today':'Explore sample data',state.sample?'calendar-days':'play','dark wide')}`)
-}
-function noteModal(id){
- const n=personalNotes[id],valid=validStamp(n?.time);
- popup('note',esc(feat[id].name),`<p>Save a Palisades or Ikon reading you just checked. Only you see this note. It expires after 15 minutes.</p>
- ${officialLink()}
- <label class="field">Reported status<select id="officialStatus">${['open','hold','scheduled','closed','delayed'].map(k=>`<option value="${k}" ${valid&&n.status===k?'selected':''}>${statusWords[k]}</option>`).join('')}</select></label>
- <label class="field">Estimated wait in minutes (optional)<input type="number" id="estimate" min="0" max="180" inputmode="numeric" placeholder="No estimate" value="${valid?n.minutes??'':''}"></label>
- ${btn('saveNote:'+id,'Save my note','check','dark wide')}${valid?btn('eraseNote:'+id,'Remove note','trash-2','secondary wide'):''}`)
- $('#estimate').disabled=$('#officialStatus').value!=='open'
-}
-function setNote(id,clear=false){
- if(clear)delete personalNotes[id];
- else{
-  let s=$('#officialStatus').value,el=$('#estimate');
-  if(!el.reportValidity())return;
-  personalNotes[id]={time:Date.now(),origin:'My note',status:s,minutes:s==='open'&&el.value!==''?Number(el.value):null}
- }
- for(const [key,val] of Object.entries(personalNotes))if(!validStamp(val.time))delete personalNotes[key];
- write('resort-notes',personalNotes);hideModal();render();toast(clear?'Note removed.':'Saved privately for 15 minutes.')
 }
 
 const foldedSections=read('folded-v1',{});

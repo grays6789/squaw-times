@@ -54,4 +54,22 @@ assert.deepEqual(JSON.parse(JSON.stringify(requests)), [
   {action:'setQueueSharing',host,enabled:true},{action:'setQueueSharing',host,enabled:false},
   {action:'setLiftAlerts',host,enabled:false}
 ]);
+
+// Locked iPhones must suppress the same ambiguous line as the foreground.
+{
+  const start=points[1], shifted=points.slice(2).map(p=>({...p,t:p.t+180000}));
+  const meet=Array.from({length:36},(_,i)=>({...start,speed:0,t:start.t+(i+1)*5000}));
+  const first=expected.waits[0];
+  const testPoints=[...points.slice(0,2),...meet,...shifted.filter(p=>p.t<first.end+180000+120000)];
+  const replay=new context.SkiEngine(mountain,testPoints).summary();
+  assert.equal(replay.waits[0]?.unclearEntry,true);
+  const track=factory(json);
+  for(const p of testPoints){
+    const payload=track(p,p.t);
+    if(payload){
+      const body=JSON.parse(payload);
+      assert.ok(!body.queue && !body.waits && !body.ascents);
+    }
+  }
+}
 console.log('Passed background report and alert bridge checks, including',motions.size,'matching climbs.');

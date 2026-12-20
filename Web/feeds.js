@@ -12,7 +12,7 @@ Object.assign(liftIDs,{
   fareast:'l-far-east-express',sherwood:'l-sherwood-express',goldcoast:'l-gold-coast-express',
   shirleylake:'l-shirley-lake-express',headwall:'l-headwall-express',siberia:'l-siberia-express',bigblue:'l-big-blue-express'
 });
-let remote={},resortPending=false,resortStarted=0,receivedAt=0,personalNotes=read('resort-notes',{}),ownRides={};
+let remote={},resortPending=false,resortStarted=0,receivedAt=0,ownRides={};
 let resortFailed=false,operationsWake=null,calendarDay=today();
 const opsKey='ops-cache-v5';
 const canRide=r=>r?.status==='open'||r?.status==='partial';
@@ -45,14 +45,9 @@ function parseStatus(data,now=Date.now()){
  }
  return result
 }
-// Round only provider estimates, including reloaded feeds and private Ikon notes.
-// Keep the original data available when a note is edited.
+// Preserve original feed values in storage. Measurements bypass this rule.
 const estimateMinutes=minutes=>Math.round(minutes/5)*5;
 function reportFor(id){
- const report=providerReport(id);
- return report?.minutes==null?report:{...report,minutes:estimateMinutes(report.minutes)}
-}
-function providerReport(id){
  if(state.sample){
    const i=priority(feat[id]),closed=['l-silverado','l-broken-arrow'].includes(id),hold=['l-siberia-express','l-alpine-bowl'].includes(id),scheduled=feat[id].type==='magic_carpet';
    const status=closed?'closed':hold?'hold':scheduled?'scheduled':'open';
@@ -61,11 +56,8 @@ function providerReport(id){
  if(state.day!==today())return null;
  const off=[board.resort?.[id],remote[id]].filter(r=>r&&validStamp(r.time));
  const live=off.sort((a,b)=>sourceRank(b)-sourceRank(a)||b.time-a.time)[0];
- const mine=personalNotes[id],note=validStamp(mine?.time)?mine:null;
- if(!note||live?.origin==='Palisades'&&live.minutes!=null)return live??null;
- if(!live)return note;
- if(live.status!=='open'||note.status!=='open')return live;
- return {...live,minutes:note.minutes,noteTime:note.time}
+ if(live?.minutes==null)return live??null;
+ return {...live,minutes:estimateMinutes(live.minutes)}
 }
 function isUnavailable(rec){return !!rec&&!canRide(rec)}
 function measured(id){
