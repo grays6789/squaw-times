@@ -24,7 +24,7 @@ test('Lifts opens on Today without simulated values',()=>{
 });
 test('No inferred openings, stale or unmapped observations',()=>{
  const run=app();
- run("remote=parseStatus({palisades:{lifts:{timestamp:Date.now(),status:{'KT-22 Express':'open',Funitel:'hold',Fake:'open'}}},alpine:{lifts:{timestamp:Date.now()-1000000,status:{'Summit Express':'open'}}}})");
+ run("remote=parseStatus({palisades:{timestamp:{lifts:Date.now()},lifts:{status:{'KT-22 Express':'open',Funitel:'hold',Fake:'open'}}},alpine:{lifts:{timestamp:Date.now()-1000000,status:{'Summit Express':'open'}}}})");
  assert.equal(run("reportFor('l-kt-22').status"),'open');
  assert.equal(run("reportFor('l-gold-coast-funitel').status"),'hold');
  assert.equal(run("reportFor('l-summit-six')"),null);

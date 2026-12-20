@@ -30,7 +30,7 @@ require_file SquawTimes/PrivacyInfo.xcprivacy
 
 if [[ "$(uname -s)" == "Darwin" ]]; then
     /usr/bin/plutil -lint SquawTimes/Info.plist SquawTimes/PrivacyInfo.xcprivacy
-    /usr/bin/plutil -lint SquawTimes/Assets.xcassets/AppIcon.appiconset/Contents.json
+    /usr/bin/python3 -m json.tool SquawTimes/Assets.xcassets/AppIcon.appiconset/Contents.json >/dev/null
     /usr/bin/xmllint --noout SquawTimes.xcodeproj/xcshareddata/xcschemes/SquawTimes.xcscheme
     version_key=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' SquawTimes/Info.plist)
     if [[ "$version_key" != '$(CURRENT_PROJECT_VERSION)' ]]; then

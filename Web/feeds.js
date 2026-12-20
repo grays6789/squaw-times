@@ -5,7 +5,7 @@ const statusWords={open:'Open',closed:'Closed',hold:'On hold',scheduled:'Schedul
 const normal=s=>String(s).toLowerCase().replace(/[^a-z0-9]/g,'');
 const liftIDs=Object.fromEntries(mountain.lifts.map(l=>[normal(l.name),l.id]));
 Object.assign(liftIDs,{
-  funitel:'l-gold-coast-funitel',kt22express:'l-kt-22',reddog:'l-red-dog-express',alpinebowlchair:'l-alpine-bowl',
+  snoventurescarpet:'l-snow-venture-carpet',funitel:'l-gold-coast-funitel',kt22express:'l-kt-22',reddog:'l-red-dog-express',alpinebowlchair:'l-alpine-bowl',
   summitexpress:'l-summit-six',summitsixexpress:'l-summit-six',summit6:'l-summit-six',summit:'l-summit-six',
   basetobasegondolatoalpine:'l-base-to-base-palisades',basetobasegondolatopalisades:'l-base-to-base-alpine',
   fareast:'l-far-east-express',sherwood:'l-sherwood-express',goldcoast:'l-gold-coast-express',
@@ -20,7 +20,7 @@ function parseStatus(data,now=Date.now()){
  for(const key of ['palisades','alpine']){
   const d=data?.[key],items=d?.lifts?.status;
   if(!items||typeof items!=='object'||Array.isArray(items))continue;
-  const time=stampMs(d.lifts.timestamp??d.lifts.updated??d.timestamp??d.updated??d.lastUpdated);
+  const time=stampMs(d.lifts.timestamp??d.lifts.updated??d.timestamp?.lifts??d.timestamp??d.updated??d.lastUpdated);
   if(!validStamp(time,now))continue;
   for(const [name,status] of Object.entries(items)){
     const id=liftIDs[normal(name)],value=cleanStatus(status);
