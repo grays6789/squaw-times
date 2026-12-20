@@ -1,7 +1,9 @@
 const test=require('node:test'),assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs'),path=require('node:path');
-function app(){
- const bag={},c=vm.createContext({window:{},location:{protocol:'file:'},localStorage:{getItem:k=>bag[k],setItem:(k,v)=>bag[k]=v},matchMedia:()=>({matches:true}),console});
- c.window=c;for(const file of ['data','icons','engine','hours','board','feeds','panels','lifts']){
+const winterNoon=Date.parse('2027-01-12T20:00:00Z');
+function app(bag={},now=winterNoon){
+ const c=vm.createContext({window:{},location:{protocol:'file:'},localStorage:{getItem:k=>bag[k],setItem:(k,v)=>bag[k]=v},matchMedia:()=>({matches:true}),console});
+ vm.runInContext('Date.now=()=>'+now,c);
+ c.window=c;for(const file of ['data','icons','engine','hours','board','feeds','operations','panels','lifts']){
   vm.runInContext(fs.readFileSync(path.resolve(__dirname,'../Web/'+file+'.js'),'utf8'),c);
  }
  return src=>vm.runInContext(src,c);
@@ -48,7 +50,7 @@ test('Measured waits take priority. Holds suppress estimates. No mixing GPS, man
  assert.equal(run("reports('l-kt-22')"),null);
 });
 test('Authorized server adapter strips extras and drops stale data',async()=>{
- const {report}=await import('../Server/resort.mjs'),now=Date.now(),prior=global.fetch;
+ const {report}=await import('../Server/resort.mjs'),now=winterNoon,prior=global.fetch;
  try{
   global.fetch=async()=>Response.json({lifts:[
    {id:'l-kt-22',status:'open',observedAt:now,minutes:14,other:'sensitive'},
@@ -107,4 +109,162 @@ test('Warm launch, expired reports, partial updates and prevention of duplicate 
  assert.equal(run("remote['l-kt-22'].status"),'open');
  run("fakeTime+=600000;restoreOperations()");
  assert.equal(run("Object.keys(remote).length"),0);
+});
+
+// Handwritten response shapes only. No network, wall clock or live skier data.
+function snapshot(changes={}){
+ return {resort:{id:'palisades'},lifts:{
+  state:'reported',as_of:new Date(winterNoon).toISOString(),age_s:0,stale:false,
+  items:[
+   {name:'KT-22 Express',status:'open',minutes:54},
+   {name:'Funitel',status:'wind hold'},
+   {name:'Red Dog',status:'closed'},
+   {name:'Summit Express',status:'scheduled'},
+   {name:'Big Carpet',status:'open'},
+   {name:'Ahsoka',status:'delayed'}
+  ],
+  runs:{items:[{name:'Mountain Run',status:'open'},{name:'Bullet',status:'closed'}]},
+  ...changes
+ }};
+}
+function queues(changes={}){
+ return {queues:{
+  at:new Date(winterNoon).toISOString(),open:true,simulated:false,
+  lifts:[{id:10478713,model:6.5,minutes:41,windHold:false}],...changes
+ }};
+}
+function receive(run,data){run('updateOperations('+JSON.stringify(data)+')')}
+
+test('status.live maps both mountains and runs without inventing wait times',()=>{
+ const run=app();
+ receive(run,{statusLive:snapshot()});
+ for(const [id,expected] of Object.entries({
+   'kt-22':'open','gold-coast-funitel':'hold','red-dog-express':'closed',
+   'summit-six':'scheduled','sun-daddy':'open',tucker:'delayed'
+ })){
+   const observation=run("reportFor('l-"+id+"')");
+   assert.equal(observation.status,expected,id);
+   assert.equal(observation.origin,'status.live');
+   assert.equal(observation.minutes,null);
+ }
+ assert.equal(run("reports('l-kt-22')"),null);
+ assert.equal(run("trailReport('t-mountain-run').status"),'open');
+ assert.equal(run("trailReport('t-bullet').status"),'closed');
+ assert.equal(run("trailReport('t-weasel-run')"),null);
+ run('state.sample=true');
+ assert.equal(run('currentRuns()'),null);
+ run("state.sample=false;state.day='2027-01-11'");
+ assert.equal(run('currentRuns()'),null);
+ assert.equal(run("reportFor('l-kt-22')"),null);
+});
+
+test('Stale, foreign, unreported and empty snapshots cannot open lifts or runs',()=>{
+ const run=app();
+ for(const statusLive of [
+  null,{}, {...snapshot(),resort:{id:'elsewhere'}},
+  ...[{state:'missing'},{stale:true},{age_s:900},{age_s:-1},{as_of:null},
+     {as_of:winterNoon-900000},{as_of:winterNoon+31000},{items:[]},
+     {items:null},{items:Array(101).fill({name:'KT-22',status:'open'})}].map(snapshot)
+ ]){
+  receive(run,{statusLive});
+  assert.equal(run('Object.keys(remote).length'),0);
+  assert.equal(run('currentRuns()'),null);
+ }
+});
+
+test('Unrecognized provider strings and duplicate run names cannot assign status',()=>{
+ const run=app();
+ const markup='<b data-demo="unsafe">Test</b>';
+ receive(run,{statusLive:snapshot({
+  items:[null,{name:markup,status:'open'},{name:'constructor',status:'open'},
+   {name:'KT-22',status:markup},{name:'Funitel',status:'constructor'}],
+  runs:{items:[{name:'Mountain Run',status:'open'},{name:'Mountain RUN',status:'closed'},
+   {name:'Bullet',status:markup},{name:'Weasel Run',status:'open'}]}
+ }),icecoast:[{name:markup,side:'Alpine',status:'open',observedAt:winterNoon}]});
+ assert.equal(run('Object.keys(remote).length'),0);
+ assert.ok(!run('liftList()').includes(markup));
+ assert.equal(run("trailReport('t-mountain-run')"),null);
+ assert.equal(run("trailReport('t-bullet')"),null);
+ assert.equal(run("trailReport('t-weasel-run').status"),'open');
+});
+
+test('Fresh, correctly scoped Icecoast status overrides fallback feeds, behind Palisades',()=>{
+ const run=app();
+ const data={
+  palisades:{timestamp:{lifts:winterNoon},lifts:{status:{'KT-22':'closed'}}},
+  statusLive:snapshot(),
+  icecoast:[
+   {name:'KT-22',side:'Palisades',observedAt:winterNoon,status:'hold',minutes:13},
+   {name:'Summit Six',side:'Alpine',observedAt:winterNoon,status:'open'},
+   {name:'Red Dog',side:'Alpine',observedAt:winterNoon,status:'open'},
+   {name:'Funitel',side:'Palisades',observedAt:winterNoon-900000,status:'open'}
+  ]
+ };
+ run('board.resort=parseStatus('+JSON.stringify(data)+')');
+ assert.equal(run("reportFor('l-kt-22').origin"),'Icecoast');
+ assert.equal(run("reportFor('l-kt-22').status"),'hold');
+ assert.equal(run("reportFor('l-kt-22').minutes"),null);
+ assert.equal(run("reportFor('l-summit-six').origin"),'Icecoast');
+ assert.equal(run("reportFor('l-red-dog-express').status"),'closed');
+ assert.equal(run("reportFor('l-gold-coast-funitel').status"),'hold');
+ data.palisadesReport=[{id:'l-kt-22',observedAt:winterNoon,status:'open',minutes:9}];
+ run('board.resort=parseStatus('+JSON.stringify(data)+')');
+ assert.equal(run("reportFor('l-kt-22').origin"),'Palisades');
+ assert.equal(run("reports('l-kt-22').minutes"),9);
+});
+
+test('Forecasts require a reported opening and remain separate from resort and measured waits',()=>{
+ const run=app();
+ receive(run,{snowlist:queues()});
+ assert.equal(run("reports('l-kt-22')"),null);
+ run("personalNotes['l-kt-22']={status:'open',time:Date.now(),origin:'My note',minutes:null}");
+ assert.equal(run("forecastFor('l-kt-22')"),null);
+ run('personalNotes={}');
+ receive(run,{statusLive:snapshot(),snowlist:queues()});
+ const estimate=run("reports('l-kt-22')");
+ assert.equal(estimate.forecast,true);
+ assert.equal(estimate.minutes,7);
+ assert.equal(run("measured('l-kt-22')"),null);
+ assert.equal(run("reportFor('l-kt-22').minutes"),null);
+ receive(run,{palisadesReport:[{id:'l-kt-22',observedAt:winterNoon,status:'open',minutes:10}]});
+ assert.equal(run("reports('l-kt-22').minutes"),10);
+ run("board.lifts['l-kt-22']={minutes:4,n:3,age:0};lastContact=Date.now()");
+ assert.equal(run("reports('l-kt-22').minutes"),4);
+ for(const status of ['hold','closed','delayed','scheduled']){
+  receive(run,{palisadesReport:[{id:'l-kt-22',observedAt:winterNoon,status,minutes:9}]});
+  assert.equal(run("reports('l-kt-22')"),null,status);
+ }
+});
+
+test('Wind, simulation, closed queues, stale timestamps and unknown stations suppress forecasts',()=>{
+ const run=app();
+ receive(run,{statusLive:snapshot(),snowlist:queues()});
+ assert.equal(run("reports('l-kt-22').forecast"),true);
+ for(const changes of [{simulated:true},{simulated:null},{open:false},{at:winterNoon-900000},
+   {lifts:null},{lifts:[]},...[
+    {windHold:true},{windHold:null},{model:-1},{model:181},{model:'6'},{model:null},
+    {id:0},{id:847810336},{id:1528608917}
+   ].map(row=>({lifts:[{id:10478713,model:5,windHold:false,...row}]}))]){
+  receive(run,{snowlist:queues(changes)});
+  assert.equal(run('Object.keys(forecasts).length'),0,JSON.stringify(changes));
+  assert.equal(run("reports('l-kt-22')"),null);
+ }
+ receive(run,{snowlist:queues({lifts:[{id:10478713,model:0,windHold:false}]})});
+ assert.equal(run("reports('l-kt-22').minutes"),0);
+});
+
+test('A new app instance restores fresh lift, forecast and run data without renewing it',()=>{
+ const storage={};
+ receive(app(storage),{statusLive:snapshot(),snowlist:queues()});
+ const warm=app(storage,winterNoon+120000);
+ warm('restoreOperations()');
+ assert.equal(warm("reportFor('l-kt-22').origin"),'status.live');
+ assert.equal(warm("reports('l-kt-22').minutes"),7);
+ assert.equal(warm("trailReport('t-mountain-run').time"),winterNoon);
+ receive(warm,{});
+ const expired=app(storage,winterNoon+900000);
+ expired('restoreOperations()');
+ assert.equal(expired("reportFor('l-kt-22')"),null);
+ assert.equal(expired("forecastFor('l-kt-22',{status:'open',origin:'status.live'})"),null);
+ assert.equal(expired('currentRuns()'),null);
 });

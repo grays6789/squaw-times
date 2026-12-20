@@ -46,12 +46,14 @@ const atlas=(()=>{
  }
  function tint(id){let n=atTime(id);if(!n)return '#8a9cad';let mul=state.hour<0?1:.28;return colors[[60,125,220,360,550,Infinity].findIndex(a=>a*mul>n)]}
  const sPts=f=>f.path.map(pt=>xy(...pt));
- function visible(f){return state.layers[f.level]!==false&&!(state.tab==='map'&&state.mapMode==='lifts')}
+ const onlyOpen=()=>state.tab==='map'&&state.mapMode==='open';
+ const showLift=l=>!onlyOpen()||reportFor(l.id)?.status==='open';
+ function visible(f){return state.layers[f.level]!==false&&!onlyOpen()&&!(state.tab==='map'&&state.mapMode==='lifts')}
  const drawLifts=()=>state.layers.lifts&&!(state.tab==='map'&&state.mapMode==='runs');
  function liftPin(l){
-   const active=state.sel===l.id,t=reports(l.id),name=l.name.replace(' Express','').replace('Base to Base · Palisades','B2B · Palisades').replace('Base to Base · Alpine','B2B · Alpine');
+   const active=state.sel===l.id,t=reports(l.id),name=liftName(l).replace(' Express','').replace('Base to Base · Palisades','B2B · Palisades').replace('Base to Base · Alpine','B2B · Alpine');
    const status=reportFor(l.id);
-   const label=isUnavailable(status)?statusWords[status.status]:t?.minutes!=null?`${t.resort?'~':''}${t.minutes}m`:t?.band?.split(' ')[0]||(status?.status==='open'?'Open':'');
+   const label=isUnavailable(status)?statusWords[status.status]:t?.minutes!=null?`${t.forecast||t.resort?'~':''}${t.minutes}m`:t?.band?.split(' ')[0]||(status?.status==='open'?'Open':'');
    const pts=sPts(l);const size=small()?12:13;
    let font=`700 ${size}px Body`;g.font=font;
    let tw=Math.ceil(g.measureText(name).width)+17, a=label?tw+Math.ceil(g.measureText(label).width)+11:tw,b=small()?28:29;
@@ -60,9 +62,9 @@ const atlas=(()=>{
     if(!can(x,y,a+12,b+12))continue;
     marks.push([x,y,a,b,l.id]);g.save();g.shadowColor='#142c4e40';g.shadowBlur=6;g.shadowOffsetY=2;
     round(x-a/2,y-b/2,a,b,6,active?'#f44323':'#fff');g.restore();
-    let hue=waitHue(t?.minutes),mx=x-a/2+tw;text(name,x-a/2+tw/2,y+.5,font,active?'#fff':'#152233');
+    let hue=status?.status==='hold'||status?.status==='delayed'?'#855200':status?.status==='open'&&t?.minutes==null?'#00623e':waitHue(t?.minutes),mx=x-a/2+tw;text(name,x-a/2+tw/2,y+.5,font,active?'#fff':'#152233');
     if(!label)break;
-    round(mx-1,y-b/2+3,a-tw-2,b-6,4,active?'#ffffff':t?.minutes==null?'#e9edf0':t.minutes<6?'#cef1de':t.minutes<11?'#fff0c7':'#ffe0d9');
+    round(mx-1,y-b/2+3,a-tw-2,b-6,4,active?'#ffffff':['hold','delayed'].includes(status?.status)?'#ffe9b2':t?.minutes==null&&status?.status!=='open'?'#e9edf0':t?.minutes==null||t.minutes<6?'#cef1de':t.minutes<11?'#fff0c7':'#ffe0d9');
     text(label,mx+(a-tw)/2-2,y+.5,font,hue);break;
    }
  }
@@ -95,12 +97,15 @@ const atlas=(()=>{
      for(let [r,p] of lines)stroke(p,traffic?tint(r.id):trailColor[r.level]||'#536073',lw+(traffic?1.35:0),r.level==='double'&&!traffic?[3,3]:[],replay||state.cellMode&&traffic?.36:traffic&&!atTime(r.id)?.5:.91);
    }
    if(drawLifts())for(let l of mountain.lifts){
+    if(!showLift(l))continue;
     const pts=sPts(l),on=state.sel===l.id;g.globalAlpha=.9;
-    if(l.type==='magic_carpet'&&z<.32)continue;
-    stroke(pts,'#fff',3.9,[],.8);stroke(pts,on?'#f43d1f':'#141d28',on?3:1.7,[],traffic?.55:1);
+    if(l.type==='magic_carpet'&&z<.32&&!onlyOpen())continue;
+    const operating=traffic||replay?null:reportFor(l.id);
+    const shade=operating?.status==='open'?'#005e49':operating?.status==='hold'?'#98600d':operating?.status==='closed'?'#687684':'#141d28';
+    stroke(pts,'#fff',3.9,[],.8);stroke(pts,on?'#f43d1f':shade,on?3:1.7,operating?.status==='closed'?[4,3]:[],traffic?.55:1);
     const n=Math.floor((l.lengthM||0)*z/28);for(let j=1;j<n;j++){let [x,y]=at(pts,j/n);if(x<0||x>w||y<0||y>h)continue;
-     let p=at(pts,j/n+.012);g.save();g.translate(x,y);g.rotate(Math.atan2(p[1]-y,p[0]-x));stroke([[0,-3.1],[0,3.1]],'#182431',1.6);g.restore()}
-    for(let [x,y] of [pts[0],pts.at(-1)])circle(x,y,3.4,'white','#142230',1.8)
+     let p=at(pts,j/n+.012);g.save();g.translate(x,y);g.rotate(Math.atan2(p[1]-y,p[0]-x));stroke([[0,-3.1],[0,3.1]],shade,1.6);g.restore()}
+    for(let [x,y] of [pts[0],pts.at(-1)])circle(x,y,3.4,'white',shade,1.8)
    }
    let selected=feat[state.sel];if(selected){let pts=sPts(selected);stroke(pts,'#fff',8);stroke(pts,'#fc431e',4.8);circle(...pts[0],5,'#fc431e','#fff',2);circle(...pts.at(-1),5,'#fff','#fc431e',3)}
    else if(state.sel&&state.sel.includes('_')){let [x,y]=xy(...SkiEngine.center(state.sel));let d=z*150;round(x-d/2,y-d/2,d,d,3,'#fc471b45');g.lineWidth=2.4;g.strokeStyle='#ee3714';g.strokeRect(x-d/2,y-d/2,d,d);circle(x,y,4,'#ee3714','#fff',2)}
@@ -108,7 +113,8 @@ const atlas=(()=>{
    if(state.layers.labels){
     if(!traffic&&!replay&&drawLifts()){
      if(selected?.id.startsWith('l-'))liftPin(selected);
-     for(let l of liftByTraffic){if(l!==selected&&(priority(l)<(z<.155?12:z<.24?20:29)||z>.35||l.lengthM>1050)&&!(l.type==='magic_carpet'&&z<.6))liftPin(l)}
+     const order=liftByTraffic.filter(showLift).map(l=>({l,rank:liftOrder[reportFor(l.id)?.status]??5})).sort((a,b)=>a.rank-b.rank);
+     for(let {l,rank} of order){if(l!==selected&&(rank<2||priority(l)<(z<.155?12:z<.24?20:29)||z>.35||l.lengthM>1050)&&!(l.type==='magic_carpet'&&z<.6&&!onlyOpen()))liftPin(l)}
     }
     if(!small()||z>.23)for(let [x,y,t] of zones){let [u,v]=xy(x,y);if(can(u,v,t.length*8.7+8,23)){
       g.save();if('letterSpacing' in g)g.letterSpacing='1.5px';text(t,u,v,'700 12px Body','#3b5164',3.4);g.restore()
@@ -137,7 +143,7 @@ const atlas=(()=>{
     let hit=marks.find(([a,b,p,q])=>Math.abs(x-a)<p/2+3&&Math.abs(y-b)<q/2+4);
     if(hit)return selectFeature(hit[4],false);
     let best=small()?13:8,id=null;
-    const list=[...(state.layers.trails||state.tab==='traffic'?mountain.trails.filter(visible):[]),...(state.tab!=='traffic'&&drawLifts()?mountain.lifts:[])];
+    const list=[...(state.layers.trails||state.tab==='traffic'?mountain.trails.filter(visible):[]),...(state.tab!=='traffic'&&drawLifts()?mountain.lifts.filter(showLift):[])];
     for(const f of list){let ps=sPts(f);for(let i=1;i<ps.length;i++){let [a,b]=ps[i-1],[u,v]=ps[i],m=u-a,n=v-b,r=clamp(((x-a)*m+(y-b)*n)/(m*m+n*n||1),0,1),dist=Math.hypot(a+m*r-x,b+n*r-y);if(dist<best){best=dist;id=f.id}}}
     if(id)return selectFeature(id,false)
    }

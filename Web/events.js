@@ -1,13 +1,19 @@
 
+function fitOperating(){
+ const pts=getVisible().filter(l=>reportFor(l.id)?.status==='open').flatMap(l=>l.path);
+ if(pts.length)atlas.fit(pts,.32);else atlas.home()
+}
 async function act(action){
  let [k,v]=action.split(':');
  switch(k){
   case 'dismiss':return hideModal();
   case 'home':return go('lifts');
   case 'back':if(state.fromList&&state.tab==='map'){state.restoreList=state.listTop;return go('lifts')}return go('map');
-  case 'mapMode':state.mapMode=v;state.layers.labels=true;if(v!=='runs')state.layers.lifts=true;if(v!=='lifts')state.layers.trails=true;return refreshInfo();
+  case 'mapMode':state.mapMode=v;state.layers.labels=true;if(v!=='runs')state.layers.lifts=true;if(v!=='lifts'&&v!=='open')state.layers.trails=true;refreshInfo();if(v==='open')fitOperating();return;
   case 'refresh':if(!resortPending){syncResort(true);sync();refreshInfo()}return;
   case 'section':return toggleSection(v);
+  case 'runsReport':return runBrowser();
+  case 'runFilter':return renderRuns(v==='open');
   case 'sources':return dataSources();
   case 'note':return noteModal(v);
   case 'saveNote':case 'eraseNote':return setNote(v,k==='eraseNote');
@@ -18,12 +24,12 @@ async function act(action){
   case 'source':return openSource();
   case 'sample':case 'live':case 'chooseDate':{
     let d=k==='chooseDate'?$('#pickDate').value:today();if(!d||d>today()){let field=$('#pickDate');field.setCustomValidity('Choose today or a past date.');field.reportValidity();field.oninput=()=>field.setCustomValidity('');return}
-    if(state.sort==='open')state.sort='popular';source(k==='sample',d);hideModal();stopHour();state.hour=-1;
+    if(['open','hold'].includes(state.sort))state.sort='popular';source(k==='sample',d);hideModal();stopHour();state.hour=-1;
     if(k==='chooseDate')go('traffic');else if(state.tab==='day'&&sessionKey==='sample'&&k==='live')go('map');else render();return}
   case 'search':return search();
   case 'filter':filter=v;return searchResults();
   case 'layers':return layers();
-  case 'fit':return atlas.home();
+  case 'fit':return state.tab==='map'&&state.mapMode==='open'?fitOperating():atlas.home();
   case 'locate':{
    if(state.fix&&inMap(state.fix))return atlas.center(state.fix);
    if(nativeApp)return isTracking()?toast('Waiting for a GPS fix inside the resort.'):launch();
@@ -34,8 +40,8 @@ async function act(action){
   case 'pick':return selectFeature(v);
   case 'star':state.fav=state.fav.includes(v)?state.fav.filter(x=>x!==v):[...state.fav,v];write('fav',state.fav);return refreshInfo();
   case 'place':return popup('place','Palisades Tahoe',`<p>Choose which side to explore.</p>${['Palisades','Alpine'].map(s=>btn('side:'+s,s,'mountain-snow','secondary wide')).join('')}${officialLink()}${btn('about','About the map','info','bare')}`);
-  case 'side':state.fromList=false;state.side=v;state.sel=null;hideModal();if(state.tab==='map'){state.open=false;state.expanded=false}render(true);return atlas.home();
-  case 'filters':return popup('sort','Lift list',`${btn('sort:popular','All lifts','chair','secondary wide')}${btn('sort:az','Alphabetical','list','secondary wide')}${btn('sort:short','Shortest reported waits','clock-3','secondary wide')}${btn('sort:saved','Saved lifts','star','secondary wide')}<p>Choose a side to show its lifts.</p><div class="btnrow">${btn('listSide:Palisades','Palisades')}${btn('listSide:Alpine','Alpine')}</div>`);
+  case 'side':state.fromList=false;state.side=v;state.sel=null;hideModal();if(state.tab==='map'){state.open=false;state.expanded=false}render(true);if(state.tab==='map'&&state.mapMode==='open')return fitOperating();return atlas.home();
+  case 'filters':return popup('sort','Sort lifts',`${btn('sort:popular','Open lifts first','chair','secondary wide')}${btn('sort:az','Alphabetical','list','secondary wide')}${btn('sort:short','Shortest reported waits','clock-3','secondary wide')}${btn('sort:saved','Saved lifts','star','secondary wide')}<p>Sorting applies within each mountain section.</p>${btn('sources','Data sources','info','bare')}`);
   case 'listSide':state.side=v;hideModal();render(true);return atlas.home();
   case 'sort':hideModal();state.sort=v;refreshInfo(true);if(v==='short'&&!getVisible().some(r=>reports(r.id)))toast('No recent waits to sort. Try the sample day.');return;
   case 'trafficHere':state.tab='traffic';state.cellMode=false;state.hour=-1;state.expanded=false;render(true);if(feat[state.sel])atlas.fit(feat[state.sel].path);return;
@@ -77,6 +83,7 @@ shell();
 $('#ski').addEventListener('click',e=>{let a=e.target.closest('[data-act]');if(a){act(a.dataset.act).catch(err=>toast(err.message))}else if(e.target===$('#pop')){let r=e.target.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY>r.bottom||e.clientY<r.top)hideModal()}});
 $('#ski').addEventListener('input',e=>{
  const el=e.target;
+ if(el.id==='reportQuery')renderRuns(!!$('#runChips [data-act="runFilter:open"].pick'));
  if(el.id==='query'){query=el.value;searchResults()}
  if(el.id==='position'){if(replayer){stopPlay();let b=$('[data-act="play"]');if(b)b.innerHTML=ico('play')+'Play'}state.cursor=Number(el.value);$('#readout').textContent=timeStr(state.track.points[state.cursor].t);atlas.refresh()}
  if(el.closest('#compares'))compareSum()

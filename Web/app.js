@@ -8,8 +8,10 @@ function refreshInfo(reset=false){
  $('#rail').className=[(state.open?'open':''),(state.expanded?'full':''),state.tab,(r?'detail':'')].join(' ');
  $('#rail footer').innerHTML=`${btn('about','Map info','info','bare')}${btn('privacy','Privacy','lock-keyhole','bare')}`;
  $('.regions').innerHTML=['Palisades','Alpine'].map(n=>btn('side:'+n,n,'',state.side===n?'active':'')).join('');
- $('.mapModes').innerHTML=state.tab==='map'&&!state.open?[['all','All'],['lifts','Lifts'],['runs','Runs']].map(([k,n])=>btn('mapMode:'+k,n,'',state.mapMode===k?'active':'')).join(''):'';
- $('.legend').innerHTML=state.tab==='map'&&state.mapMode==='lifts'?'':traffic?`<span>Quiet</span><b class="spectrum"></b><span>Busy</span>`:state.tab==='day'&&state.track?`<span class="drawkey"></span> ${sessionKey==='sample'?'Sample route':'Your track'}`:Object.entries(grades).filter(([k])=>state.layers[k]&&state.layers.trails).map(([k,v])=>`<span>${diff({level:k})}${v}</span>`).join('');
+ $('.mapModes').innerHTML=state.tab==='map'&&!state.open?[['all','All'],['lifts','Lifts'],['runs','Runs'],['open','Open lifts']].map(([k,n])=>btn('mapMode:'+k,n,'',state.mapMode===k?'active':'')).join('')+(currentRuns()?iconBtn('runsReport','list','Run report','reportMap'):''):'';
+ $('.legend').innerHTML=state.tab==='map'&&['lifts','open'].includes(state.mapMode)?'':traffic?`<span>Quiet</span><b class="spectrum"></b><span>Busy</span>`:state.tab==='day'&&state.track?`<span class="drawkey"></span> ${sessionKey==='sample'?'Sample route':'Your track'}`:Object.entries(grades).filter(([k])=>state.layers[k]&&state.layers.trails).map(([k,v])=>`<span>${diff({level:k})}${v}</span>`).join('');
+ const noOpen=state.mapMode==='open'&&!getVisible().some(x=>reportFor(x.id)?.status==='open');
+ $('#mapSources').innerHTML=state.tab!=='map'||state.open?'':noOpen?'No open lifts reported here':!state.sample&&getVisible().some(x=>reportFor(x.id)?.origin==='status.live')?sourceLinks('status.live')+(getVisible().some(x=>reports(x.id)?.forecast)?' · '+snowLink():''):'';
  $('#actions').innerHTML=traffic||r||state.tab==='day'&&state.track?iconBtn('back','x','Close selection','closemap'):'';
  $('#work').className=(state.open?'opened ':'')+state.tab+(r?' hasdetail':'');
  if(state.tab==='lifts'){let bar=$('.homeBar');if(bar)el.style.setProperty('--home-h',bar.offsetHeight+'px');if(timer)clockTick()}
@@ -25,7 +27,7 @@ function go(tab){
 }
 function selectFeature(id,fit=true){
  hideModal();stopPlay();let f=feat[id];if(state.tab==='lifts'){state.listTop=$('#info').scrollTop;state.fromList=true}
- if(f&&state.tab!=='traffic'&&((state.mapMode==='runs'&&isLift(id))||(state.mapMode==='lifts'&&!isLift(id))))state.mapMode='all';
+ if(f&&state.tab!=='traffic'&&((state.mapMode==='open'&&(!isLift(id)||reportFor(id)?.status!=='open'))||(state.mapMode==='runs'&&isLift(id))||(state.mapMode==='lifts'&&!isLift(id))))state.mapMode='all';
  if(!f){state.tab='traffic';state.cellMode=true}
  else{state.side=f.side;if(state.tab!=='traffic'||isLift(id)){stopHour();state.tab='map'}state.cellMode=false}
  state.sel=id;state.open=true;state.expanded=false;render(true);
@@ -45,7 +47,7 @@ function searchResults(){
  $('#filters').innerHTML=['all','runs','lifts'].map(k=>btn('filter:'+k,k[0].toUpperCase()+k.slice(1),'',filter===k?'pick':'')).join('');
  let rows=[...mountain.trails,...liftByTraffic].filter(f=>(filter==='all'||(filter==='lifts')===isLift(f.id))&&(clean(f.name+' '+f.side).includes(clean(query))||isLift(f.id)&&Object.keys(liftIDs).some(alias=>liftIDs[alias]===f.id&&alias.includes(clean(query)))));
  rows.sort((a,b)=>Number(clean(b.name).startsWith(clean(query)))-Number(clean(a.name).startsWith(clean(query)))||Number(b.side===state.side)-Number(a.side===state.side)||a.name.localeCompare(b.name));
- $('#results').innerHTML=rows.map(f=>`<button class="dayRow" data-act="pick:${f.id}">${isLift(f.id)?ico('chair'):diff(f)}<span><strong>${esc(f.name)}</strong><small>${f.side} · ${isLift(f.id)?'Lift':grades[f.level]} · ${miles(f.lengthM)} mi</small></span>${ico('chevron-right',17)}</button>`).join('')||'<p>No matches. Try a shorter name.</p>'
+ $('#results').innerHTML=rows.map(f=>`<button class="dayRow" data-act="pick:${f.id}">${isLift(f.id)?ico('chair'):diff(f)}<span><strong>${esc(liftName(f))}</strong><small>${f.side} · ${isLift(f.id)?'Lift':grades[f.level]} · ${miles(f.lengthM)} mi</small></span>${statusHtml(isLift(f.id)?reportFor(f.id):trailReport(f.id))}${ico('chevron-right',17)}</button>`).join('')||'<p>No matches. Try a shorter name.</p>'
 }
 const check=(key,label,on=false)=>`<label class="tick"><input type="checkbox" id="${key}" ${on?'checked':''}><span>${label}</span></label>`;
 function about(){popup('about','Mountain guide',`<p>Squaw Times is an independent tracker for Palisades Tahoe and Alpine. The sample day uses simulated skier counts, wait times and GPS tracks.</p><h3>Map coverage</h3><p>${mountain.trails.length} named trail segments and ${mountain.lifts.length} lift segments, including carpets and both parts of the gondola. Community data may be incomplete. This map does not establish access. Follow signs, ropes and patrol directions.</p>${officialLink()}
@@ -67,8 +69,8 @@ function launch(){
  ${btn('start','Start GPS','circle-dot','rec wide')}<div class="btnrow">${btn('import','Import GPX','upload')}${btn('sampleTrack','Try sample','play')}</div>${nativeApp?btn('native','Open iPhone recorder','watch','secondary wide'):''}`)
 }
 function privacy(){
- popup('privacy','Your location data',`<p>Full GPS routes and imported GPX files stay on this device. Only explicitly shared summaries leave it. Your map position is never shown to other skiers.</p>
- ${offline?'<p>Your recordings stay local. Status checks send no GPS data to Liftie.</p>':`<p>If you opt in, lift reports contain a lift, lane, duration, method, boarding time and quality. Traffic reports contain trail names or area IDs and the hour. Both use a daily account code to avoid duplicates. These observations may still describe your movement.</p><p>After the Tahoe day ends, the next board request converts visits into totals and removes the daily records. The board hides counts below three.</p>`}
+ popup('privacy','Your location data',`<p>Full GPS routes and imported GPX files stay on this device. Only explicitly shared summaries leave it. Status and forecast checks contact status.live, Snowlist and, as a fallback, Liftie. They receive network information such as your IP address. We send them no GPS points or ski reports. Your map position is never shown to other skiers.</p>
+ ${offline?'<p>Your recordings stay local. </p>':`<p>If you opt in, lift reports contain a lift, lane, duration, method, boarding time and quality. Traffic reports contain trail names or area IDs and the hour. Both use a daily account code to avoid duplicates. These observations may still describe your movement.</p><p>After the Tahoe day ends, the next board request converts visits into totals and removes the daily records. The board hides counts below three.</p>`}
  ${isTracking()&&!offline?`${check('toggleWait','Share lift waits for this session',shareWaits)}${check('toggleHits','Share visited areas for this session',shareHits)}<p>Turning sharing on includes earlier activity from this session.</p>`:''}
  ${nativeApp?btn('group',offline?'Connect a test group':'Manage test group','key-round','secondary wide'):''}
  ${!offline?btn('withdraw','Withdraw today’s shared reports','trash-2','secondary wide'):''}
@@ -78,8 +80,8 @@ function compare(a,b){
  const l=feat[a],options=getVisible().filter(r=>r.id!==a&&r.type!=='magic_carpet').sort((u,v)=>distance(l.path[0],u.path[0])-distance(l.path[0],v.path[0]));
  b=b||options[0]?.id;const table=[l,feat[b]];
  const selector=(k,p)=>`<label class="field">${k}<select id="${p}">${options.map(f=>`<option value="${f.id}" ${f.id===b?'selected':''}>${esc(f.name)}</option>`).join('')}</select></label>`;
- popup('compare','Compare lifts',`<h3>${esc(l.name)}</h3>${selector('Compare with','compareB')}<p>Enter how long it takes you to get to each line on open terrain. Ride estimates use mapped length and an assumed speed of 4 m/s.</p>
- <div id="compares" data-ids="${a},${b}">${table.map((f,i)=>`<div class="line"><span>${esc(f.name)}<small>Wait ${waitText(reports(f.id))} · Ride ~${Math.ceil(f.lengthM/240)} min</small></span><label class="travel"><input type="number" min="0" max="180" value="${state.sample?(i?3:1):''}" placeholder="0" aria-label="Minutes to ${esc(f.name)}"> min to line</label></div>`).join('')}</div><div id="totals" class="notice"></div><p>${state.sample?'Illustrative estimates only. ':''}Confirm access and terrain difficulty with the resort.</p>${officialLink()}`);compareSum()
+ popup('compare','Compare lifts',`<h3>${esc(liftName(l))}</h3>${selector('Compare with','compareB')}<p>Enter how long it takes you to get to each line on open terrain. Ride estimates use mapped length and an assumed speed of 4 m/s.</p>
+ <div id="compares" data-ids="${a},${b}">${table.map((f,i)=>`<div class="line"><span>${esc(f.name)}<small>${reports(f.id)?.forecast?'Forecast':reports(f.id)?.resort?'Estimate':'Wait'} ${waitText(reports(f.id))} · Ride ~${Math.ceil(f.lengthM/240)} min</small></span><label class="travel"><input type="number" min="0" max="180" value="${state.sample?(i?3:1):''}" placeholder="0" aria-label="Minutes to ${esc(f.name)}"> min to line</label></div>`).join('')}</div><div id="totals" class="notice"></div><p>${state.sample?'Illustrative estimates only. ':''}Confirm access and terrain difficulty with the resort.</p>${officialLink()}`);compareSum()
 }
 function compareSum(){
  let ids=$('#compares').dataset.ids.split(','),inputs=$$('.travel input');const vals=ids.map((id,i)=>{let n=reports(id)?.minutes,v=inputs[i];return v.value!==''&&v.validity.valid&&n!=null?Number(v.value)+n+Math.ceil(feat[id].lengthM/240):null});

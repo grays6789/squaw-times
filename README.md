@@ -24,9 +24,9 @@ While Today is visible, the app checks on launch or return and at five-minute cl
 
 ## Five-minute walkthrough
 
-- Start in **Lifts → Today**. Tap a star, open **Saved**, then select a lift. **Time my wait** starts a manual measurement. Tap **Boarded** on entering the chair. Test while stationary and avoid using the phone while moving.
+- Start in **Lifts → Today**. Switch between Palisades and Alpine. Use **Open** and **On hold**, or tap a star, open **Saved**, then select a lift. **Time my wait** starts a manual measurement. Tap **Boarded** on entering the chair. Test while stationary and avoid using the phone while moving.
 - Choose **Today → Sample day** to see clearly labeled simulated status, wait comparisons and traffic. On KT-22 the sample shows 14 minutes measured and an estimated 15 minutes from the resort. Headwall demonstrates the estimate-only case. Switch back to Today before looking at current conditions.
-- **Map** switches between all features, lifts only and runs only. Search works across both mountains. Tap a run, then **Traffic** to see daily or hourly participation. **Areas** uses 150 m squares.
+- **Map** shows all features, lifts, runs or just the lifts reported open. Tap the list icon to find a reported run by name. Search works across both mountains. Tap a run, then **Traffic** to see daily or hourly participation. **Areas** uses 150 m squares.
 - **My day → Try sample** replays seven descents and seven lift rides. **Example.gpx** contains the same synthetic itinerary for import testing. Never submit simulated measurements to a group.
 - Start a real recording outside. Choose While Using and Precise Location. Test with the screen locked, then pause, resume, finish and export to Files. A force-quit interrupts recording. Recovered sessions reopen paused. Verify actual wait accuracy against a stopwatch on snow.
 
@@ -34,7 +34,13 @@ While Today is visible, the app checks on launch or return and at five-minute cl
 
 **Palisades** is reserved for resort estimates. A first-party Ikon or Palisades feed is not included. Use the [official Mountain Report](https://www.palisadestahoe.com/mountain-information/mountain-report) to confirm access. A current reading entered manually is labeled **My note**, expires in 15 minutes and never contributes to the group. The optional server has a documented adapter for an authorized resort feed.
 
-Lift status provided by [Liftie](https://liftie.info/?resorts=palisades,alpine) when available. The app requests timestamped status over HTTPS without sending a route or a tester token. Missing, stale and unmatched reports show as unavailable. Availability depends on this third-party service. Lift rides can include patrol and cannot establish opening. Follow posted closures and patrol instructions.
+### Live data in the personal test build
+
+The device contacts [status.live](https://status.live/ski/palisades) directly for lift and run reports covering both sides of [Palisades Tahoe](https://www.palisadestahoe.com/mountain-information/lift-and-grooming-status). **Run report** shows the combined list. Only an unambiguous name match opens a mapped trail. The Ahsoka and Big Carpet map positions are inferred from older Tucker and Sun Daddy paths. Other unmatched carpets stay unreported. The app uses [Liftie](https://liftie.info/?resorts=palisades,alpine) as a fallback. Check closures and follow patrol instructions on the mountain.
+
+**Forecast** uses the [Snowlist](https://snowlist.org/api) model, rounded to the nearest minute, with data from [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) under ODbL and [Open-Meteo](https://open-meteo.com/) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The app uses only current, non-simulated predictions at matching base stations with a separate open lift report. Ambiguous gondola directions and wind holds are excluded. An estimate entered by hand stays on the device. Verified opening, measured waits and forecast minutes are independent. On the map, ~ indicates an estimate.
+
+This build is for personal, non-commercial use under the [status.live terms](https://status.live/terms). The device sends no location or group token with these requests. Providers see network information such as an IP address. No status.live dataset is bundled, relayed to a group or stored in this repository. Before commercial use or redistributing data, arrange licensing with status.live or remove its calls from Web/operations.js and SquawTimes/MapWebView.swift. For a keyed lift source, the optional server also supports [Icecoast](Server/README.md). That server does not grant rights to the personal feed. Review all data licenses before wider distribution.
 
 **Squaw Times** shows the median of recent completed waits from at least three different participating skiers. Observations must be within 15 minutes, with one in the last five. GPS measurements and manual timers stay separate. One shared wait unlocks minute estimates for that day. Personal observations are marked **My wait**. Treat all estimates as approximate.
 

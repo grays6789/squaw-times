@@ -10,10 +10,9 @@ const statuses = new Map([
 ]);
 
 // Requests originate from the scheduler. Never forward request headers,
-// locations, group tokens or board contents to either provider.
-async function fetchJSON(url, token) {
-  const headers = {"Accept":"application/json","User-Agent":userAgent};
-  if (token) headers.Authorization = "Bearer "+token;
+// locations, group tokens or board contents to any provider.
+async function fetchJSON(url, auth={}) {
+  const headers = {"Accept":"application/json","User-Agent":userAgent,...auth};
   try {
     const res = await fetch(url, {
       method:"GET", headers, redirect:"error", credentials:"omit",
@@ -70,7 +69,8 @@ export function cleanReport(input,now) {
 export async function report(env,now) {
   const url=licensedEndpoint(env);
   if (!url) return [];
-  const data=await fetchJSON(url,env.PALISADES_REPORT_TOKEN);
+  const token=env.PALISADES_REPORT_TOKEN;
+  const data=await fetchJSON(url,token?{Authorization:"Bearer "+token}:{});
   return cleanReport(data?.lifts,now);
 }
 
@@ -99,4 +99,53 @@ export function cleanLiftie(raw,now) {
 export async function liftie(side,now) {
   if (side!=="palisades" && side!=="alpine") return null;
   return cleanLiftie(await fetchJSON("https://liftie.info/api/resort/"+side),now);
+}
+
+// Fixed UUIDs from the Icecoast public mountain directory. Keep the two
+// sources independent so a failure on one side cannot mask the other.
+export const icecoastSources=new Map([
+  ["icecoastOlympic",{side:"Palisades",id:"36469ceb-3e8e-48e0-b56f-217a373e84bc"}],
+  ["icecoastAlpine",{side:"Alpine",id:"ab08d398-97be-454e-8f66-7624b83050d9"}]
+]);
+
+export function hasIcecoast(env) {
+  return typeof env.ICECOAST_API_KEY==="string" && /^icecoast_sk_[\x21-\x7e]{1,1024}$/.test(env.ICECOAST_API_KEY);
+}
+
+export function cleanIcecoast(input,source,now) {
+  const mountain=icecoastSources.get(source);
+  if (!mountain || !Array.isArray(input)) return [];
+  const rows=new Map();
+  for (const item of input.slice(0,50)) {
+    if (!item || item.side!==mountain.side || !fresh(item.observedAt,now)) continue;
+    const {name,observedAt,status,side}=item;
+    if (typeof name!=="string" || !/^[A-Za-z0-9][\p{L}\p{N} .,&()'’+/#-]{0,95}$/u.test(name) ||
+        Object.hasOwn(Object.prototype,name) ||
+        !["open","closed","hold","scheduled","delayed"].includes(status)) continue;
+    if (!rows.has(name) || rows.get(name).observedAt<observedAt) {
+      rows.set(name,{name,observedAt,status,side});
+    }
+  }
+  return Array.from(rows.values());
+}
+
+// https://icecoast.us/docs/reference/lifts/list
+// Only the original report timestamp is eligible. Never promote request or
+// cache time to observation time, and never infer a wait from lift status.
+export async function icecoast(env,source,now) {
+  const mountain=icecoastSources.get(source);
+  if (!mountain || !hasIcecoast(env)) return [];
+  const url="https://api.icecoast.us/api/v1/lifts?mountain="+mountain.id+"&limit=50";
+  const raw=await fetchJSON(url,{"X-API-Key":env.ICECOAST_API_KEY});
+  if (raw?.success!==true || !Array.isArray(raw.data)) return [];
+  const rows=[];
+  for (const row of raw.data.slice(0,50)) {
+    if (row?.mountain!==mountain.id || typeof row.name!=="string") continue;
+    const detail=row.operating_status;
+    const status=detail==null ? (row.open===true?"open":row.open===false?"closed":null)
+      : detail==="on_hold" ? "hold" : detail;
+    if (status==="open" && row.open===false) continue;
+    rows.push({name:row.name.trim(),observedAt:stampMs(row.last_observed_at),status,side:mountain.side});
+  }
+  return cleanIcecoast(rows,source,now);
 }

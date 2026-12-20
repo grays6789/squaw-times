@@ -12,14 +12,14 @@
   // Observe the normal foreground request without generating extra traffic.
   // Provider availability is diagnostic and separate from UI test results.
   window.addEventListener('squaw-lifts', event => {
-    received = {};
-    for (const key of ['palisades','alpine']) {
-      const raw = event.detail?.[key];
-      received[key] = {
-        reported: Object.keys(raw?.lifts?.status || {}).length,
-        freshMatches: Object.keys(parseStatus({[key]:raw})).length
-      };
-    }
+    const data = event.detail || {};
+    const mapped = parseStatus(data);
+    received = {
+      primary: !!data.statusLive,
+      liftMatches: Object.keys(mapped).length,
+      reportRows: data.statusLive?.lifts?.runs?.items?.length || 0,
+      forecastMatches: Object.keys(parseQueues(data.snowlist)).length
+    };
   });
   window.addEventListener('error', e => {
     failure ||= e.message + ' at ' + e.filename?.split('/').pop() + ':' + e.lineno;
@@ -106,7 +106,7 @@
     await until('Lifts after navigation', () => title() === 'Lifts' && find('#info [data-lift]'));
     if (TahoeHours.windowAt().active && !received) {
       // Allow the existing request to finish before writing diagnostics.
-      const deadline = Date.now() + 11000;
+      const deadline = Date.now() + 15000;
       while (!received && Date.now() < deadline) await delay(100);
     }
     if (failure) throw new Error(failure);

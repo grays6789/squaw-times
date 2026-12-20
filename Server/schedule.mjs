@@ -1,6 +1,6 @@
 import "../Web/hours.js";
 import {send} from "./board.mjs";
-import {cleanLiftie,cleanReport,licensedEndpoint,liftie,report} from "./resort.mjs";
+import {cleanIcecoast,cleanLiftie,cleanReport,hasIcecoast,icecoast,icecoastSources,licensedEndpoint,liftie,report} from "./resort.mjs";
 
 const official="palisadesReport";
 
@@ -26,6 +26,11 @@ async function refreshProvider(env,source,slot,now) {
     // Keep a newer observation if an older response arrives for the same lift.
     const recent=new Map(cleanReport(previous,now).map(r=>[r.id,r]));
     data=rows.map(r=>recent.get(r.id)?.observedAt>r.observedAt ? recent.get(r.id) : r);
+  } else if (icecoastSources.has(source)) {
+    const rows=await icecoast(env,source,now);
+    if (!rows.length) return;
+    const recent=new Map(cleanIcecoast(previous,source,now).map(r=>[r.name,r]));
+    data=rows.map(r=>recent.get(r.name)?.observedAt>r.observedAt ? recent.get(r.name) : r);
   } else {
     data=await liftie(source,now);
     if (!data || cleanLiftie(previous,now)?.lifts.timestamp>data.lifts.timestamp) return;
@@ -41,6 +46,7 @@ export async function refreshStatus(env,now=Date.now()) {
   if (!clock.active || !env.DB) return;
   const sources=["palisades","alpine"];
   if (licensedEndpoint(env)) sources.push(official);
+  if (hasIcecoast(env)) sources.push(...icecoastSources.keys());
   await Promise.all(sources.map(source=>refreshProvider(env,source,clock.slot,now)));
 }
 
@@ -59,6 +65,9 @@ export async function addResortData(res,env,now,day) {
       if (provider===official && licensedEndpoint(env)) {
         const rows=cleanReport(value,now);
         if (rows.length) data.palisadesReport=rows;
+      } else if (icecoastSources.has(provider) && hasIcecoast(env)) {
+        const rows=cleanIcecoast(value,provider,now);
+        if (rows.length) (data.icecoast??=[]).push(...rows);
       } else if (provider==="palisades" || provider==="alpine") {
         const mapped=cleanLiftie(value,now);
         if (mapped) data[provider]=mapped;

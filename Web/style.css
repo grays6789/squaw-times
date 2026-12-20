@@ -237,3 +237,151 @@ h1{font-size:25px;letter-spacing:-.8px}h2{font-size:19px}.pad{padding-top:14px}.
 }
 @media(max-height:560px){.liftZone h2{top:0}}
 
+
+/* Mountain switcher and current operating board */
+:root{--navy:#122b3d;--red:#ef4927;--ink:#142a39;--sub:#536674}
+header{background:var(--navy);color:white;box-shadow:none}
+.brand i{color:#ff6946}
+header .sep{background:#ffffff40}
+header .location,#desktop button,header #source{color:#dfe9f0}
+header .brand{letter-spacing:0}
+header .rec{background:white;color:var(--navy);min-height:41px;padding-inline:14px}
+header .rec:hover{background:#e5f0f7}
+header .rec.ongoing{color:#912500;background:#fff0e3}
+header .rec svg{color:#ed431e}
+#desktop button.selected,#desktop button:hover{color:white}
+#mobile button.selected{color:#c63916}
+#mobile button{font-size:13px}
+#mobile button.selected:before{position:absolute;top:-1px;width:35px;height:3px;background:#e8461c;content:''}
+#work.lifts #info{max-width:790px}
+#work.lifts .liftHome{--line:#e2e8ec}
+.liftHome .homeBar{padding:18px var(--g) 4px;border:0;box-shadow:0 1px 0 #dde4e8}
+.mountainBar,.boardFilter,.sideSwitch,.liveStrip,.liveStrip .asOf,.feedFoot{display:flex;align-items:center}
+.mountainBar{justify-content:space-between;gap:12px}
+.mountainBar h1{font:700 32px/1 Body,sans-serif;letter-spacing:-1.3px;flex:1}
+.sideSwitch{background:#e9eef2;border-radius:11px;padding:3px;gap:3px}
+.sideSwitch button{flex:1;color:#4b6070;font-size:16px;height:40px;padding:0 20px;border-radius:9px;letter-spacing:-.4px}
+.sideSwitch button[aria-pressed=true]{background:white;color:var(--navy);box-shadow:0 1px 3px #0d29482b,0 0 0 1px #14355208}
+.mountainBar .ib{width:46px;height:46px;border:1px solid #d9e2e8;border-radius:12px}
+.mountainBar .ib svg{width:22px;height:22px}
+.boardFilter{gap:6px;margin-top:10px}
+.boardFilter button{min-height:44px;position:relative;color:#495e6e;padding:0 13px;gap:5px;font-size:15px;letter-spacing:-.2px}
+.boardFilter button span{font-size:14px;font-weight:400;font-variant-numeric:tabular-nums}
+.boardFilter button[aria-pressed=true]{color:white;background:var(--navy);border-radius:9px;min-height:37px}
+.boardFilter button:not([aria-pressed=true]):hover{background:#f1f5f7;border-radius:9px}
+.boardFilter .ib{margin-left:auto;padding:0;min-width:44px;margin-right:-5px}
+.boardFilter .sorting{color:#cc3f1e}
+.liveStrip{height:48px;gap:10px;padding:0 var(--g);font-variant-numeric:tabular-nums;color:#496073}
+.liveStrip .asOf,.liveStrip .stripBtn,.liveStrip .report{letter-spacing:-.1px;min-height:44px;font-size:14px;padding:0;gap:5px}
+.liveStrip .asOf{font-weight:400;gap:7px;white-space:normal;text-align:left;margin-right:auto;line-height:1.25;justify-content:start}
+.asOf i{width:8px;height:8px;border-radius:50%;background:#94a3af;flex:none}
+.currentFeed .asOf i{background:#00865f;box-shadow:0 0 0 3px #e2f6ec}
+.liveStrip .stripBtn{flex-direction:row-reverse;gap:1px}
+.liveStrip .stripBtn svg{width:16px}
+.liveStrip .ib{width:44px;height:44px;margin-right:-10px}
+.liveStrip .ib svg{width:17px;height:17px}
+.liveStrip .report{border:none}
+.liveStrip .report svg:first-child{display:none}
+.liftHome .zoneToggle{background:#e9f0f5;height:50px;border:0;border-block:1px solid #dbe5eb;gap:10px;color:#183348}
+.liftHome .zoneToggle .ridge{flex:none;width:31px;height:22px;transform:none}
+.liftHome .zoneToggle small{font-size:13px;letter-spacing:-.13px;line-height:1.2;color:#415b70}
+.liftHome .zoneToggle>svg:last-child{margin-right:3px}
+.liftHome .liftZone .liftRow{min-height:60px;padding:8px 0;gap:10px}
+.liftHome .liftItem{gap:6px}
+.liftHome .liftItem .rowtext{display:block}
+.liftHome .liftItem .rowtext strong{font-size:17px;line-height:1.23;letter-spacing:-.44px}
+.liftHome .liftItem.closed strong,.liftHome .liftItem.unknown strong{color:#435664}
+.liftHome .liftItem .ib{width:44px;height:52px;margin-right:-9px}
+.liftHome .liftItem .ib svg{width:20px;height:20px}
+.liftHome .saveLift{color:#96a7b3}
+.liftHome .starred svg{color:#a36306;fill:#f7bb43}
+.liftHome .reading{display:grid;gap:2px}
+.liftHome .reading .bigwait{font:700 24px/1.05 Body;letter-spacing:-1.1px;color:#103149;font-variant-numeric:tabular-nums}
+.liftHome .bigwait i{font:700 14px Body;letter-spacing:-.3px;margin-left:4px}
+.liftHome .reading small{font-size:12px;letter-spacing:-.05px;margin:0;color:#536777}
+.status{margin:0;letter-spacing:-.12px;font-size:13px;font-weight:700;gap:6px;line-height:1.3;color:#4c5f6e}
+.status:before{width:8px;height:8px;background:#95a3ad}
+.status.open{color:#006b4e}.status.open:before{background:#008660}
+.status.closed{color:#526572}.status.closed:before{background:#7c8d9b}
+.status.hold,.status.delayed{color:#8c4c03}
+.status.scheduled{color:#295e93}.status.scheduled:before{background:#4885b8}
+.liftRow>.status{border-radius:7px;background:#eff2f5;padding:6px 9px;min-width:82px;justify-content:center}
+.liftRow>.status.open{background:#ddf5e9}
+.liftRow>.status.hold,.liftRow>.status.delayed{background:#fff0d2}
+.liftRow>.status.scheduled{background:#e9f3ff}
+.liftRow>.status.unknown{background:none;font-weight:400}
+.liftRow>.status.unknown:before{display:none}
+.liftHome .liftZone .rowtext .status{margin:4px 0 0;font-size:13px}
+.feedFoot{flex-direction:column;font-size:13px;color:#576877;line-height:1.5;text-align:center;padding:16px var(--g) 0}
+.feedFoot:empty{display:none}
+.feedFoot a,.reportNote a,.note a,.subline a{color:#215b7b}
+.feedFoot{display:block}
+.reportNote{font-size:14px;line-height:1.65;color:#465a68;margin-bottom:12px}
+#reportResults .dayRow{min-height:51px;font-size:15px;gap:9px}
+#reportResults div.dayRow{font-weight:400}
+#reportResults .status{flex:none}
+#reportResults .dayRow small{margin-top:2px}
+#reportResults .dayRow span:first-child{overflow-wrap:anywhere}
+#pop .chips{margin-top:10px}
+#info .compareBoard small{margin-top:4px}
+#info .railhead .subline{line-height:1.5}
+#info .railhead .back,#info .railhead .ib{min-height:40px}
+@media(max-width:780px){
+ #work.lifts{--g:17px}
+ header{padding-inline:16px}
+ header .rec{min-height:39px;padding-inline:12px}
+ .liftHome .homeBar{padding-top:14px;padding-bottom:5px}
+ .mountainBar h1{position:absolute;overflow:hidden;height:1px;width:1px;clip-path:inset(50%)}
+ .sideSwitch{flex:1}
+ .mountainBar{gap:10px}
+ .sideSwitch button{height:40px;padding:0 5px}
+ .boardFilter{gap:3px;justify-content:space-between;margin-top:6px}
+ .boardFilter button{font-size:14px;padding:0 10px}
+ .boardFilter .ib{margin-left:0;margin-right:-9px}
+ .liveStrip{gap:4px;height:45px}
+ .liveStrip .asOf,.liveStrip .stripBtn,.liveStrip .report{font-size:13px}
+ .liveStrip .ib{margin-right:-10px}
+ .liftHome .zoneToggle{height:47px;gap:8px;font-size:16px}
+ .liftHome .zoneToggle .ridge{width:26px}
+ .liftHome .zoneToggle>svg:last-child{margin-right:4px}
+ .liftHome .zoneToggle small{font-size:13px}
+ .liftHome .liftItem .rowtext strong{font-size:16.5px}
+ .liftHome .liftZone .liftRow{min-height:58px}
+ .liftHome .liftItem.hasTime .liftRow{min-height:68px}
+ .liftHome .reading .bigwait{font-size:22px}
+ .liftHome .liftItem{gap:4px}
+ .liftHome .liftItem .ib{margin-right:-8px}
+ .liftHome .liftItem:hover{background:white;box-shadow:none}
+ .liftHome .liftItem:active{background:#f4f7fa}
+}
+@media(max-width:365px){
+ #work.lifts{--g:13px}
+ header{padding-inline:11px}
+ .liveStrip .asOf,.liveStrip .stripBtn,.liveStrip .report{font-size:12px}
+ .liveStrip .stripBtn svg,.liveStrip .report svg{display:none}
+ .boardFilter button{padding:0 7px;font-size:13px}
+ .boardFilter .ib{padding:0}
+ .boardFilter button span{font-size:12px}
+ .liftRow>.status{font-size:12px;min-width:72px}
+ .liftHome .zoneToggle small{font-size:12px}
+ .liftHome .liftItem .rowtext strong{font-size:15.5px}
+ .liftHome .liftZone .liftRow{gap:5px}
+ .liftHome .liftItem .ib{margin-right:-10px}
+ .liftHome .zoneToggle .ridge{width:22px}
+}
+@media(max-height:560px){.liftHome .homeBar{position:relative}}
+
+#mapSources{left:20px;top:78px;padding:5px 9px;font:12px/1.3 Body;background:#fffffff0;color:#294a5b;border-radius:6px}
+#mapSources a{color:inherit}
+#mapSources:empty,#mapSources:has(~ #lineClock button){display:none}
+.mapModes button.reportMap{gap:4px}
+.mapModes .reportMap svg{width:16px}
+@media(max-width:780px){
+ #mapSources{top:63px;left:50%;transform:translateX(-50%);white-space:nowrap}
+ .mapModes button{padding-inline:11px;min-width:54px}
+}
+@media(max-width:365px){.mapModes button{font-size:13px;padding:0 9px}.mapModes button.reportMap{padding:0 8px;min-width:34px}}
+
+.mapModes .ib.reportMap{min-width:41px;width:41px;height:36px;padding:0;border-left:1px solid #dbe4ea;border-radius:0}
+.mapModes .ib.reportMap svg{width:20px;height:20px}
+@media(max-width:365px){.mapModes .ib.reportMap{min-width:36px;width:36px}.mapModes button{min-width:46px}}

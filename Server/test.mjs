@@ -216,3 +216,99 @@ try{
   now=Date.parse('2027-07-15T10:00:00-07:00');await tick();assert.equal(calls.length,19);
   console.log('PASS: five-minute Pacific schedule, pre-opening, deduplication, source isolation, independent checks, failure recovery, expiry, historical requests and closed season');
 }finally{globalThis.fetch=realFetch;}
+
+// Upgrade a populated, pre-Icecoast installation to prove the slot claims and
+// payloads survive. No status provider is contacted by this test.
+const existingCache=()=>sql.prepare("SELECT * FROM ski_status_feed ORDER BY provider").all();
+const beforeUpgrade=existingCache();
+sql.exec(readFileSync(new URL('./migrations/0003_icecoast.sql',import.meta.url),'utf8'));
+assert.deepEqual(existingCache(),beforeUpgrade);
+const olympic="36469ceb-3e8e-48e0-b56f-217a373e84bc";
+const alpine="ab08d398-97be-454e-8f66-7624b83050d9";
+const thirdPartyKey="icecoast_sk_"+randomBytes(32).toString("hex");
+const apiRequests=[];
+let mode="initial";
+globalThis.fetch=async(url,opts)=>{
+  apiRequests.push({url,opts});
+  const endpoint=new URL(url);
+  if (endpoint.origin!=="https://api.icecoast.us") return new Response(null,{status:503});
+  const mountain=endpoint.searchParams.get("mountain");
+  if (mode==="failure") return new Response(null,{status:429});
+  if (mode==="changed" && mountain===olympic) return Response.json({success:false,data:[]});
+  const ts=new Date(now).toISOString();
+  const base={mountain,last_observed_at:ts,open:true,name:"KT-22",operating_status:"open",metadata:"unused",minutes:14};
+  const data=mountain===olympic ? [
+    base,
+    {...base,operating_status:"closed",open:false,last_observed_at:now-120000},
+    {...base,name:"Outdated",last_observed_at:now-900000},
+    {...base,name:"From tomorrow",last_observed_at:now+3600000},
+    {...base,name:"No clock",last_observed_at:null},
+    {...base,name:"Wrong resort",mountain:alpine},
+    {...base,name:"Conflicting",open:false},
+    {...base,name:"Unknown",operating_status:"unknown"},
+    {...base,name:"<script>"},
+    {...base,name:"Gold Coast",open:false,operating_status:"on_hold"}
+  ] : [
+    {...base,name:"Summit Six",open:false,operating_status:mode==="changed"?"closed":"delayed"},
+    {...base,name:"Scott",open:false,operating_status:"scheduled"},
+    {...base,name:"Roundhouse",open:false,operating_status:null},
+    {...base,name:"Unknown",open:null,operating_status:null}
+  ];
+  return Response.json({success:true,data,meta:{version:"v1"}});
+};
+try {
+  now=Date.parse("2027-01-07T09:00:00-08:00");
+  env.ICECOAST_API_KEY=thirdPartyKey;
+  env.PALISADES_REPORT_URL="https://adapter.invalid/allowed";
+  assert.equal((await get(1)).icecoast,undefined);
+  await Promise.all([tick(),tick(),tick()]);
+  assert.equal(apiRequests.length,5);
+  const keyed=apiRequests.filter(c=>c.opts.headers["X-API-Key"]);
+  assert.deepEqual(keyed.map(c=>c.url).sort(),[olympic,alpine].map(id=>
+    "https://api.icecoast.us/api/v1/lifts?mountain="+id+"&limit=50").sort());
+  for (const {url,opts} of apiRequests) {
+    if (url.startsWith("https://api.icecoast.us/")) {
+      assert.equal(opts.headers["X-API-Key"],thirdPartyKey);
+      assert.equal(opts.headers.Authorization,undefined);
+      assert.equal(opts.redirect,"error");
+      assert.equal(opts.credentials,"omit");
+      assert.equal(opts.method,"GET");
+      assert.equal(opts.body,undefined);
+    } else assert.equal(JSON.stringify(opts).includes(thirdPartyKey),false);
+    assert.equal(url.includes(thirdPartyKey),false);
+    for (const secret of tokens) assert.equal(JSON.stringify({url,opts}).includes(secret),false);
+  }
+  const current=await get(1);
+  assert.deepEqual(current.icecoast.sort((a,b)=>a.name.localeCompare(b.name)),[
+    {name:"Gold Coast",side:"Palisades",status:"hold",observedAt:now},
+    {name:"KT-22",side:"Palisades",status:"open",observedAt:now},
+    {name:"Roundhouse",side:"Alpine",status:"closed",observedAt:now},
+    {name:"Scott",side:"Alpine",status:"scheduled",observedAt:now},
+    {name:"Summit Six",side:"Alpine",status:"delayed",observedAt:now}
+  ]);
+  for (const secret of [thirdPartyKey,"unused"]) {
+    assert.equal(JSON.stringify(existingCache()).includes(secret),false);
+    assert.equal(JSON.stringify(current).includes(secret),false);
+  }
+  assert.equal((await call("GET",1,null,"?date=2027-01-06")).icecoast,undefined);
+  assert.equal(apiRequests.length,5);
+  now+=300000; mode="changed"; await tick();
+  const changed=(await get(2)).icecoast;
+  assert.equal(changed.find(x=>x.name==="KT-22").observedAt,now-300000);
+  assert.equal(changed.find(x=>x.name==="Summit Six").status,"closed");
+  now+=600000; mode="failure"; await tick();
+  assert.ok((await get(1)).icecoast.every(x=>x.side==="Alpine"));
+  delete env.ICECOAST_API_KEY;
+  assert.equal((await get(2)).icecoast,undefined);
+  now+=300000; await tick();
+  assert.equal(apiRequests.filter(c=>c.opts.headers["X-API-Key"]).length,6);
+  env.ICECOAST_API_KEY=thirdPartyKey;
+  assert.equal((await get(1)).icecoast,undefined);
+  env.ICECOAST_API_KEY="icecoast_pk_"+randomBytes(16).toString("hex");
+  now+=300000; await tick();
+  assert.equal(apiRequests.filter(c=>c.opts.headers["X-API-Key"]).length,6);
+  console.log("PASS: Icecoast migration, licensed requests, duplicate prevention, field filtering, side isolation, expiry and key removal");
+} finally {
+  globalThis.fetch=realFetch;
+  delete env.ICECOAST_API_KEY;
+}

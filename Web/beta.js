@@ -52,7 +52,7 @@ function betaCleanBoard(raw,date){
   const gps=report(row),manual=report(row?.manual);
   if(gps||manual)lifts[id]={...(gps||{n:0,minutes:null,age:null,band:'',lanes:{}}),...(manual?{manual}:{})};
  }
- const resort=raw.palisades||raw.alpine||Array.isArray(raw.palisadesReport)?parseStatus(raw):{};
+ const resort=raw.palisades||raw.alpine||Array.isArray(raw.icecoast)||Array.isArray(raw.palisadesReport)?parseStatus(raw):{};
  return {date,counts,lifts,unlocked:raw.unlocked,resort};
 }
 // Only accepted observation fields can leave the device, even if an imported
