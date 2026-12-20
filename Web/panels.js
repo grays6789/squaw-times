@@ -16,6 +16,8 @@ function shell(){
  <div class="righthead"><button id="source" data-act="source"></button><div id="record"></div></div></header>
  <div id="work"><aside id="rail"><button class="handle" data-act="fold" aria-label="Resize panel"></button><div id="info"></div><footer></footer></aside>
  <section id="mapview" aria-label="Tahoe interactive ski map">
+ <button id="mapBack" class="over" data-act="overview" hidden>${ico('chevron-left',18)}All lifts</button>
+ <div id="north" class="over" aria-label="North">N</div>
  <canvas id="terrain" tabindex="0" aria-label="Select a trail, chairlift or area. Use plus, minus and arrow keys to navigate. Search to select by name."></canvas>
  <div class="regions over"></div><div id="mapSources" class="over"></div><div class="mapModes over"></div>
  <button id="search" data-act="search" class="over" aria-label="Search runs and lifts">${ico('search',19)}<span>Search runs & lifts</span><kbd>/</kbd></button>

@@ -396,3 +396,51 @@ header .rec svg{color:#ed431e}
  .sideSwitch button{padding-inline:2px;font-size:14px}
  .liftRow>.status.wind,.liftRow>.status.partial{max-width:102px;text-align:center}
 }
+
+/* Map overview and chair focus */
+#mapview [hidden],#work.focused #actions,#work.focused .controls,#work:not(.map) #north{display:none!important}
+#mapBack,#north{position:absolute;background:white;box-shadow:var(--shadow);border-radius:24px;z-index:1}
+#mapBack{top:15px;left:15px;height:44px;padding:0 16px 0 11px;gap:6px;color:var(--ink)}
+#north{right:20px;top:82px;width:28px;height:28px;display:grid;place-items:center;font:700 11px Body;color:#123048;pointer-events:none}
+#north:before{content:'';position:absolute;top:-3px;border:4px solid transparent;border-bottom:7px solid #ee441f}
+#work.map .topicons,#work.map #search{border-radius:24px}
+#work.map:not(.opened) .mapModes{left:50%;bottom:72px;display:flex;justify-content:space-between;width:min(350px,calc(100% - 24px));padding:5px 6px;border-radius:22px}
+.mapModes .viewMode{font-size:14px;min-width:0;padding:0 10px;gap:8px;color:#143447}
+.mapModes button.dark{border-radius:22px;color:white;background:#102f42;gap:7px;font-size:14px}
+#work.map:not(.opened) .legend{bottom:27px;left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100% - 16px);border-radius:13px;padding:0 12px}
+.waitLegend{height:36px;font-size:12px;gap:13px;color:#19384c;font-variant-numeric:tabular-nums}
+.waitLegend b{letter-spacing:.6px;font-size:10px}
+.waitLegend span{gap:4px}
+.waitLegend i{width:11px;height:7px;border-radius:3px}
+#work.map:not(.opened) .controls{bottom:133px;gap:8px}
+#work.map:not(.opened) .controls>div{border-radius:21px}
+#work.map:not(.opened) .controls button{height:40px;width:40px}
+.viewChips{flex-wrap:wrap}
+.focusCard{padding:0 18px 14px}
+.focusCard .spread{align-items:center;gap:8px;margin-bottom:5px}
+.focusCard h1,.focusCard strong{font:700 23px/1.18 Body;letter-spacing:-.7px}
+.focusCard strong{white-space:nowrap}
+.focusCard span,.focusCard small{font-size:13px;color:#526577}
+.focusCard small{text-align:right}
+.focusCard .wide{margin-top:11px}
+@media(max-width:780px){
+ #work.focused #rail.open.map.detail:not(.full):has(.focusCard){height:auto;max-height:42%}
+ #work.map #north{right:21px;top:72px}
+ #work.map #mapSources{top:63px;font-size:11px;max-width:calc(100% - 116px);white-space:normal;text-align:center}
+ #work.map:not(.opened) .controls{right:12px}
+ #work.map:not(.opened) .controls>div{display:flex;flex-direction:column}
+ #work.map:not(.opened) .controls{display:flex;flex-direction:column}
+ #work.map .legend .waitLegend{gap:10px}
+ #work.map .legend .waitLegend span{gap:4px}
+ #work.map .legend .waitLegend i{width:9px}
+}
+@media(max-width:360px){
+ .waitLegend{font-size:11px}
+ #work.map .legend .waitLegend{gap:6px}
+ .mapModes .viewMode{font-size:12px}
+}
+@media(max-height:560px){
+ #work.map:not(.opened) .controls{display:none}
+}
+.dayRow span.grade,.dayRow span.status{flex:none}
+.liftDetail button .clock{font:15px Mono;margin:0}

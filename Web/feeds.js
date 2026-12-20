@@ -49,7 +49,7 @@ function reportFor(id){
  if(state.sample){
    const i=priority(feat[id]),closed=['l-silverado','l-broken-arrow'].includes(id),hold=['l-siberia-express','l-alpine-bowl'].includes(id),scheduled=feat[id].type==='magic_carpet';
    const status=closed?'closed':hold?'hold':scheduled?'scheduled':'open';
-   return {status,origin:'Sample',minutes:status==='open'?[15,5,10,5,10,10,10,5,5,10,5,15,5,5,5,10][i]??5:null}
+   return {status,origin:'Sample',minutes:status==='open'?[15,5,20,5,10,10,10,5,15,10,5,15,5,5,5,10][i]??5:null}
  }
  if(state.day!==today())return null;
  const off=[board.resort?.[id],remote[id]].filter(r=>r&&validStamp(r.time));
@@ -62,14 +62,13 @@ function reportFor(id){
 }
 function isUnavailable(rec){return !!rec&&!canRide(rec)}
 function measured(id){
- const r=community(id);
  if(isUnavailable(reportFor(id)))return null;
- const age=(r?.age??99)+(state.sample?0:Math.max(0,Math.floor((Date.now()-lastContact)/60000)));
- if(r&&r.n>=3&&age<=5&&(state.sample||state.day===today()&&Date.now()-lastContact<120000))return {...r,age};
+ const r=community(id);
+ if(r)return r;
  if(!state.sample&&state.day===today()){
    const manual=read('manual',[]).find(w=>w.liftId===id&&validStamp(w.end)),gps=ownRides[id];
    const w=validStamp(gps?.end)&&(!manual||gps.end>manual.end)?gps:manual;
-   if(w&&w.seconds<=10800)return {own:true,manualOnly:w.method==='manual',minutes:Math.round(w.seconds/60),age:Math.floor((Date.now()-w.end)/60000),n:1}
+   if(w&&Number.isFinite(w.seconds)&&w.seconds>=0&&w.seconds<=10800)return {own:true,lane:w.lane||'all',manualOnly:w.method==='manual',minutes:Math.round(w.seconds/60),age:Math.floor((Date.now()-w.end)/60000),n:1}
  }
  return null
 }
@@ -81,7 +80,7 @@ function reports(id){
 }
 function ownMeasurement(q){
  if(!q||sessionName!=='Recorded day'||sessionKey==='sample')return;
- for(const w of q.waits)if(w.accepted&&w.verified&&!w.partial&&validStamp(w.end))ownRides[w.liftId]=w
+ for(const w of q.waits)if(w.accepted&&w.verified&&!w.partial&&validStamp(w.end))ownRides[w.liftId]={...w,lane:gpsLane(w)}
 }
 
 function filterSaved(items,now){
@@ -121,6 +120,7 @@ function rollDate(){
  if(date===calendarDay)return;
  const rollover=state.day===calendarDay&&!state.sample;
  calendarDay=date;runSheet=null;forecasts={};remote={};resortStarted=receivedAt=0;ownRides={};
+ write('lineChoices',{});
  if(rollover){state.day=date;board={counts:{},lifts:{}};requestNo++;render()}
 }
 function scheduleOperations(){

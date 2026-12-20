@@ -8,30 +8,66 @@ function refreshInfo(reset=false){
  $('#rail').className=[(state.open?'open':''),(state.expanded?'full':''),state.tab,(r?'detail':'')].join(' ');
  $('#rail footer').innerHTML=`${btn('about','Map info','info','bare')}${btn('privacy','Privacy','lock-keyhole','bare')}`;
  $('.regions').innerHTML=['Palisades','Alpine'].map(n=>btn('side:'+n,n,'',state.side===n?'active':'')).join('');
- $('.mapModes').innerHTML=state.tab==='map'&&!state.open?[['all','All'],['lifts','Lifts'],['runs','Runs'],['open','Open lifts']].map(([k,n])=>btn('mapMode:'+k,n,'',state.mapMode===k?'active':'')).join('')+(currentRuns()?iconBtn('runsReport','list','Run report','reportMap'):''):'';
- $('.legend').innerHTML=state.tab==='map'&&['lifts','open'].includes(state.mapMode)?'':traffic?`<span>Quiet</span><b class="spectrum"></b><span>Busy</span>`:state.tab==='day'&&state.track?`<span class="drawkey"></span> ${sessionKey==='sample'?'Sample route':'Your track'}`:Object.entries(grades).filter(([k])=>state.layers[k]&&state.layers.trails).map(([k,v])=>`<span>${diff({level:k})}${v}</span>`).join('');
+ const mapping=state.tab==='map', focusLift=mapping&&isLift(state.sel);
  const noOpen=state.mapMode==='open'&&!getVisible().some(x=>canRide(reportFor(x.id)));
- $('#mapSources').innerHTML=state.tab!=='map'||state.open?'':noOpen?'No open lifts reported here':!state.sample&&getVisible().some(x=>reportFor(x.id)?.origin==='Snowy Roads')?sourceLinks('Snowy Roads')+(getVisible().some(x=>reports(x.id)?.forecast)?' · '+snowLink():''):'';
+ const viewName={open:'Open lifts',lifts:'All lifts',runs:'Runs',all:'Lifts & runs'}[state.mapMode];
+ $('.mapModes').innerHTML=mapping&&!state.open?
+   btn('layers',noOpen?'No open lifts reported':viewName,'layers','viewMode')+
+   (noOpen?btn('mapMode:lifts','Show all','','dark'):btn('tab:lifts','List','list','dark')):'';
+ $('.legend').innerHTML=mapping&&!state.open&&state.mapMode!=='runs'&&!noOpen?
+   `<button data-act="sources" class="waitLegend" aria-label="Wait time colors and data sources"><b>MIN</b>${waitScale.map(([_,color,title])=>`<span><i style="background:${color}"></i>${title}</span>`).join('')}<span><i style="background:#607586"></i>—</span></button>`:
+   traffic?`<span>Quiet</span><b class="spectrum"></b><span>Busy</span>`:state.tab==='day'&&state.track?`<span class="drawkey"></span> ${sessionKey==='sample'?'Sample route':'Your track'}`:mapping&&state.mapMode!=='runs'?'':Object.entries(grades).filter(([k])=>state.layers[k]&&state.layers.trails).map(([k,v])=>`<span>${diff({level:k})}${v}</span>`).join('');
+ $('#mapSources').innerHTML=!mapping||state.open?'':state.sample?'Sample day':getVisible().some(x=>reportFor(x.id)?.origin==='Snowy Roads')?sourceLinks('Snowy Roads')+(getVisible().some(x=>reports(x.id)?.forecast)?' · '+snowLink():''):'';
+ $('.topicons').innerHTML=focusLift?iconBtn('star:'+r.id,'star',state.fav.includes(r.id)?'Unsave lift':'Save lift',state.fav.includes(r.id)?'starred':''):iconBtn('layers','layers','Map layers');
+ $('.regions').hidden=!!focusLift;
+ $('#mapBack').hidden=!focusLift;
+ $('#search').hidden=!!focusLift;
  $('#actions').innerHTML=traffic||r||state.tab==='day'&&state.track?iconBtn('back','x','Close selection','closemap'):'';
- $('#work').className=(state.open?'opened ':'')+state.tab+(r?' hasdetail':'');
- if(state.tab==='lifts'){let bar=$('.homeBar');if(bar)el.style.setProperty('--home-h',bar.offsetHeight+'px');if(timer)clockTick()}
+ $('#work').className=(state.open?'opened ':'')+state.tab+(r?' hasdetail':'')+(focusLift?' focused':'');
+ if(state.tab==='lifts'){let bar=$('.homeBar');if(bar)el.style.setProperty('--home-h',bar.offsetHeight+'px')}
+ if(timer)clockTick();
+ scheduleExpiry();
  atlas.render()
+}
+// Invalidate the interface at a deadline even while the next poll is in flight.
+let expiryTimeout;
+function scheduleExpiry(){
+ clearTimeout(expiryTimeout);
+ if(state.sample||state.day!==today()||!['lifts','map'].includes(state.tab))return;
+ const now=Date.now();
+ let next=Infinity;
+ function include(t){if(t>now)next=Math.min(next,t)}
+ for(const group of Object.values(board.lifts)){
+   for(const method of [group,group.manual]){
+     if(!method)continue;
+     for(const row of [method,...Object.values(method.lanes||{})]){
+       if(row.n>=3)include(lastContact+Math.min(120000,(5-row.age)*60000,row.ttlMs??300000))
+     }
+   }
+ }
+ for(const source of [remote,forecasts,personalNotes,board.resort||{}]){
+   for(const item of Object.values(source))include(item.time+900000)
+ }
+ for(const w of [...read('manual',[]),...Object.values(ownRides)])include(w.end+900000);
+ if(Number.isFinite(next))expiryTimeout=setTimeout(()=>{if(!document.hidden)refreshInfo()},next-now+10)
 }
 function render(reset=false){header();refreshInfo(reset);clockTick()}
 function stopHour(){clearInterval(autoHour);autoHour=null}
 function go(tab){
  hideModal();stopHour();stopPlay();state.expanded=false;state.sel=null;state.cellMode=false;state.hour=-1;
+ if(tab==='map'&&state.tab!=='map')state.mapMode='open';
+ if(tab==='map'&&!state.sample&&state.day!==today())source(false);
  if(tab==='day'&&sessionKey==='sample'&&!state.sample){state.track=null;state.focus=null;state.cursor=null;sessionKey=null}state.fromList=false;state.tab=tab;if(tab==='lifts'&&!state.sample&&state.day!==today())source(false);state.open=tab!=='map';state.expanded=tab==='lifts'||(tab==='day'&&!state.track);
  
- render(true);if(tab==='day'&&state.track?.points.length)atlas.fit(state.track.points.map(p=>[p.lng,p.lat]));else if(tab!=='traffic')atlas.home()
+ render(true);if(tab==='day'&&state.track?.points.length)atlas.fit(state.track.points.map(p=>[p.lng,p.lat]));else atlas.home()
 }
 function selectFeature(id,fit=true){
  hideModal();stopPlay();let f=feat[id];if(state.tab==='lifts'){state.listTop=$('#info').scrollTop;state.fromList=true}
- if(f&&state.tab!=='traffic'&&((state.mapMode==='open'&&(!isLift(id)||reportFor(id)?.status!=='open'))||(state.mapMode==='runs'&&isLift(id))||(state.mapMode==='lifts'&&!isLift(id))))state.mapMode='all';
+ if(f&&state.tab!=='traffic'&&!isLift(id)&&['lifts','open'].includes(state.mapMode))state.mapMode='runs';
  if(!f){state.tab='traffic';state.cellMode=true}
  else{state.side=f.side;if(state.tab!=='traffic'||isLift(id)){stopHour();state.tab='map'}state.cellMode=false}
  state.sel=id;state.open=true;state.expanded=false;render(true);
- if(!f){if(small()||fit)atlas.center(SkiEngine.center(id))}else if(fit||small())atlas.fit(f.path,.52)
+ if(!f){if(small()||fit)atlas.center(SkiEngine.center(id))}else if(state.tab==='map'&&isLift(id))atlas.focus(f);else if(fit||small())atlas.fit(f.path,.52)
 }
 function hideModal(){if($('#pop').open)$('#pop').close();dialogName=''}
 function popup(name,title,content){
@@ -59,7 +95,10 @@ function openSource(){
  <p>Counts include participating skiers only. ${offline?'This edition runs locally.':'The community board starts empty. At least three skiers must contribute before totals appear.'}</p>`)
 }
 function layers(){
- popup('layers','Map layers',Object.entries({terrain:'Shaded terrain',labels:'Names and wait markers',lifts:'Lift lines',trails:'Run lines',...grades}).map(([k,v])=>check('layer-'+k,(grades[k]?diff({level:k}):'')+v,state.layers[k])).join('')+`<p>In Traffic, colors show how many tracked skiers visited a run or area. Tap a bar to filter by hour.</p>${btn('dismiss','Done','','dark wide')}`)
+ const choices=state.tab==='map'?`<div class="chips viewChips">${[['open','Open lifts'],['lifts','All lifts'],['runs','Runs'],['all','Both']].map(([key,title])=>btn('mapMode:'+key,title,'',key===state.mapMode?'pick':'')).join('')}</div>
+ ${currentRuns()?btn('runsReport','Run report','list','secondary wide'):''}
+ <p>Zoom in for nearby runs. Darker orange and red lines mean longer waits. A gray line has no current wait. A dashed line indicates a restriction. ~ marks an estimate.</p>`:'';
+ popup('layers','Map layers',choices+Object.entries({terrain:'Shaded terrain',labels:'Names and wait markers',lifts:'Lift lines',trails:'Run lines',...grades}).map(([k,v])=>check('layer-'+k,(grades[k]?diff({level:k}):'')+v,state.layers[k])).join('')+`<p>In Traffic, colors show how many tracked skiers visited a run or area. Tap a bar to filter by hour.</p>${btn('dismiss','Done','','dark wide')}`)
 }
 function launch(){
  if(isTracking())return go('day');
@@ -90,8 +129,8 @@ function compareSum(){
 function timerModal(id){
  if(timer)id=timer.liftId;
  let l=feat[id];
- popup('timer','Lift timer',`<h3>${esc(l.name)}</h3>${timer?`<b class="clock">${dur(Math.floor((Date.now()-timer.start)/1000))}</b><p>Tap when you board. The timer keeps running if you close this window.</p>${btn('boarded','Boarded','check','dark wide')}${btn('cancelTimer','Cancel timer','','secondary wide')}`:`<label class="field">Line<select id="lane"><option value="regular">Regular</option><option value="single">Singles</option><option value="all">Other or unsure</option></select></label>
- <p>Start the timer when you join the line. Tap Boarded when you get on the lift.</p>${!offline&&!state.sample&&state.day===today()?check('manualShare','Share this timed wait to unlock minute estimates today'):'<p>This timer stays private. Open Today with a connected board to contribute.</p>'}${btn('begin:'+id,'In line','timer','dark wide')}`}`)
+ popup('timer','Lift timer',`<h3>${esc(l.name)}</h3>${timer?`<b class="clock">${dur(Math.floor((Date.now()-timer.start)/1000))}</b><p>${laneName(timer.lane)} · Tap when you board. The timer keeps running if you close this window.</p>${btn('boarded','Boarded','check','dark wide')}${btn('cancelTimer','Cancel timer','','secondary wide')}`:`<label class="field">Line<select id="lane"><option value="all">Mixed or unsure</option><option value="regular">Regular</option><option value="single">Singles</option></select></label>
+ <p>Start the timer when you join the line. Tap Boarded when you get on the lift.</p>${!offline&&!state.sample&&state.day===today()?check('manualShare','Share this timed wait to unlock minute estimates today'):state.sample||state.day!==today()?'<p>Practice only. This wait won’t be saved or shared.</p>':'<p>This timer stays private. Connect a group to contribute.</p>'}${btn('begin:'+id,'In line','timer','dark wide')}`}`)
 }
 function clockTick(){
  let v=timer?dur(Math.max(0,Math.floor((Date.now()-timer.start)/1000))):'';
@@ -100,8 +139,13 @@ function clockTick(){
 }
 async function boarded(){
  if(!timer)return;let t=timer;timer=null;write('timer',null);hideModal();clockTick();
- let end=Date.now(),w={end,seconds:Math.max(0,Math.round((end-t.start)/1000)),liftId:t.liftId,lane:t.lane,method:'manual'};write('manual',[w,...read('manual',[])].slice(0,200));
- if(t.share&&!offline){try{await sendApi('POST',{waits:[w]});sync();toast('Wait shared. Minute estimates unlocked for today.')}catch(e){toast('Saved privately. '+e.message)}}
+ if(t.practice){refreshInfo();return toast('Practice complete. No wait was saved.')}
+ const end=Date.now();
+ if(!Number.isFinite(t.start)||t.start>end||end-t.start>10800000||SkiEngine.clock(t.start).date!==today()){
+   refreshInfo();return toast('Timer expired. Start a new timer when you join the line.')
+ }
+ const w={end,seconds:Math.max(0,Math.round((end-t.start)/1000)),liftId:t.liftId,lane:t.lane,method:'manual'};write('manual',[w,...read('manual',[])].slice(0,200));
+ if(t.share&&!offline&&!state.sample&&state.day===today()){try{await sendApi('POST',{waits:[w]});sync();toast('Wait shared. Minute estimates unlocked for today.')}catch(e){toast('Saved privately. '+e.message)}}
  else toast('Timed wait saved in My day.');
  refreshInfo()
 }

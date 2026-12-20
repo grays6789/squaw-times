@@ -92,6 +92,29 @@ await call('POST','a',{hits:[hit(10)]},'',403,{origin:'https://bad.test'})
 await call('POST','a',{hits:[hit(16),hit(-1),hit(7,'__proto__')], waits:[wait(2,'gps',{quality:0.5}),wait(4,'gps',{partial:true})]},'',422)
 await call('POST','a',{hits:Array(3001).fill(hit(10))},'',400)
 await call('GET','a',null,'?date=2026-02-30',400)
+// Update a GPS classification without moving its boarding time or duplicating a skier.
+const laneLift=ids.lifts[6]
+const laneVote=(lane,minutes=4,extra={})=>wait(minutes,'gps',{liftId:laneLift,lane,...extra})
+for(const p of [1,2,3])await post(p,{waits:[laneVote('all')]})
+const obtain=async()=> (await get(1)).lifts[laneLift]
+assert.deepEqual((await obtain()).lanes,{})
+for(const p of [1,2,3]){
+  await post(p,{waits:[laneVote('single')]})
+  await post(p,{waits:[laneVote('all'),laneVote('regular',172)]})
+}
+assert.equal((await obtain()).lanes.single.minutes,4)
+assert.equal((await obtain()).n,3)
+assert.equal((await obtain()).ttlMs,240000)
+await post(2,{waits:[laneVote('regular',6,{end:now})]})
+assert.deepEqual((await obtain()).lanes,{})
+assert.equal((await obtain()).n,3)
+await call('POST',2,{waits:[laneVote('vip'),laneVote('regular',6,{verified:false})]},'',422)
+const original=now
+now+=300000
+assert.equal(await obtain(),undefined)
+now=original
+for(const p of [1,2,3])await call('DELETE',p)
+console.log('PASS: labeled boarding updates, stale GPS replay, corrections, duplicates, bad lanes and exact expiration')
 for (let p=1;p<=3;p++) {
   const obs={hits:[hit(11),hit(12),hit(12),tile(12),...(p<3?[hit(10)]:[])],waits:[wait(p===3 ? 20 : p*5)]}
   const result=await post(p,obs)

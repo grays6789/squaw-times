@@ -1,15 +1,12 @@
-
-function fitOperating(){
- const pts=getVisible().filter(l=>canRide(reportFor(l.id))).flatMap(l=>l.path);
- if(pts.length)atlas.fit(pts,.32);else atlas.home()
-}
 async function act(action){
  let [k,v]=action.split(':');
  switch(k){
   case 'dismiss':return hideModal();
   case 'home':return go('lifts');
   case 'back':if(state.fromList&&state.tab==='map'){state.restoreList=state.listTop;return go('lifts')}return go('map');
-  case 'mapMode':state.mapMode=v;state.layers.labels=true;if(v!=='runs')state.layers.lifts=true;if(v!=='lifts'&&v!=='open')state.layers.trails=true;refreshInfo();if(v==='open')fitOperating();return;
+  case 'expandLift':state.expanded=true;return render(true);
+  case 'overview':state.mapMode='open';return go('map');
+  case 'mapMode':hideModal();state.sel=null;state.open=false;state.expanded=false;state.fromList=false;state.mapMode=v;state.layers.labels=true;if(v!=='runs')state.layers.lifts=true;if(v!=='lifts'&&v!=='open')state.layers.trails=true;refreshInfo();return atlas.home();
   case 'refresh':if(!resortPending){syncResort(true);sync();refreshInfo()}return;
   case 'section':return toggleSection(v);
   case 'runsReport':return runBrowser();
@@ -32,7 +29,7 @@ async function act(action){
   case 'search':return search();
   case 'filter':filter=v;return searchResults();
   case 'layers':return layers();
-  case 'fit':return state.tab==='map'&&state.mapMode==='open'?fitOperating():atlas.home();
+  case 'fit':return state.tab==='map'&&isLift(state.sel)?atlas.focus(feat[state.sel]):atlas.home();
   case 'locate':{
    if(state.fix&&inMap(state.fix))return atlas.center(state.fix);
    if(nativeApp)return isTracking()?toast('Waiting for a GPS fix inside the resort.'):launch();
@@ -43,7 +40,7 @@ async function act(action){
   case 'pick':return selectFeature(v);
   case 'star':state.fav=state.fav.includes(v)?state.fav.filter(x=>x!==v):[...state.fav,v];write('fav',state.fav);return refreshInfo();
   case 'place':return popup('place','Palisades Tahoe',`<p>Choose which side to explore.</p>${['Palisades','Alpine'].map(s=>btn('side:'+s,s,'mountain-snow','secondary wide')).join('')}${officialLink()}${btn('about','About the map','info','bare')}`);
-  case 'side':state.fromList=false;state.side=v;state.sel=null;hideModal();if(state.tab==='map'){state.open=false;state.expanded=false}render(true);if(state.tab==='map'&&state.mapMode==='open')return fitOperating();return atlas.home();
+  case 'side':state.fromList=false;state.side=v;state.sel=null;hideModal();if(state.tab==='map'){state.open=false;state.expanded=false}render(true);return atlas.home();
   case 'filters':return popup('sort','Sort lifts',`${btn('sort:popular','Open lifts first','chair','secondary wide')}${btn('sort:az','Alphabetical','list','secondary wide')}${btn('sort:short','Shortest reported waits','clock-3','secondary wide')}${btn('sort:saved','Saved lifts','star','secondary wide')}<p>Sorting applies within each mountain section.</p>${btn('sources','Data sources','info','bare')}`);
   case 'listSide':state.side=v;hideModal();render(true);return atlas.home();
   case 'sort':hideModal();state.sort=v;refreshInfo(true);if(v==='short'&&!getVisible().some(r=>reports(r.id)))toast('No recent waits to sort. Try the sample day.');return;
@@ -59,10 +56,12 @@ async function act(action){
   case 'contribute':return contributionPreview();
   case 'shareReport':return shareSummary();
   case 'withdraw':return popup('remove','Withdraw reports?',`<p>Remove all your contributions for today and stop sharing. Your private recordings stay on this device.</p>${btn('yesWithdraw','Withdraw reports','trash-2','dark wide')}`);
-  case 'yesWithdraw':shareHits=shareWaits=false;setBackgroundSharing(false);queueShared=false;if(timer){timer.share=false;write('timer',timer)}hideModal();try{if(pending)await pending;await sendApi('DELETE');await sync();toast('Today’s shared reports removed.')}catch(e){toast('Could not confirm deletion. '+e.message)}return;
+  case 'yesWithdraw':write('lineChoices',{});shareHits=shareWaits=false;setBackgroundSharing(false);queueShared=false;if(timer){timer.share=false;write('timer',timer)}hideModal();try{if(pending)await pending;await sendApi('DELETE');await sync();toast('Today’s shared reports removed.')}catch(e){toast('Could not confirm deletion. '+e.message)}return;
   case 'compare':return compare(v);
+  case 'chooseLane':return chooseLane(+v);
+  case 'tagWait':return tagWait(v);
   case 'timer':return timerModal(v);
-  case 'begin':timer={start:Date.now(),liftId:v,lane:$('#lane').value,share:!!$('#manualShare')?.checked};write('timer',timer);hideModal();render();return toast('Timing the line. Tap the clock when you board.');
+  case 'begin':if(timer)return timerModal(timer.liftId);timer={practice:state.sample||state.day!==today(),start:Date.now(),liftId:v,lane:$('#lane').value,share:!!$('#manualShare')?.checked};write('timer',timer);hideModal();render();return toast('Timing the line. Tap the clock when you board.');
   case 'cancelTimer':timer=null;write('timer',null);hideModal();return render();
   case 'boarded':return boarded();
   case 'record':stopHour();stopPlay();return launch();
@@ -78,7 +77,7 @@ async function act(action){
   case 'import':hideModal();state.expanded=false;if(nativeApp)return nativeApp.importGPX();$('#importer').click();return;
   case 'export':return downloadGPX();
   case 'deleteDay':case 'clearManual':return popup('confirm','Delete from this device?',`<p>${k==='deleteDay'?'This removes the selected recording from My day.':'All manual timers will be cleared.'} Shared reports are managed separately in Privacy.</p>${btn('delete:'+k,'Delete','trash-2','dark wide')}`);
-  case 'delete':hideModal();if(v==='deleteDay'){ownRides={};stopPlay();await dbEntry('delete',sessionKey);write('days',read('days',[]).filter(d=>d.id!==sessionKey));state.track=null;state.focus=null;sessionKey=null;write('own',{});for(let rec of read('days',[]))if(['Recorded day','Imported GPX'].includes(rec.title)){let points=await dbEntry('get',rec.id);if(points)localCount(new SkiEngine(mountain,points).summary())}if(offline)sync()}else write('manual',[]);return render(true);
+  case 'delete':hideModal();if(v==='deleteDay'){ownRides={};write('lineChoices',{});stopPlay();await dbEntry('delete',sessionKey);write('days',read('days',[]).filter(d=>d.id!==sessionKey));state.track=null;state.focus=null;sessionKey=null;write('own',{});for(let rec of read('days',[]))if(['Recorded day','Imported GPX'].includes(rec.title)){let points=await dbEntry('get',rec.id);if(points)localCount(new SkiEngine(mountain,points).summary())}if(offline)sync()}else write('manual',[]);return render(true);
   case 'fold':state.expanded=!state.expanded;render();return
  }
 }

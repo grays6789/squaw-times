@@ -80,13 +80,17 @@ async function unlocked(db, day, key) {
 function estimate(rows, now, show) {
   if(rows.length < minCount) return null;
   const last = rows.reduce((n,row)=>Math.max(n,row.boarded),0);
-  if(now-last>5*minute) return null;
+  // Expire when the newest observation ages out or the first member
+  // leaves the window. A fresh request recomputes the median and cohort.
+  const oldest = rows.reduce((n,row)=>Math.min(n,row.boarded),now);
+  const ttlMs = Math.min(last+5*minute,oldest+15*minute)-now;
+  if(ttlMs<=0) return null;
   const times=rows.map(row=>row.seconds).sort((a,b)=>a-b);
   const mid=times.length>>1;
   const median = times.length%2 ? times[mid] : (times[mid-1]+times[mid])/2;
   const minutes=Math.round(median/60);
   const band=minutes<5 ? "0–4 min" : minutes<10 ? "5–9 min" : minutes<20 ? "10–19 min" : "20+ min";
-  return {minutes: show ? minutes : null, band,n:rows.length, age:Math.max(0,Math.floor((now-last)/minute))};
+  return {minutes: show ? minutes : null, band,ttlMs,n:rows.length, age:Math.max(0,Math.floor((now-last)/minute))};
 }
 function byMethod(rows,now,show) {
   const pooled=estimate(rows,now,show);
@@ -108,7 +112,7 @@ async function readDay(db,request,now,today,key) {
   const [hits, reports, open]=await Promise.all([
     db.prepare(date===today ? countsSQL("=") : "SELECT spot,total,hours FROM ski_totals WHERE day=?").bind(date).all(),
     date===today
-      ? db.prepare("SELECT lift,method,lane,boarded,seconds FROM ski_waits WHERE day=? AND boarded BETWEEN ? AND ?").bind(today,now-15*minute,now).all()
+      ? db.prepare("SELECT lift,method,lane,boarded,seconds FROM ski_waits WHERE day=? AND boarded > ? AND boarded <= ?").bind(today,now-15*minute,now).all()
       : Promise.resolve({results:[]            }),
     unlocked(db,today,key),
   ]);
@@ -152,11 +156,11 @@ async function contribute(db, body, key, now, day, hour) {
   for (const w of body.waits || []) {
     if(!w || !lifts.has(w.liftId) || !Number.isFinite(w.end) || w.end>now+30000 ||
        w.end<now-26*3600000 || stamp(w.end).day!==day || !Number.isFinite(w.seconds) ||
-       w.seconds<0 || w.seconds>10800 || w.accepted===false || w.partial) continue;
+       w.seconds<0 || w.seconds>10800 || w.accepted===false || w.verified===false || w.partial || stamp(w.end-w.seconds*1000).day!==day) continue;
     const method=w.method ?? "gps";
     if(!["manual","gps"].includes(method)) continue;
     if(method==="gps" && (typeof w.quality!=="number" || !Number.isFinite(w.quality) || w.quality < 0.65 || w.quality > 1)) continue;
-    const lane=w.lane || "all";
+    const lane=w.lane ?? "all";
     if (!["all","single","regular"].includes(lane)) continue;
     samples.push({lift:w.liftId,method,lane,boarded:Math.min(Math.round(w.end),now),seconds:Math.round(w.seconds)});
   }
@@ -177,6 +181,9 @@ async function contribute(db, body, key, now, day, hour) {
              json_extract(value,'$.boarded'),json_extract(value,'$.seconds') FROM json_each(?) WHERE 1
       ON CONFLICT(day,person,lift,method) DO UPDATE SET lane=excluded.lane,boarded=excluded.boarded,seconds=excluded.seconds
       WHERE excluded.boarded>ski_waits.boarded
+         OR (excluded.method='gps' AND excluded.boarded=ski_waits.boarded
+             AND excluded.seconds=ski_waits.seconds AND excluded.lane IN ('regular','single')
+             AND ski_waits.lane!=excluded.lane)
     `).bind(day,key,JSON.stringify(samples)));
   }
   if(!writes.length) return send({error:"No valid reports for today in Tahoe."},422);

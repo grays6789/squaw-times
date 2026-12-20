@@ -43,6 +43,9 @@ test('Measured waits take priority. Holds suppress estimates. No mixing GPS, man
  assert.equal(run("reports('l-kt-22').minutes"),7);
  assert.equal(run("reportFor('l-kt-22').minutes"),15);
  run("board.lifts['l-kt-22'].age=6");
+ assert.equal(run("reports('l-kt-22').minutes"),10);
+ assert.ok(run("reports('l-kt-22').manualOnly"));
+ run("board.lifts['l-kt-22'].manual.age=6");
  assert.equal(run("reports('l-kt-22').minutes"),15);
  run("board.lifts={};write('manual',[{liftId:'l-kt-22',end:Date.now(),method:'manual',seconds:420}])");
  assert.ok(run("measured('l-kt-22').own"));
@@ -346,4 +349,81 @@ test('Activity upload strips route positions and keeps timing only for a current
  assert.doesNotMatch(run('betaBody(payload)'),/lat|location|longitude|points/);
  assert.equal(run("Object.keys(motionPayload({queue:{...candidate,partial:true}},Date.now(),false)).length"),0);
  assert.equal(run("Object.keys(motionPayload({queue:candidate,ascents:[episode]},Date.now()+250000,false)).length"),0);
+});
+
+test('Wait colors use the same boundaries on the map, including a real zero and missing time',()=>{
+ const run=app();
+ assert.equal(run('state.mapMode'),'open');
+ assert.equal(run('waitColor(null)'),'#607586');
+ const colors=['#ffa448','#fc721b','#ed4312','#d32112','#a00620'];
+ for(const [i,t] of [[0,0],[0,4],[1,5],[1,9],[2,10],[2,14],[3,15],[3,19],[4,20],[4,180]]){
+   assert.equal(run('waitColor({minutes:'+t+'})'),colors[i]);
+ }
+ assert.equal(run("waitColor({minutes:null,band:'10–19 min'})"),colors[2]);
+ assert.equal(run("waitColor({minutes:null,band:'20+ min'})"),colors[4]);
+});
+
+test('Freshness is independent for each lane, method and cohort, with no silent substitution',()=>{
+ const run=app();
+ run(`lastContact=Date.now()-4000;
+   board.lifts['l-kt-22']={n:8,minutes:11,age:1,ttlMs:10000,lanes:{
+    regular:{n:5,minutes:14,age:1,ttlMs:10000},single:{n:3,minutes:3,age:4,ttlMs:4000}},
+    manual:{n:7,minutes:9,age:0,lanes:{single:{n:4,minutes:5,age:2},regular:{n:3,minutes:16,age:0}}}};`);
+ assert.equal(run("measured('l-kt-22').minutes"),11);
+ assert.equal(run("measured('l-kt-22').lane"),'all');
+ const html=run("lineReadings(measured('l-kt-22'))");
+ assert.match(html,/Regular.*5 skiers · GPS.*14 min/);
+ assert.match(html,/Singles.*4 skiers · Timers.*5 min/);
+ assert.doesNotMatch(html,/>3 min<|>16 min</);
+ run("lastContact=Date.now()-10000");
+ assert.equal(run("measured('l-kt-22').minutes"),9);
+ run("lastContact=Date.now()-120000");
+ assert.equal(run("measured('l-kt-22')"),null);
+});
+
+test('Only labeled cohorts earn a lane name, and pending or held queues cannot color lift waits',()=>{
+ const run=app();
+ run(`lastContact=Date.now(); const rec={minutes:0,age:0,n:3};
+   board.lifts['l-kt-22']={...rec,lanes:{single:rec,regular:{...rec,n:2}}}`);
+ assert.equal(run("measured('l-kt-22').lane"),'single');
+ assert.equal(run("lineReadings(measured('l-kt-22')).includes('Regular')"),false);
+ assert.equal(run("reports('l-kt-22').minutes"),0);
+ run("remote['l-kt-22']={status:'hold',origin:'Palisades',time:Date.now()}");
+ assert.equal(run("waitColor(reports('l-kt-22'))"),'#607586');
+ run("board.lifts={};remote={};board.date=today();offline=false;board.activity={'l-kt-22':{queued:{n:5,age:0,minutes:9}}}");
+ assert.equal(run("activeSignals('l-kt-22').queued.n"),5);
+ assert.equal(run("reports('l-kt-22')"),null);
+});
+
+test('GPS lane labels are per boarding and private until explicitly shared. Imports cannot contribute',()=>{
+ const run=app();
+ run(fs.readFileSync(path.resolve(__dirname,'../Web/record.js'),'utf8'));
+ run(`const ride={liftId:'l-kt-22',end:Date.now(),seconds:240,quality:.9,date:today(),accepted:true,verified:true};
+ const data={hits:[],waits:[ride]};offline=false;sessionName='Imported GPX';sessionKey='import-1'`);
+ assert.equal(run('summaryPayload(data).waits.length'),0);
+ run("sessionName='Recorded day';sessionKey='record-1';write('lineChoices',{[laneKey(ride)]:{lane:'single',share:false}})");
+ assert.equal(run('gpsLane(ride)'),'single');
+ assert.equal(run('summaryPayload(data).waits[0].lane'),'all');
+ run("write('lineChoices',{[laneKey(ride)]:{lane:'single',share:true}})");
+ assert.equal(run('summaryPayload(data).waits[0].lane'),'single');
+ assert.equal(run('gpsReport({...ride,end:ride.end-1}).lane'),'all');
+ run('ride.verified=false');
+ assert.equal(run('summaryPayload(data).waits.length'),0);
+});
+
+test('Manual timers discard practice, clock reversal, rollover and forgotten timers, never double save',async()=>{
+ const run=app();
+ run(fs.readFileSync(path.resolve(__dirname,'../Web/app.js'),'utf8'));
+ run("hideModal=clockTick=refreshInfo=toast=()=>{};const startTest=(delta,practice=false)=>timer={start:Date.now()-delta,practice,liftId:'l-kt-22',lane:'regular'}");
+ for(const args of ['60000,true','-5000','10800001']){
+   await run('startTest('+args+');boarded()');
+   assert.equal(run("read('manual',[]).length"),0);
+ }
+ run("Date.now=()=>Date.parse('2027-01-13T00:01:00-08:00')");
+ await run('startTest(120000);boarded()');
+ assert.equal(run("read('manual',[]).length"),0);
+ await run('startTest(30000);boarded()');
+ await run('boarded()');
+ assert.equal(run("read('manual',[]).length"),1);
+ assert.equal(run("read('manual',[])[0].seconds"),30);
 });

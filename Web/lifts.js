@@ -39,7 +39,7 @@ function liftList(){
   const tag=r?statusHtml(r):known?'<span class="status unknown">No report</span>':'';
   const minutes=value?.minutes??value?.band?.split(' ')[0];
   const estimate=value?.forecast||value?.resort;
-  const reading=value?`<span class="reading"><b class="bigwait">${estimate?'~':''}${esc(minutes)}<i>min</i></b><small>${sourceName(value,r)}</small></span>`:'';
+  const reading=value?`<span class="reading"><b class="bigwait">${estimate?'~':''}${esc(minutes)}<i>min</i></b><small>${sourceName(value,r)}${value.lane==='single'?' · Singles':value.lane==='regular'?' · Regular':''}</small></span>`:'';
   return `<div class="liftItem ${r?.status||'unknown'} ${value?'hasTime':''}">
     <button type="button" data-act="pick:${f.id}" class="liftRow" data-lift="${f.id}">
       <span class="rowtext"><strong>${esc(name)}</strong>${value?tag:''}${signal?`<small class="rideSignal">${esc(signal)}</small>`:''}</span>
@@ -102,10 +102,33 @@ function renderRuns(openOnly){
    return link?`<button class="dayRow" data-act="pick:${id}">${contents}</button>`:`<div class="dayRow">${contents}</div>`
  }).join('')||'<p>No matching runs.</p>'
 }
+function lineReadings(a){
+ if(!a||a.own)return '';
+ return ['regular','single'].map(k=>{
+   const v=a.lanes?.[k]||a.manual?.lanes?.[k];
+   return v?`<div class="line"><span>${laneName(k)}<small>${v.n} skiers · ${v.manualOnly?'Timers':'GPS'} · ${labelAgo(v.age)}</small></span><strong>${waitText(v)}</strong></div>`:''
+ }).join('')
+}
+function nearList(r){
+ const rows=atlas.nearby(r);
+ if(!rows.length)return '';
+ return `<h3>Near the top</h3>${rows.map(t=>`<button class="dayRow" data-act="trail:${t.id}">${diff(t)}<span><strong>${esc(t.name)}</strong><small>${grades[t.level]}</small></span>${statusHtml(trailReport(t.id))}${ico('chevron-right',16)}</button>`).join('')}`
+}
 function liftInfo(r){
  const id=r.id,a=measured(id),b=reportFor(id),fav=state.fav.includes(id),demo=state.sample,off=isUnavailable(b);
  const forecast=b?.minutes==null?forecastFor(id,b):null;
  const reportOrigin=b?.origin==='My note'||b?.noteTime?'My note':demo?'Simulated':b?.origin==='Palisades'?'Resort feed':'';
+ const main=reports(id);
+ const lane=a?.lane&&a.lane!=='all'?laneName(a.lane):a?.own?'My wait':'All lines';
+ const nearby=typeof atlas!=='undefined'&&!off?nearList(r):'';
+ if(small()&&!state.fromList&&!state.expanded){
+   const label=main?.forecast||main?.resort?sourceName(main,b):a?(a.own?'My wait · '+(a.lane==='all'?'Unlabeled':lane):lane+' · '+(a.manualOnly?'Timers':'GPS')):'';
+   return `<div class="focusCard">
+    <div class="spread"><h1>${esc(liftName(r))}</h1><strong>${main?(main.forecast||main.resort?'~':'')+waitText(main):'—'}</strong></div>
+    <div class="spread"><span>${statusHtml(b)||'No report'} · ${toFeet(r.verticalM)} ft</span><small>${esc(label||'No estimate')}</small></div>
+    ${btn('expandLift',nearby?'Wait details & nearby runs':'Lift details','chevron-right','dark wide')}
+   </div>`
+ }
  const title=a?.own?'My wait':a?.manualOnly?'Squaw Times · Timers':'Squaw Times';
  const message=off?'Waits hidden for this status':a?`${a.own?(a.manualOnly?'Timer':'GPS'):`${a.n} skiers`} · ${labelAgo(a.age)}`:offline?'No recent measurement':'Needs 3 recent reports';
  return `<div class="railhead">
@@ -117,14 +140,15 @@ function liftInfo(r){
  ${b?.status==='partial'?'<div class="reportNote">Open to mid-station only. The upper section is not reported open.</div>':''}
  ${off?'<div class="reportNote">'+(b.status==='wind'?'The resort reports windy conditions. Public access is unconfirmed.':'No wait estimate for this status.')+'</div>':`<div class="compareBoard">
 
-   <div class="${a?'myMain':''}"><strong>${title}</strong><b style="color:${waitHue(a?.minutes)}">${a?waitText(a):'—'}</b><small>${message}</small></div>
+   <div class="${a?'myMain':''}"><strong>${title}</strong><b style="color:${waitHue(a?.minutes)}">${a?waitText(a):'—'}</b><small>${a&&!a.own?lane+' · ':a?.lane&&a.lane!=='all'?lane+' · ':''}${message}</small></div>
    <div><strong>${forecast?'Forecast':reportOrigin==='My note'?'My note':'Palisades'}</strong><b>${forecast?'~'+forecast.minutes+' min':b?.minutes!=null?'~'+b.minutes+' min':'—'}</b><small>${forecast?snowLink()+' · '+timeStr(forecast.time):b?.minutes!=null?reportOrigin+' · '+(demo?'Estimate':timeStr(b.noteTime||b.time)):'No estimate'}</small></div>
  </div>`}
  ${demo?'<div class="demonote">Sample day · All values are simulated</div>':''}
  ${off&&timer?btn('timer:'+id,'View timer','timer','dark wide'):''}
- ${off?'':`<div class="btnrow">${btn('timer:'+id,'Time my wait','timer','dark')}${btn('compare:'+id,'Compare','list')}</div>`}
- ${Object.entries(a?.lanes||{}).map(([key,x])=>`<div class="line"><span>${key==='single'?'Singles':'Regular'} · ${x.n} reports</span><strong>${waitText(x)}</strong></div>`).join('')}
+ ${off?'':`<div class="btnrow">${btn('timer:'+id,timer?'<span class="clock"></span>':'Time my wait','timer','dark')}${btn('compare:'+id,'Compare','list')}</div>`}
+ ${lineReadings(a)}
  ${a?.manual?.n?`<div class="line">Manual timers<strong>${waitText(a.manual)}</strong></div>`:''}
+ ${nearby}
  ${!off&&!demo&&state.day===today()&&(b?.origin!=='Palisades'||b?.minutes==null)?btn('note:'+id,'Add an Ikon estimate','clock-3','secondary wide'):''}
  ${!demo&&a?.band&&a.minutes==null?'<p class="note">Share one timed wait today to see minute estimates.</p>':''}
  <p class="note">${b?.time?sourceLinks(b.origin)+' · '+timeStr(b.time)+' PT. ':''}${providerNames[id]?'Carpet location is approximate. ':''}Confirm access with the resort.${forecast?'<br>Forecast by '+snowLink()+' · '+weatherCredit():''}</p>
@@ -139,7 +163,8 @@ function dataSources(){
  ${btn('alerts','Lift alerts','bell','secondary wide')}
  <h3>Forecasts</h3><p>${snowLink()} models line lengths. Forecasts are rounded to whole minutes and shown only on lifts reported open. They are separate from Ikon and measured waits. ${weatherCredit()}.</p>
  <h3>Palisades</h3><p>${Object.values(board.resort||remote).some(r=>r.origin==='Palisades'&&validStamp(r.time))?'Estimates come from the resort feed.':'No current resort wait feed. Tap a lift to log an estimate you see in Ikon or at the mountain. It’s labeled “My note” and stays on this device.'}</p>
- <h3>Squaw Times</h3><p>We show the median of completed waits from at least three different skiers in 15 minutes. At least one must be from the last five minutes. GPS and timers are counted separately. We show GPS first, then timers.</p>
+ <h3>Squaw Times</h3><p>We show the median of completed waits from at least three different skiers in 15 minutes. At least one must be from the last five minutes. GPS and timers are counted separately. We show GPS first, then timers. All lines includes unlabeled waits. Each lane needs three skiers of its own. You can label a verified GPS ride in My day within 15 minutes. Leave mixed lines unlabeled.</p>
+ <p>On the map, waits darken from orange to red. Gray means no time. A ~ marks an estimate. A dashed lift has an access restriction.</p>
  <p>Your own recent wait is labeled “My wait”. Measured waits take priority over estimates. Lines can change before you reach them.</p>
  ${nativeApp?btn('group',offline?'Connect a test group':'Manage test group','key-round','secondary wide'):''}
  ${btn(state.sample?'live':'sample',state.sample?'Return to today':'Explore sample data',state.sample?'calendar-days':'play','dark wide')}`)

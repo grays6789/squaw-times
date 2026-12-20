@@ -49,7 +49,7 @@ function dayInfo(){
    if(live)html+=btn('privacy','Privacy and sharing','lock-keyhole','secondary wide');
    else html+=buttons(btn('export','Export GPX','download','secondary'),btn('record','New day','circle-dot','secondary'));
   }
-  if(!live&&!sample&&!offline&&q.end&&SkiEngine.clock(q.end).date===today()&&(q.hits.length||q.waits.some(w=>w.accepted)))html+=btn('contribute','Share summary with board','share-2','secondary wide');
+  if(!live&&!sample&&!offline&&sessionName==='Recorded day'&&q.end&&SkiEngine.clock(q.end).date===today()&&(q.hits.length||q.waits.some(w=>w.accepted)))html+=btn('contribute','Share summary with board','share-2','secondary wide');
   if(q.runs.length){
    html+='<h3>Runs</h3>'+q.runs.map((r,i)=>{
     const label=(i+1)+'. '+r.name, sub=timeStr(r.start)+' · '+toFeet(r.verticalM)+' ft · '+miles(r.distanceM)+' mi';
@@ -57,7 +57,12 @@ function dayInfo(){
    }).join('');
   }else if(!live)html+='<p class="note">No downhill runs detected in this track.</p>';
   if(!run&&q.waits.length){
-   html+='<h3>Lift waits</h3>'+q.waits.map(w=>line(w.name,timeStr(w.end)+(w.partial?' · Partial':!w.accepted?' · Low confidence':''),w.seconds===0?'Walk-on':duration(w.seconds))).join('');
+   html+='<h3>Lift waits</h3>'+q.waits.map((w,i)=>{
+    const lane=gpsLane(w),canLabel=sessionName==='Recorded day'&&w.verified&&w.accepted&&!w.partial&&validStamp(w.end);
+    const tag=w.partial?'Partial':!w.accepted?'Low confidence':!w.verified?'Unconfirmed':lane!=='all'?laneName(lane):'GPS';
+    return line(w.name,timeStr(w.end)+' · '+tag,w.seconds===0?'Walk-on':dur(w.seconds).slice(w.seconds>=3600?0:3))+
+      (canLabel?btn('chooseLane:'+i,lane==='all'?'Regular or singles?':'Edit line','','bare'):'')
+   }).join('');
   }
   if(!live){
    html+=btn('closeLog','Back to My day','list','secondary wide');

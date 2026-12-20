@@ -36,7 +36,7 @@ function betaCleanBoard(raw,date){
   if(!betaObject(m)||!betaInteger(m.n,3,64)||!betaInteger(m.age,0,5))return null;
   const band=['0–4 min','5–9 min','10–19 min','20+ min'].find(x=>x===m.band);
   if(!band||raw.unlocked&&!betaInteger(m.minutes,0,180))return null;
-  return {n:m.n,age:m.age,minutes:raw.unlocked?m.minutes:null,band};
+  return {n:m.n,age:m.age,minutes:raw.unlocked?m.minutes:null,band,...(betaInteger(m.ttlMs,1,300000)?{ttlMs:m.ttlMs}:{})};
  }
  function report(row){
   const valid=metric(row);if(!valid)return null;
@@ -76,7 +76,7 @@ function betaBody(input){
  }
  for(const w of input?.waits||[]){
   if(!w||!betaLiftIDs.has(w.liftId)||!['manual','gps'].includes(w.method)||!Number.isFinite(w.end)||
-     !Number.isFinite(w.seconds)||w.seconds<0||w.seconds>10800||w.partial||w.accepted===false)continue;
+     !Number.isFinite(w.seconds)||w.seconds<0||w.seconds>10800||w.partial||w.accepted===false||w.verified===false)continue;
   if(w.method==='gps'&&!(Number.isFinite(w.quality)&&w.quality>=0.65&&w.quality<=1))continue;
   const item={liftId:w.liftId,lane:['regular','single'].includes(w.lane)?w.lane:'all',method:w.method,end:Math.round(w.end),seconds:Math.round(w.seconds)};
   if(item.method==='gps')item.quality=w.quality;

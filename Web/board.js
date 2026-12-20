@@ -12,7 +12,7 @@ const esc=(v='')=>String(v).replace(/[&<>"']/g,s=>({'&':'&amp;','<':'&lt;','>':'
 const ico=(n,size=20,cl='')=>`<svg class="ico ${cl}" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${glyphs[n]||glyphs.info}</svg>`;
 const iconBtn=(a,i,t,cl='')=>`<button type="button" class="ib ${cl}" data-act="${a}" title="${t}" aria-label="${t}">${ico(i)}</button>`;
 const distance=(a,b)=>Math.hypot((a[0]-b[0])*86200,(a[1]-b[1])*111195);
-const state={side:'Palisades',tab:'lifts',open:true,expanded:true,mapMode:'all',fromList:false,sel:null,sample:false,day:today(),hour:-1,cellMode:false,sort:'popular',fav:read('fav',[]),compare:[],layers:read('layers',{trails:true,lifts:true,labels:true,green:true,blue:true,black:true,double:true,terrain:true}),track:null,focus:null,fix:null,elev:false};
+const state={side:'Palisades',tab:'lifts',open:true,expanded:true,mapMode:'open',fromList:false,sel:null,sample:false,day:today(),hour:-1,cellMode:false,sort:'popular',fav:read('fav',[]),compare:[],layers:read('layers',{trails:true,lifts:true,labels:true,green:true,blue:true,black:true,double:true,terrain:true}),track:null,focus:null,fix:null,elev:false};
 const grades={green:'Beginner',blue:'Intermediate',black:'Advanced',double:'Expert'}, trailColor={green:'#138553',blue:'#1769cc',black:'#242e3c',double:'#192535'};
 function seeded(str){let val=191;for(let c of str)val=(Math.imul(val,31)+c.charCodeAt(0))>>>0;return Math.abs(Math.sin(val*51.74)*999)%1}
 const popular=['kt-22','headwall-express','gold-coast-express','siberia-express','shirley-lake-express','red-dog-express','gold-coast-funitel','big-blue-express','granite-chief','summit-six','roundhouse','sherwood-express','treeline-cirque','scott','alpine-bowl','lakeview','resort-chair','silverado','solitude','emigrant','far-east-express','aerial-tram','olympic-lady','wa-she-shu'].map(n=>'l-'+n);
@@ -39,7 +39,7 @@ function fakeBoard(){
  liftByTraffic.forEach((r,i)=>{
    if(r.type==='magic_carpet'||r.id==='l-silverado')return;
    if(i%5===1||i%6===5)return;
-   const min=[14,6,9,3,11,5,8,4,6,10,6,12,5,2,4,7][i]??(2+Math.floor(seeded(r.id)*8));
+   const min=[14,6,22,3,11,5,8,4,16,10,6,12,5,2,4,7][i]??(2+Math.floor(seeded(r.id)*8));
    let n=8+Math.floor(seeded('n'+r.id)*28),age=1+Math.floor(seeded('f'+r.id)*4);
    lifts[r.id]={minutes:min,n,age,lanes:{single:{minutes:Math.max(1,min-4),n:Math.floor(n*.45),age:age+1},regular:{minutes:min+1,n:Math.ceil(n*.55),age}}};
  });
@@ -48,7 +48,39 @@ function fakeBoard(){
 const current=()=>state.sample?fakeBoard():board;
 const aliases=new Map(mountain.trails.map(f=>[f.id,mountain.trails.find(v=>v.name===f.name&&v.side===f.side).id])); const canonical=id=>aliases.get(id)||id;
 const atTime=(id,h=state.hour)=>{let record=current().counts[canonical(id)];return h<0?record?.total:record?.hours[h]};
-const community=id=>{const a=current().lifts[id];return !a?.n&&a?.manual?{...a.manual,manualOnly:true}:a};
+const laneName=k=>k==='single'?'Singles':k==='regular'?'Regular':'All lines';
+const cohort=r=>['regular','single'].find(k=>r?.lanes?.[k]?.n===r.n)||'all';
+function community(id){
+ const raw=current().lifts[id],elapsed=state.sample?0:Date.now()-lastContact;
+ if(!raw||!state.sample&&(state.day!==today()||board.date&&board.date!==state.day||elapsed<0||elapsed>=120000))return null;
+ function fresh(row){
+   if(!row||!Number.isInteger(row.n)||row.n<3||!Number.isInteger(row.age)||row.age<0||row.age>5)return null;
+   if(!state.sample&&elapsed>=Math.min((5-row.age)*60000,row.ttlMs??300000))return null;
+   if(row.minutes==null?!['0–4 min','5–9 min','10–19 min','20+ min'].includes(row.band):
+      !Number.isInteger(row.minutes)||row.minutes<0||row.minutes>180)return null;
+   return {...row,age:row.age+Math.floor(elapsed/60000)};
+ }
+ function group(row,manualOnly){
+   const value=fresh(row);if(!value)return null;
+   const lanes={};
+   for(const k of ['regular','single']){
+     const lane=fresh(row.lanes?.[k]);
+     if(lane&&lane.n<=value.n)lanes[k]={...lane,manualOnly}
+   }
+   return {...value,manualOnly,lanes,lane:cohort({...value,lanes})}
+ }
+ const gps=group(raw,false),manual=group(raw.manual,true);
+ return gps?{...gps,manual}:manual
+}
+// Never derive an exact value from a locked range. Gray means no recent time.
+const waitScale=[
+ [5,'#ffa448','0–4'],[10,'#fc721b','5–9'],[15,'#ed4312','10–14'],
+ [20,'#d32112','15–19'],[Infinity,'#a00620','20+']
+];
+function waitColor(r){
+ if(r?.minutes!=null)return waitScale.find(([n])=>r.minutes<n)?.[1]||'#607586';
+ return ({'0–4 min':'#ffa448','5–9 min':'#fc721b','10–19 min':'#ed4312','20+ min':'#a00620'})[r?.band]||'#607586'
+}
 const waitHue=n=>n==null?'#65707b':n<6?'#057757':n<11?'#a26300':'#d34124';
 const waitText=r=>r?.minutes!=null?`${r.minutes} min`:r?.band||'No estimate';
 const getVisible=()=>liftByTraffic.filter(l=>l.side===state.side);
@@ -59,11 +91,11 @@ let requestNo=0;
 async function sync(){
  if(state.sample)return;
  if(state.day===today()&&typeof syncResort==='function')syncResort();
- const n=++requestNo;
+ const n=++requestNo,started=Date.now();
  try{
  const next=offline?countsFromDevice():await sendApi('GET');
  if(n!==requestNo||state.sample)return;
- board=next;loadError='';lastContact=Date.now();
+ board=next;loadError='';lastContact=started;
  if(!offline)announceActivity();
  }catch(e){
  if(n!==requestNo||state.sample)return;
