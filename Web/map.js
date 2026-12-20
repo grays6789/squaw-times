@@ -87,7 +87,7 @@ const atlas=(()=>{
  function liftPin(l){
    const active=state.sel===l.id,t=reports(l.id),name=liftName(l).replace('Gold Coast Funitel','Funitel').replace(' Express','').replace('Base to Base · Palisades','B2B · Palisades').replace('Base to Base · Alpine','B2B · Alpine');
    const status=reportFor(l.id);
-   const label=status?.status==='partial'?'Mid only':isUnavailable(status)?statusWords[status.status]:t?.minutes!=null?waitNumber(t)+'m':t?.band?.split(' ')[0]||(status?.status==='open'?'Open':'');
+   const label=status?.status==='partial'?'Mid only':isUnavailable(status)?statusWords[status.status]:queueWarning(l.id)?'Delay?':t?.minutes!=null?waitNumber(t)+'m':t?.band?.split(' ')[0]||(status?.status==='open'?'Open':'');
    const pts=sPts(l);const size=13;
    let font=`700 ${size}px Body`;g.font=font;
    let tw=Math.ceil(g.measureText(name).width)+17, a=label?tw+Math.ceil(g.measureText(label).width)+11:tw,b=32;

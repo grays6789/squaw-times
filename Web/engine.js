@@ -502,7 +502,22 @@
       if (approach < Math.max(4, meanAcc) || dist(h, route.base) > best + Math.max(8, 2 * h.acc) ||
           (h.z != null && hist[early].z != null && Math.abs(h.z - hist[early].z) > 14)) return null;
       const quality = Math.round((.97 - meanAcc / 110 - best / 600) * 100) / 100;
-      return { liftId: route.id, name: route.name, start: hist[j].t, end, seconds, quality, partial };
+      // A stop requires actual progress before a full, well-sampled minute
+      // of near-zero movement. A missing GPS interval is never a pause.
+      let stalled = false;
+      if (!partial && seconds >= 90) {
+        const k = this._back(i, 60), span = (end - hist[k].t) / 1000;
+        const startOfPause = mean(this._back(k, 8), k);
+        const fixes = hist.slice(k + 1, i + 1);
+        const moving = fixes.reduce((s, p) => s + (p.speed >= .1 ? p.dt : 0), 0);
+        stalled = span >= 60 && fixes.length >= 6 &&
+          dist(before, route.base) - dist(startOfPause, route.base) >= Math.max(4, meanAcc) &&
+          fixes.every(p => p.dt <= 12 && p.acc <= 15) && moving <= .15 * span &&
+          fixes.slice(-2).every(p => p.speed == null || p.speed < .1) &&
+          trend(hist, k, i) * span < Math.min(4, Math.max(2, meanAcc * .6)) &&
+          dist(startOfPause, here) < Math.max(4, meanAcc);
+      }
+      return { liftId: route.id, name: route.name, start: hist[j].t, end, seconds, quality, partial, stalled };
     }
     _line(k, route, pathError) {
       const hist = this._meta, window = this._lineWindow(k, route);

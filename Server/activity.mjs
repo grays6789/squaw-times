@@ -2,7 +2,7 @@
 // Allow only compact, current GPS summaries. Never accept a manual timer as
 // evidence of uphill travel. The caller supplies the authenticated daily key.
 const queueTTL=90_000, ascentTTL=240_000, quorum=3;
-const queueFields=new Set(["liftId","start","end","seconds","quality","partial"]);
+const queueFields=new Set(["liftId","start","end","seconds","quality","partial","stalled"]);
 const ascentFields=new Set(["liftId","boardedAt","observedAt","queueSec","riseM","progressM","durationSec","quality"]);
 const object=x=>!!x && typeof x==="object" && !Array.isArray(x);
 const integer=(n,min,max)=>Number.isSafeInteger(n) && n>=min && n<=max;
@@ -57,7 +57,7 @@ export function validActivityBody(body) {
 
 function validQueue(q,now,day,lifts,stamp) {
   return object(q) && Object.keys(q).every(field=>queueFields.has(field)) &&
-    lifts.has(q.liftId) && q.partial===false && quality(q.quality,0.65) &&
+    lifts.has(q.liftId) && q.partial===false && (q.stalled===undefined || q.stalled===false || (q.stalled===true && q.seconds>=90)) && quality(q.quality,0.65) &&
     recent(q.end,now,queueTTL) && Number.isSafeInteger(q.start) &&
     integer(q.seconds,20,5400) && Math.round((q.end-q.start)/1000)===q.seconds &&
     stamp(q.start).day===day && stamp(q.end).day===day;
@@ -80,7 +80,7 @@ export function activityObservation(body,now,day,lifts,stamp) {
   let latest=null;
   const q=body.queue;
   if (validQueue(q,now,day,lifts,stamp)) {
-    latest={lift:q.liftId,kind:"queued",observed:q.end,seconds:q.seconds};
+    latest={lift:q.liftId,kind:"queued",observed:q.end,seconds:q.seconds,stalled:q.stalled===true?1:0};
   }
   for (const a of body.ascents || []) {
     if (validAscent(a,now,day,lifts,stamp) && (!latest || a.observedAt>=latest.observed)) {
@@ -96,12 +96,12 @@ export function activityWrites(db,body,key,now,day,lifts,stamp) {
     // A retry cannot renew a report, create another vote or roll a rider
     // back into the line after a newer boarding reached the server.
     return [db.prepare(`
-      INSERT INTO ski_activity(day,person,lift,kind,observed,seconds) VALUES (?,?,?,?,?,?)
+      INSERT INTO ski_activity(day,person,lift,kind,observed,seconds,stalled) VALUES (?,?,?,?,?,?,?)
       ON CONFLICT(day,person) DO UPDATE SET lift=excluded.lift,kind=excluded.kind,
-        observed=excluded.observed,seconds=excluded.seconds
+        observed=excluded.observed,seconds=excluded.seconds,stalled=excluded.stalled
       WHERE excluded.observed>ski_activity.observed OR
         (excluded.observed=ski_activity.observed AND excluded.kind='uphill' AND ski_activity.kind='queued')
-    `).bind(day,key,row.lift,row.kind,row.observed,row.seconds)];
+    `).bind(day,key,row.lift,row.kind,row.observed,row.seconds,row.stalled||0)];
   }
   if (body.queue===null) {
     return [db.prepare("DELETE FROM ski_activity WHERE day=? AND person=? AND kind='queued'").bind(day,key)];
@@ -132,7 +132,12 @@ export function summarizeActivity(rows,now,show) {
       const n=times.length, median=(times[(n-1)>>1]+times[n>>1])/2;
       const newest=Math.max(...queued.map(row=>row.observed));
       // A lower bound on elapsed minutes, never a forecast of boarding time.
-      item.queued={n,minutes:show?Math.floor(median/60):null,age:Math.floor((now-newest)/1000)};
+      const stopped=queued.filter(r=>r.stalled===1 && now-r.observed<60000);
+      const stalled=stopped.length>=quorum && stopped.length*3>=2*n;
+      // Refresh the whole cohort as soon as a qualifying observation expires.
+      let ttlMs=Math.min(...queued.map(r=>r.observed+queueTTL-now));
+      if(stalled)ttlMs=Math.min(ttlMs,...stopped.map(r=>r.observed+60000-now));
+      item.queued={n,minutes:show?Math.floor(median/60):null,age:Math.floor((now-newest)/1000),ttlMs,...(stalled?{stalled}: {})};
     }
     if (uphill.length>=quorum) {
       const times=uphill.map(row=>row.observed).sort((a,b)=>b-a);
@@ -145,7 +150,7 @@ export function summarizeActivity(rows,now,show) {
 
 export async function readActivity(db,day,now,show) {
   const {results}=await db.prepare(
-    "SELECT lift,kind,observed,seconds FROM ski_activity WHERE day=? AND observed>? AND observed<=?"
+    "SELECT lift,kind,observed,seconds,stalled FROM ski_activity WHERE day=? AND observed>? AND observed<=?"
   ).bind(day,now-ascentTTL,now).all();
   return summarizeActivity(results,now,show);
 }

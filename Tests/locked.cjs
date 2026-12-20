@@ -39,6 +39,20 @@ assert.deepEqual([...motions], Array.from(expected.ascents, a=>a.observedAt));
 assert.ok(reports.some(r=>r.queue));
 assert.ok(reports.some(r=>r.waits));
 assert.ok(reports.some(r=>r.queue===null));
+// Feed the exact background detector a stop in the middle of a real mapped queue.
+const parked = factory(json);
+let pausedReport=false;
+for(const point of points) {
+  const fix={t:point.t,coords:{latitude:point.lat,longitude:point.lng,altitude:point.alt,speed:point.speed,accuracy:point.accuracy}};
+  const raw=parked(fix,fix.t);
+  if(!raw||!(JSON.parse(raw).queue?.seconds>=45))continue;
+  for(let t=2000;t<=100000;t+=2000){
+    const sample=parked({t:fix.t+t,coords:{...fix.coords,speed:0}},fix.t+t);
+    if(sample&&JSON.parse(sample).queue?.stalled){pausedReport=true;break}
+  }
+  break;
+}
+assert.equal(pausedReport,true);
 const requests=[];
 const bridge=read('SquawTimes/MapWebView.swift').match(/static let script = """([\s\S]*?)"""/)[1];
 context.webkit={messageHandlers:{squaw:{postMessage:msg=>requests.push(msg)}}};

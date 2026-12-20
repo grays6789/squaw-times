@@ -68,7 +68,7 @@ globalThis.fetch=async (url,opts)=>{
 const lift="l-wa-she-shu";
 function ascents(n,time=now,kind="uphill") {
   sql.exec("DELETE FROM ski_activity");
-  for (let i=0;i<n;i++) sql.prepare("INSERT INTO ski_activity VALUES(?,?,?,?,?,?)")
+  for (let i=0;i<n;i++) sql.prepare("INSERT INTO ski_activity(day,person,lift,kind,observed,seconds) VALUES(?,?,?,?,?,?)")
     .run(day,"p"+i,lift,kind,time-(i+1)*1000,0);
 }
 function report(status,at=now-60000,provider="palisadesReport") {

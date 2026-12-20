@@ -23,6 +23,7 @@ sql.exec("INSERT INTO ski_status_feed VALUES ('icecoastAlpine',64,801,'[]')");
 const beforeUpgrade=existingCache();
 migrate("0006_snowy.sql");
 migrate("0007_passes.sql");
+migrate("0008_queue.sql");
 assert.deepEqual(existingCache(),beforeUpgrade);
 sql.exec("DELETE FROM ski_status_feed");
 const env={BETA_TOKENS:JSON.stringify(tokens), DB:{
@@ -87,7 +88,7 @@ await call('GET',1,null,'?other=unexpected',400)
 await call('PUT',1,null,'',405)
 await call('DELETE',null,null,'',401)
 
-assert.deepEqual(await get(),{date:day,counts:{},passes:{},lifts:{},unlocked:false})
+assert.deepEqual(await get(),{date:day,counts:{},passes:{},lifts:{},unlocked:true})
 await call('POST',null,{hits:[hit(10)]},'',401)
 await call('POST','a',{hits:[hit(10)]},'',403,{origin:'https://bad.test'})
 await call('POST','a',{hits:[hit(16),hit(-1),hit(7,'__proto__')], waits:[wait(2,'gps',{quality:0.5}),wait(4,'gps',{partial:true})]},'',422)
@@ -152,6 +153,13 @@ for (let p=1;p<=3;p++) {
   if(p<3) assert.deepEqual(await get(p),{date:day,counts:{},passes:{},lifts:{},unlocked:true})
 }
 let board=await get(1)
+const publicURL="https://app.example/api/waits";
+const view=(method="GET",q="",headers={})=>worker.fetch(new Request(publicURL+q,{method,headers}),{...env,PUBLIC_WAITS:"true"});
+assert.equal((await worker.fetch(new Request(publicURL),env)).status,404);
+for (const method of ["POST","DELETE"]) assert.equal((await view(method)).status,405);
+assert.equal((await view("GET","?date="+day)).status,400);
+assert.equal((await view("GET","",auth)).status,400);
+assert.deepEqual(await (await view()).json(),{date:day,unlocked:true,counts:{},passes:{},lifts:board.lifts});
 assert.deepEqual(board.counts.all,{total:3,hours:{11:3,12:3}})
 assert.deepEqual(board.counts[trail],{total:3,hours:{11:3,12:3}})
 assert.deepEqual(board.counts[cell],{total:3,hours:{12:3}})
@@ -159,32 +167,32 @@ assert.equal(board.lifts[lift].n,3)
 assert.equal(board.lifts[lift].minutes,10)
 assert.equal(board.lifts[lift].age,1)
 assert.equal(board.lifts[lift].lanes.regular.minutes,10)
-assert.equal((await get(4)).lifts[lift].minutes,null)
+assert.equal((await get(4)).lifts[lift].minutes,10)
 assert.equal((await get()).lifts[lift].band,'10–19 min')
-assert.equal((await get()).lifts[lift].lanes.regular.minutes,null)
+assert.equal((await get()).lifts[lift].lanes.regular.minutes,10)
 await call('POST',4,{waits:[wait(2,'manual')]},'',422)
-assert.equal((await get(4)).unlocked,false)
+assert.equal((await get(4)).unlocked,true)
 assert.equal((await get(1)).lifts[lift].manual,undefined)
 assert.equal((await get(1)).lifts[lift].minutes,10)
 await post(3,{waits:[wait(8,'gps',{lane:'single',end:now})]})
 assert.equal((await get(3)).lifts[lift].minutes,8)
 assert.deepEqual((await get(1)).lifts[lift].lanes,{})
 await call('DELETE',3)
-assert.deepEqual(await get(3),{date:day,counts:{},passes:{},lifts:{},unlocked:false})
+assert.deepEqual(await get(3),{date:day,counts:{},passes:{},lifts:{},unlocked:true})
 await post(3,{hits:[hit(12),tile(12)],waits:[wait(12,'manual')]})
 assert.equal((await get(2)).lifts[lift],undefined)
-assert.equal((await get(3)).unlocked,false)
+assert.equal((await get(3)).unlocked,true)
 now+=6*60*1000
 assert.deepEqual((await get(1)).lifts,{})
 now+=24*3600000
-assert.deepEqual(await get(1),{date:'2026-12-21',counts:{},passes:{},lifts:{},unlocked:false})
+assert.deepEqual(await get(1),{date:'2026-12-21',counts:{},passes:{},lifts:{},unlocked:true})
 const previous=await call('GET',1,null,'?date='+day)
 assert.deepEqual(previous.counts.all,{total:3,hours:{12:3}})
 assert.deepEqual(previous.counts[trail],{total:3,hours:{12:3}})
 assert.deepEqual(previous.lifts,{})
 for (const table of ['ski_visits','ski_waits']) assert.equal(sql.prepare('select count(*) as n from '+table).get().n,0)
 assert.equal(sql.prepare('select count(*) as n from ski_totals').get().n,3)
-console.log('PASS: preflight, bearer auth, no cookie or identity fallback, origin, date, quality, idempotence, hourly and daily distinct totals, privacy, unlock, stale, rotating day aggregate, lane, manual rejection, deletion')
+console.log('PASS: preflight, bearer auth, no cookie or identity fallback, origin, date, quality, idempotence, hourly and daily distinct totals, privacy, guest waits, stale, rotating day aggregate, lane, manual rejection, deletion')
 
 // No live calls. All status responses, failures and clocks are controlled here.
 const realFetch=globalThis.fetch;
@@ -390,6 +398,8 @@ for(const change of [{liftId:'l-nonexistent'},{method:'manual'},{quality:0.64},{
   await noVote({queue:queued(300,change)});
 }
 await noVote({queue:queued(19)});
+await noVote({queue:queued(89,{stalled:true})});
+await noVote({queue:queued(125,{stalled:"true"})});
 await noVote({queue:queued(5401)});
 await noVote({queue:queued(300,{start:now-390000,end:now-90000})});
 for(const change of [{method:'manual'},{partial:true},{lat:39,lng:-120},{quality:0.74},{liftId:'l-boone'},
@@ -401,6 +411,17 @@ for(const change of [{method:'manual'},{partial:true},{lat:39,lng:-120},{quality
 }
 await noVote({ascents:[ascent(now+2000),ascent(now-240000)]});
 assert.equal(countActive(),0);
+{
+ const start=now;
+ for(const person of [1,2,3,4]) await post(person,{queue:queued(120,{stalled:person<=2})});
+ assert.equal((await activity())[wa].queued.stalled,undefined);
+ now+=1000;await post(3,{queue:queued(121,{stalled:true})});
+ const signal=(await (await view()).json()).activity[wa].queued;
+ assert.deepEqual(signal,{n:4,minutes:2,age:0,ttlMs:59000,stalled:true});
+ now+=60000;assert.equal((await activity())[wa].queued.stalled,undefined);
+ for(const person of [1,2,3,4])await post(person,{queue:null});
+ now=start;
+}
 await post(1,{queue:queued(100)});
 await post(2,{queue:queued(179)});
 await post(3,{queue:queued(360,{liftId:summit})});
@@ -409,12 +430,12 @@ now+=1000;
 await post(3,{queue:queued(360)});
 await post(3,{queue:queued(360),person:'pretending to be another contributor'});
 assert.equal(countActive(),3);
-assert.deepEqual(await activity(),{[wa]:{queued:{n:3,minutes:null,age:0}}});
+assert.deepEqual(await activity(),{[wa]:{queued:{n:3,minutes:2,age:0,ttlMs:89000}}});
 await post(1,{waits:[wait(8)]});
-assert.deepEqual(await activity(1),{[wa]:{queued:{n:3,minutes:2,age:0}}});
+assert.deepEqual(await activity(1),{[wa]:{queued:{n:3,minutes:2,age:0,ttlMs:89000}}});
 await post(4,{queue:queued(240)});
 now+=7000;
-assert.deepEqual(await activity(1),{[wa]:{queued:{n:4,minutes:3,age:7}}});
+assert.deepEqual(await activity(1),{[wa]:{queued:{n:4,minutes:3,age:7,ttlMs:82000}}});
 await post(4,{queue:null});
 assert.equal(countActive(),3);
 now+=82000; // two oldest observations just reached 90 seconds
@@ -443,8 +464,9 @@ assert.equal(countActive(),3);
 assert.deepEqual(await activity(),{[wa]:{uphill:{n:3,at:now,since:proofTime-1000}}});
 assert.equal((await get(1)).lifts[lift],undefined);
 assert.equal((await call('GET',1,null,'?date=2026-12-19')).activity,undefined);
+assert.equal((await (await view()).json()).activity,undefined);
 assert.deepEqual(sql.prepare('PRAGMA table_info(ski_activity)').all().map(r=>r.name),
-  ['day','person','lift','kind','observed','seconds']);
+  ['day','person','lift','kind','observed','seconds','stalled']);
 for(const row of sql.prepare('SELECT * FROM ski_activity').all()) {
   assert.ok(!tokens.includes(row.person));
   assert.equal(row.kind,'uphill');

@@ -70,7 +70,7 @@ function liftList(){
   </div>
   <div class="rows grouped">${subs||`<div class="empty">${ico(state.sort==='saved'?'star':'chair',28)}<strong>${noItems}</strong><p>${state.sort==='saved'?'Tap a star to add a favorite.':'Check the mountain report for current access.'}</p>${btn('sort:popular','All lifts')}</div>`}</div>
   <div class="feedFoot">${sources.length?'Lift status via '+sources.join(' · '):''}${forecast?`<div>Forecasts by ${snowLink()} · ${weatherCredit()}</div>`:''}</div>
-  <div class="homeEnd">${sample?btn('live','Back to today','calendar-days','bare'):btn('sources','Data sources','info','bare')}${officialLink()}${nativeApp?btn('group',offline?'Connect group':'My group','key-round','bare'):''}${btn('privacy','Privacy','lock-keyhole','bare')}</div></div>`
+  <div class="homeEnd">${sample?btn('live','Back to today','calendar-days','bare'):btn('sources','Data sources','info','bare')}${officialLink()}${nativeApp?btn('group',offline?'Community waits':'My group','key-round','bare'):''}${btn('privacy','Privacy','lock-keyhole','bare')}</div></div>`
 }
 function weatherCredit(){
  return `${external('https://www.openstreetmap.org/copyright','© OpenStreetMap')} · ${external('https://open-meteo.com/','Open-Meteo')} ${external('https://creativecommons.org/licenses/by/4.0/','CC BY 4.0')}`
@@ -121,13 +121,13 @@ function liftInfo(r){
  if(small()&&!state.fromList&&!state.expanded){
    const label=main?.forecast||main?.resort?sourceName(main):a?(a.own?'My wait · '+(a.lane==='all'?'Unlabeled':lane):lane+' · GPS'):'';
    return `<div class="focusCard">
-    <div class="spread"><h1>${esc(liftName(r))}</h1><strong>${main?esc(waitText(main)):'—'}</strong></div>
+    <div class="spread"><h1>${esc(liftName(r))}</h1><strong>${main?esc(waitText(main)):esc(queueWarning(id)||'—')}</strong></div>
     <div class="spread"><span>${statusHtml(b)||'No report'} · ${toFeet(r.verticalM)} ft</span><small>${esc(label||'No estimate')}</small></div>
     ${btn('expandLift',nearby?'Wait details & nearby runs':'Lift details','chevron-right','dark wide')}
    </div>`
  }
- const title=a?.own?'My wait':'Squaw Times';
- const message=off?'Waits hidden for this status':a?`${a.own?'GPS':`${a.n} skiers`} · ${labelAgo(a.age)}`:offline?'No recent measurement':'Needs 3 recent reports';
+ const title=a?.own?'My wait':queueWarning(id)?'Earlier waits':'Squaw Times';
+ const message=off?'Waits hidden for this status':a?`${a.own?'GPS':`${a.n} skiers`} · ${labelAgo(a.age)}`:offline&&!board.publicWaits?'No recent measurement':'Needs 3 recent reports';
  return `<div class="railhead">
   <div class="spread"><button class="back" data-act="${state.fromList?'back':'tab:lifts'}">${ico('chevron-left',18)}Lifts</button><div>${iconBtn('star:'+id,'star',fav?'Unsave lift':'Save lift',fav?'starred':'')}${!state.fromList?iconBtn('back','x','Close'):''}</div></div>
   <h1>${esc(liftName(r))}</h1><div class="subline liftstate">${statusHtml(b)||'No live report'} · ${r.side} · ${toFeet(r.verticalM)} ft rise</div>${!demo&&TahoeHours.schedule(id,TahoeHours.windowAt())?'<div class="subline">Typical hours '+TahoeHours.schedule(id,TahoeHours.windowAt())+' PT</div>':''}
@@ -144,7 +144,7 @@ function liftInfo(r){
  ${off?'':btn('compare:'+id,'Compare lifts','list','secondary wide')}
  ${lineReadings(a)}
  ${nearby}
- ${!demo&&a?.band&&a.minutes==null?'<p class="note">Share one GPS-confirmed wait today to see minutes.</p>':''}
+
  <p class="note">${b?.time?sourceLinks(b.origin)+' · '+timeStr(b.time)+' PT. ':''}${providerNames[id]?'Carpet location is approximate. ':''}Confirm access with the resort.${forecast?'<br>Forecast by '+snowLink()+' · '+weatherCredit():''}</p>
  ${officialLink()}${btn('sources','How waits work','info','bare')}</div>`
 }
@@ -158,10 +158,11 @@ function dataSources(){
  <h3>Forecasts</h3><p>${snowLink()} models line lengths. Forecasts appear only for lifts reported open. We round forecasts and resort estimates to the nearest five minutes. Estimates that round to zero appear as &lt;5 min. Squaw Times measurements keep their one-minute precision. ${weatherCredit()}.</p>
  <h3>Palisades</h3><p>${Object.values(board.resort||remote).some(r=>r.origin==='Palisades'&&validStamp(r.time))?'Estimates come from the resort feed.':'No current resort wait feed.'}</p>
  <h3>Squaw Times</h3><p>We show the median of completed waits from at least three different skiers in 15 minutes. At least one must be from the last five minutes. Waits are detected automatically while you record your ski day. All lines includes unlabeled waits. Each lane needs three skiers of its own. You can label a verified GPS ride in My day within 15 minutes. Leave mixed lines unlabeled.</p>
+ <p>Viewing waits does not require GPS. Three people reporting from the line can show how long they’ve waited so far. If that median exceeds recent completed waits by at least three minutes, we flag a possible increase. We flag a possible stop when at least three skiers and two thirds of reporters stop for a minute after making progress. Neither warning confirms a closure.</p>
  <p>If you stop to meet friends before joining a line, GPS can’t always tell when you joined. We exclude waits with a stationary start of 30 seconds or more. Stops after you’re moving in line still count.</p>
  <p>On the map, waits darken from orange to red. Gray means no time. A ~ marks an estimate. A dashed lift has an access restriction.</p>
  <p>Your own recent wait is labeled “My wait”. Measured waits take priority over estimates. Lines can change before you reach them.</p>
- ${nativeApp?btn('group',offline?'Connect a test group':'Manage test group','key-round','secondary wide'):''}
+ ${nativeApp?btn('group',offline?'Community waits':'Manage test group','key-round','secondary wide'):''}
  ${btn(state.sample?'live':'sample',state.sample?'Return to today':'Explore sample data',state.sample?'calendar-days':'play','dark wide')}`)
 }
 

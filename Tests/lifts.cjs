@@ -534,3 +534,16 @@ test('lift comparisons show a range for short forecasts and one total for measur
  assert.match(first,/~\d+–\d+ min$/);
  assert.match(second,/~\d+ min$/);
 });
+
+test('guest delay flags suppress old medians, disappear on expiry and never override holds',()=>{
+ const run=app();
+ run(`offline=true;lastContact=Date.now();board.date=today();board.publicWaits=board.unlocked=true;
+ const id='l-kt-22', q={n:3,age:0,ttlMs:45000,minutes:8};
+ board.activity={[id]:{queued:q}};board.lifts[id]={n:3,age:0,minutes:5};`);
+ assert.equal(run('queueWarning(id)'),'Wait may be growing');
+ assert.equal(run('reports(id)'),null);
+ assert.equal(run('q.minutes=7;reports(id).minutes'),5);
+ assert.equal(run('q.stalled=true;queueWarning(id)'),'Line may be stopped');
+ assert.equal(run('lastContact-=45000;queueWarning(id)'),'');
+ assert.equal(run("lastContact=Date.now();remote[id]={status:'hold',time:Date.now()};queueWarning(id)"),'');
+});

@@ -225,3 +225,19 @@ test('a stop after joining a moving line still counts in full',()=>{
     assert.equal(q.waitSec,300);
   }
 });
+
+test('a stop after progress warns while waiting and remains in the boarded time',()=>{
+ for(const speed of [true,false]){
+  const p=ride({speed}), at=p[45], e=new SkiEngine(f,p.slice(0,46));
+  for(let j=1;j<=40;j++)e.add({...at,t:at.t+j*2000,speed:speed?0:null});
+  assert.equal(e.summary().queue.stalled,true);
+  assert.equal(e.summary().waits.length,0);
+  for(const pt of p.slice(46,76))e.add({...pt,t:pt.t+80000});
+  assert.equal(e.summary().queue.stalled,false);
+  for(const pt of p.slice(76))e.add({...pt,t:pt.t+80000});
+  assert.equal(e.summary().waits[0].seconds,200);
+ }
+ const p=ride(), e=new SkiEngine(f,p.slice(0,46));
+ for(const sec of [2,4,6,8,10,22,36,48,60,70])e.add({...p[45],t:p[45].t+sec*1000,speed:0});
+ assert.ok(!e.summary().queue?.stalled);
+});

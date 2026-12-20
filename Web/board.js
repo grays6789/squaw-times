@@ -118,7 +118,8 @@ async function sync(){
  }
  personalPasses=countsFromDevice().counts;
  if(!offline&&state.tab==='traffic'&&state.myPasses)refreshInfo();
- const next=offline?{date:state.day,counts:personalPasses,lifts:{},unlocked:false}:await sendApi('GET');
+ const host=nativeApp&&offline&&state.day===today()&&guestHost();
+ const next=host?await betaRequest(host,'','GET',undefined,state.day,true):offline?{date:state.day,counts:personalPasses,lifts:{},unlocked:false}:await sendApi('GET');
  if(n!==requestNo||state.sample)return;
  board=next;loadError='';lastContact=started;
  if(!offline)announceActivity();

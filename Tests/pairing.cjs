@@ -54,5 +54,19 @@ const run=s=>vm.runInContext(s,ctx);
  ctx.disconnectGroup();
  assert.equal(ctx.offline,true);assert.equal(run('beta.token'),'');assert.equal(stored[server],undefined)
  await assert.rejects(ctx.betaRequest(server,'bad','GET'));
- console.log('PASS group pairing, Keychain, strict host, response and outbound filters, disconnect, cold start')
+ ctx.fetch=async(url,opt)=>{
+  assert.equal(url,'https://'+server+'/api/waits');
+  assert.equal(opt.credentials,'omit');assert.equal(opt.method,'GET');assert.equal(opt.headers.Authorization,undefined);
+  return Response.json({date:ctx.today(),counts:{all:{total:7,hours:{}}},lifts:{'l-kt22':{n:3,age:1,minutes:8,band:'5–9 min'}},unlocked:true,
+   activity:{'l-kt22':{queued:{n:4,age:1,minutes:5,stalled:true,ttlMs:50000}}}});
+ };
+ ctx.groupModal();await ctx.pairGroup(true);
+ assert.equal(run('guestHost()'),server);assert.equal(ctx.offline,true);assert.equal(stored[server],undefined);
+ const guest=await ctx.betaRequest(server,'','GET',undefined,ctx.today(),true);
+ assert.equal(guest.publicWaits,true);assert.equal(guest.lifts['l-kt22'].minutes,8);
+ assert.equal(guest.activity['l-kt22'].queued.stalled,true);assert.equal(Object.keys(guest.counts).length,0);
+ for(const method of ['POST','DELETE'])await assert.rejects(ctx.betaRequest(server,'',method,undefined,ctx.today(),true));
+ await assert.rejects(ctx.betaRequest(server,token,'GET',undefined,ctx.today(),true));
+ ctx.disconnectGroup();assert.equal(run('guestHost()'),'');
+ console.log('PASS guest read-only, group pairing, Keychain, strict host, response and outbound filters, disconnect, cold start')
 })().catch(e=>{console.log(e.stack?.replaceAll(token,'[REDACTED]'));process.exitCode=1})

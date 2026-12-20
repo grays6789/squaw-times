@@ -1,0 +1,1 @@
+ALTER TABLE `ski_activity` ADD `stalled` integer DEFAULT 0 NOT NULL;

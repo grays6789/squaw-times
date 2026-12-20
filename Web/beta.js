@@ -1,6 +1,9 @@
 'use strict';
 // Only the server host is kept in preferences. The native bridge stores the
 // invitation in this iPhone's Keychain. It is never placed in a URL or markup.
+// Set this to the provisioned Worker hostname for distribution.
+const publicWaitHost='';
+const guestHost=()=>betaHost(read('guestHost',publicWaitHost));
 const beta={host:'',token:'',busy:false,revision:0};
 const betaToken=value=>typeof value==='string'&&/^[a-f0-9]{64}$/.test(value);
 function betaHost(value){
@@ -63,7 +66,7 @@ function betaCleanBoard(raw,date){
    if(!betaLiftIDs.has(id))continue;
    const q=row?.queued,u=row?.uphill,v={};
    if(betaInteger(q?.n,3,64)&&betaInteger(q.age,0,89))
-    v.queued={n:q.n,age:q.age,minutes:raw.unlocked&&betaInteger(q.minutes,0,90)?q.minutes:null};
+    v.queued={n:q.n,age:q.age,...(betaInteger(q.ttlMs,1,90000)?{ttlMs:q.ttlMs,...(q.stalled===true&&q.ttlMs<=60000?{stalled:true}:{})}:{}),minutes:raw.unlocked&&betaInteger(q.minutes,0,90)?q.minutes:null};
    if(betaInteger(u?.n,3,64)&&betaInteger(u.at,Date.now()-240000,Date.now()+5000))
     if(betaInteger(u.since,Date.now()-240000,u.at))v.uphill={n:u.n,at:u.at,since:u.since};
    if(v.queued||v.uphill)activity[id]=v
@@ -93,7 +96,7 @@ function betaBody(input){
  if(input?.queue===null)body.queue=null;
  else if(betaLiftIDs.has(input?.queue?.liftId)){
    const {liftId,start,end,seconds,quality,partial}=input.queue;
-   if(partial===false&&[start,end,seconds,quality].every(Number.isFinite))body.queue={liftId,start,end,seconds,quality,partial}
+   if(partial===false&&[start,end,seconds,quality].every(Number.isFinite))body.queue={liftId,start,end,seconds,quality,partial,...(input.queue.stalled===true?{stalled:true}:{})}
  }
  if(Array.isArray(input?.ascents)){
    const rows=[];
@@ -108,11 +111,11 @@ function betaBody(input){
  if(!hits.length&&!waits.length&&body.queue===undefined&&!body.ascents)throw new Error('No valid reports for today in Tahoe.');
  return JSON.stringify(body);
 }
-async function betaRequest(host,token,method,payload,date=today()){
+async function betaRequest(host,token,method,payload,date=today(),guest=false){
  const domain=betaHost(host);
- if(!nativeApp||!domain||!betaToken(token)||!['GET','POST','DELETE'].includes(method)||!betaDate(date))throw new Error('Connect to your ski group first.');
- const path='https://'+domain+'/api/board?date='+date;
- const headers={Authorization:'Bearer '+token};
+ if(!nativeApp||!domain||(guest?(method!=='GET'||!!token||date!==today()):!betaToken(token))||!['GET','POST','DELETE'].includes(method)||!betaDate(date))throw new Error('Connect to your ski group first.');
+ const path='https://'+domain+(guest?'/api/waits':'/api/board?date='+date);
+ const headers=guest?{}:{Authorization:'Bearer '+token};
  const body=method==='POST'?betaBody(payload):undefined;
  if(body)headers['Content-Type']='application/json';
  const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),15000);
@@ -129,7 +132,12 @@ async function betaRequest(host,token,method,payload,date=today()){
   }
   if(!text||text.length>1024*1024)throw betaInvalid();
   let raw;try{raw=JSON.parse(text)}catch{throw betaInvalid()}
-  if(method==='GET')return betaCleanBoard(raw,date);
+  if(method==='GET'){
+   const data=betaCleanBoard(raw,date);
+   if(!guest)return data;
+   if(!data.unlocked)throw betaInvalid();
+   return {date,counts:{},passes:{},publicWaits:true,unlocked:true,lifts:data.lifts,activity:data.activity};
+  }
   if(raw?.ok!==true||typeof raw.unlocked!=='boolean')throw betaInvalid();
   return {ok:true,unlocked:raw.unlocked};
  }finally{clearTimeout(timeout)}
@@ -181,13 +189,15 @@ function groupModal(){
   ${btn('disconnectGroup','Disconnect group','','secondary wide')}`);
  }
  const field='style="min-width:0;width:100%;max-width:100%;font:inherit;font-size:16px;min-height:45px;padding:9px 11px;border-radius:8px;border:1px solid #c5ced7;background:#fcfdfe;color:var(--ink)" autocorrect="off" autocapitalize="none" spellcheck="false"';
- popup('group','Join a ski group',`
-  <p>Use the server address and personal token from your group organizer. Only connect to a server you trust.</p>
-  <label class="field">Group server<input id="betaHost" type="url" inputmode="url" autocomplete="off" ${field} value="${esc(beta.host)}" placeholder="group.account.workers.dev" maxlength="200"></label>
+ popup('group','Community waits',`
+  <p>Enter a trusted group server to see waits. Viewing needs no invitation, location permission or sharing.</p>
+  <label class="field">Group server<input id="betaHost" type="url" inputmode="url" autocomplete="off" ${field} value="${esc(beta.host||guestHost())}" placeholder="group.account.workers.dev" maxlength="200"></label>
+  ${btn('guestGroup','View waits only','eye','dark wide')}
+  <h3>Optional contributions</h3>
   <label class="field">Personal token<input id="betaToken" type="password" autocomplete="off" ${field} placeholder="64-character invitation" maxlength="128"></label>
   <p id="betaFeedback" role="status" aria-live="polite"></p>
-  ${btn('pairGroup','Connect group','lock-keyhole','dark wide')}
-  ${beta.host?btn('disconnectGroup','Forget saved group','','secondary wide'):''}
+  ${btn('pairGroup','Connect group','lock-keyhole','secondary wide')}
+  ${beta.host||guestHost()?btn('disconnectGroup','Forget saved group','','secondary wide'):''}
   <p>Your token is saved in this iPhone’s Keychain. Joining does not share your rides or history.</p>`);
  const tokenField=$('#betaToken');
  $('#pop').addEventListener('close',()=>{tokenField.value=''},{once:true});
@@ -197,24 +207,32 @@ function betaStopSharing(){
  shareHits=shareWaits=false;
  if(typeof setBackgroundSharing==='function'){setBackgroundSharing(false);queueShared=false;pushBusy=pushEnabled=false;pushMessage=''}
 }
-async function pairGroup(){
+async function pairGroup(guest=false){
  if(!nativeApp||beta.busy||beta.token||dialogName!=='group')return;
  const host=betaHost($('#betaHost')?.value),field=$('#betaToken'),feedback=$('#betaFeedback'),button=$('[data-act="pairGroup"]');
  if(!field||!feedback||!button)return;
- const token=field.value.trim();
+ const token=guest?'':field.value.trim();
  if(!host){feedback.textContent='Enter the exact HTTPS server address ending in .workers.dev.';return}
- if(!betaToken(token)){feedback.textContent='Paste your 64-character token without quotes.';return}
+ if(!guest&&!betaToken(token)){feedback.textContent='Paste your 64-character token without quotes.';return}
  const ticket=++beta.revision;
  beta.busy=true;button.disabled=true;field.disabled=true;$('#betaHost').disabled=true;
- feedback.textContent='Checking invitation…';
+ feedback.textContent=guest?'Checking server…':'Checking invitation…';
  try{
-  await betaRequest(host,token,'GET');
+  await betaRequest(host,token,'GET',undefined,today(),guest);
   if(ticket!==beta.revision||dialogName!=='group'||!field.isConnected)return;
+  if(guest){
+   if(!write('guestHost',host))throw new Error('Could not save the server address.');
+   betaStopSharing();
+   if(beta.host)nativeApp.removeBoardToken(beta.host);
+   write('betaHost','');beta.host='';offline=true;
+   hideModal();source(false);render();toast('Viewing community waits. Sharing is off.');
+   return;
+  }
   await betaKey(host,token);
   if(ticket!==beta.revision){nativeApp.removeBoardToken(host);return}
   if(!write('betaHost',host)){nativeApp.removeBoardToken(host);throw new Error('Could not save this group address on your phone.')}
   if(beta.host&&beta.host!==host)nativeApp.removeBoardToken(beta.host);
-  betaStopSharing();beta.host=host;beta.token=token;offline=false;nativeApp.getLiftAlerts?.(host);field.value='';
+  write('guestHost','');betaStopSharing();beta.host=host;beta.token=token;offline=false;nativeApp.getLiftAlerts?.(host);field.value='';
   if(dialogName==='group')hideModal();
   source(false);render();toast('Group connected. Your recordings stay private unless you share them.');
  }catch(e){
@@ -232,7 +250,7 @@ function disconnectGroup(){
  const host=beta.host;
  beta.revision++;beta.busy=false;betaStopSharing();
  beta.host='';beta.token='';offline=true;
- write('betaHost','');
+ write('betaHost','');write('guestHost',publicWaitHost);
  if(host)nativeApp.removeBoardToken(host);
  hideModal();source(false);render();toast('Disconnected. You’re viewing this phone’s passes.');
 }

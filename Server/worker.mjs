@@ -46,7 +46,8 @@ function cors(response) {
 async function serve(request, env, ctx) {
   const url = new URL(request.url);
   const alerts=url.pathname==="/api/alerts";
-  if (!alerts && url.pathname !== "/api/board") return send({error:"Not found."},404);
+  const guest=url.pathname==="/api/waits" && env.PUBLIC_WAITS==="true";
+  if (!alerts && !guest && url.pathname !== "/api/board") return send({error:"Not found."},404);
   if (url.protocol!=="https:" && !["localhost","127.0.0.1","[::1]"].includes(url.hostname)) {
     return send({error:"Use an HTTPS endpoint."},403);
   }
@@ -62,6 +63,13 @@ async function serve(request, env, ctx) {
   }
   if (!methods.has(request.method)) return send({error:"Method not allowed."},405);
   const now=Date.now(),{day,hour}=stamp(now);
+  if (guest) {
+    if (request.method!=="GET") return send({error:"Read only."},405);
+    if (url.search || request.headers.has("authorization")) return send({error:"Use the public URL without credentials."},400);
+    if (!env.DB) return send({error:"Community storage is unavailable."},503);
+    // Read only aggregate wait information. Never query personal or trail history.
+    return readDay(env.DB,request,now,day,null,true);
+  }
   const key=await dayKey(request,env.BETA_TOKENS,day);
   if (!key) return send({error:"Enter a valid tester token."},401);
   if ((alerts && url.search) || Array.from(url.searchParams.keys()).some(name => name!=="date") ||
@@ -79,7 +87,7 @@ async function serve(request, env, ctx) {
       db.prepare("DELETE FROM ski_visits WHERE day=? AND person=?").bind(day,key),
       db.prepare("DELETE FROM ski_passes WHERE day=? AND person=?").bind(day,key),
     ]);
-    return send({ok:true,unlocked:false});
+    return send({ok:true,unlocked:true});
   }
   const body = await readBody(request);
   if (!body) return send({error:"Invalid report batch."},400);
@@ -98,7 +106,10 @@ export default {
     // Ignore late triggers rather than issuing requests outside their window.
     const now=Date.now();
     if (Math.floor(controller.scheduledTime/300000)!==Math.floor(now/300000)) return;
-    if (env.DB) await purgeActivity(env.DB,stamp(now).day,now);
+    if (env.DB) {
+      const {day}=stamp(now);
+      await Promise.all([purgeActivity(env.DB,day,now),rollOver(env.DB,day)]);
+    }
     await refreshStatus(env,now);
     await notify(env,stamp(now).day,now).catch(()=>{});
   },

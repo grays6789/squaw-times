@@ -1,0 +1,46 @@
+# Squaw Times · iPhone release checklist
+
+Build 10 · December 20, 2026 · [Support](SUPPORT.md) · [Privacy](PRIVACY.md)
+
+## App Store Connect fields
+
+| Field | Draft |
+| --- | --- |
+| Name | Squaw Times |
+| Subtitle | Lift waits and ski tracking |
+| Category | Sports |
+| Privacy policy URL | https://github.com/grays6789/squaw-times/blob/main/PRIVACY.md |
+| Support URL | https://github.com/grays6789/squaw-times/blob/main/SUPPORT.md |
+| Support email | Grayson@tigertail.design |
+
+**Description**
+
+Check lift status and compare recent waits on both sides of Palisades Tahoe. See how long participating skiers have been waiting, spot possible delays and tell community measurements apart from forecasts. Save your favorite lifts or explore runs from the mountain map.
+
+Record your ski day to review speed, vertical and repeat descents. Recording and sharing are optional. Community results depend on participation and GPS quality. Squaw Times is independent of Palisades Tahoe and Ikon Pass. Check resort signs and patrol instructions for actual access.
+
+## Before sending to review
+
+- [ ] Confirm the name, seller identity, bundle identifier, branding rights and permission to redistribute each feed, forecast, map and font. Retain license and attribution records. Do not advertise a live Ikon connection without approved access.
+- [ ] [Deploy the Worker](Server/README.md) with a dedicated D1 database, all migrations and five-minute schedule. Verify guest access without credentials. Set the production hostname in the build and test on a clean install with location denied. Keep credentials out of source.
+- [ ] The pilot accepts at most 64 private invitations. Before open contributions, provision independently revocable participant credentials, abuse controls and rate limits. A token represents one contributor, not proof of a real skier. Load test peak holiday traffic, including repeated snapshots, lock-screen updates, expiry, withdrawal and midnight cleanup. Monitor latency, billing and failed scheduled refreshes without retaining personal payloads.
+- [ ] Verify [opt-in push](Server/PUSH.md) on a physical TestFlight device, including denial, delivery and revocation. Confirm the APNs environment and bundle ID match the signed build.
+- [ ] Confirm retention and deletion in the production deployment, test the email inbox and public URLs while signed out and update disclosures for additional providers or diagnostics. Review the privacy manifest against the final binary and App Store Connect responses. The current manifest lists precise and coarse location, fitness, user ID, device ID and other user content for app functionality, linked to a user, with no cross-app advertising tracking. Review any support data collected outside the app.
+- [ ] Complete on-mountain validation below, accessibility checks, age rating, distribution regions, export compliance, screenshots and the App Review contact. Choose a signing team, archive and upload through [Xcode or Xcode Cloud](README.md). Verify the processed TestFlight build before selecting it for review.
+
+## Review notes to adapt after deployment
+
+Open Lifts to browse with location denied. Expand Upper Mountain or Lower Mountain, choose a lift and open its details. Live reports may be absent outside operating hours or without enough participants. Open Data sources and choose Explore sample data to see simulated lift waits. Tap the bell and choose Try a sample alert to review the advisory without enabling notifications.
+
+In My day choose Try sample to replay a local ski day. Review my passes shows repeated descents. A real recording uses precise location to distinguish nearby terminals and continues with the screen locked so a skier can put the phone in a pocket. Pause or finish to stop. Sharing waits and pass counts requires separate opt-ins. Lifts → Privacy contains withdrawal and deletion instructions.
+
+Supply a working test invitation privately in App Review Information for any remaining restricted features. Keep test submissions isolated from public statistics. Never publish reviewer credentials here.
+
+## Field validation plan
+
+Use an independent observer's clock with consenting testers. Record anonymous trial numbers, side, lift, lane, device model, entry and actual boarding time, any pause, reported seconds or exclusion reason, and time the result reached another phone. Avoid collecting raw routes by default.
+
+1. Target at least 100 observed waits across KT-22, Wa She Shu, both Base to Base terminals, Summit Six, Yellow and beginner lifts. Include walk-ons, singles, mixed groups, genuine long stops, friend meetups, abandons, staff rides and parallel queues. Start some recordings late and test outside the 85 m live detection radius.
+2. Test groups of two, three and five. Compare phones with screens locked and unlocked. Check that one stationary skier cannot trigger a group stop and that reports clear after movement, network loss or withdrawal. Simulate stale, delayed, duplicated and out-of-order submissions separately.
+3. Report detection rate including misses, wrong-lift rate, median and 90th percentile absolute timing error, false warnings, notification delay and battery use by lift and lane. Compare estimates at entry with the actual eventual wait, separately from measuring the completed ride. Use different days for tuning and validation.
+4. Investigate missed detections at Base to Base Alpine and Wa She Shu before making accuracy claims. Simulated routes cannot establish field performance.

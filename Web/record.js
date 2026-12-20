@@ -137,7 +137,7 @@ function chooseLane(index){
  const opt=!offline&&!state.sample&&state.day===today();
  popup('lineChoice','Which line?',`<h3>${esc(w.name)} · ${dur(w.seconds)}</h3><p>Choose only if you stayed in that line. Leave it unlabeled if you switched.</p>
  ${['regular','single'].map(k=>btn('tagWait:'+k,laneName(k),gpsLane(w)===k?'check':'','secondary wide')).join('')}
- ${opt?check('alsoShare','Share this GPS wait and line with my group',isTracking()&&shareWaits):''}
+ ${opt?check('alsoShare','Include this GPS wait and lane in community estimates',isTracking()&&shareWaits):''}
  <p>Shared choices apply to this boarding only.</p>`);
  $('#pop').dataset.wait=laneKey(w)
 }
@@ -223,7 +223,7 @@ function summaryPayload(q){
 function contributionPreview(){
  let {hits,waits}=summaryPayload(state.track);
  if(!hits.length&&!waits.length)return toast('No current-day data to share.');
- popup('share','Contribute to Today',`<p>Only share your own actual skiing. The original GPS file stays on this device. Each descent counts once per place. Resending a recording does not add extra laps.</p>${waits.length?check('shareW',`${waits.length} lift waits with boarding times`):''}${hits.length?check('shareH',`Pass counts by trail, area and hour`):''}<p>Today’s reports can be withdrawn in Privacy. After rollover only anonymous counts remain.</p>${btn('shareReport','Share selected data','share-2','dark wide')}<p id="feedback" role="status"></p>`)
+ popup('share','Contribute to Today',`<p>Only share your own actual skiing. The original GPS file stays on this device. Each descent counts once per place. Resending a recording does not add extra laps.</p>${waits.length?check('shareW',`${waits.length} lift waits with boarding times`):''}${hits.length?check('shareH',`Pass counts by trail, area and hour`):''}<p>Aggregate waits may be visible publicly. Withdraw today’s reports in Privacy. After rollover only anonymous counts remain.</p>${btn('shareReport','Share selected data','share-2','dark wide')}<p id="feedback" role="status"></p>`)
 }
 async function shareSummary(){
  let {hits,recording,waits}=summaryPayload(state.track);

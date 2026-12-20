@@ -84,10 +84,6 @@ async function rollOver(db, day) {
   ]);
 }
 
-async function unlocked(db, day, key) {
-  return !!key && !!(await db.prepare("SELECT 1 FROM ski_waits WHERE day=? AND person=? AND method='gps' LIMIT 1").bind(day,key).first());
-}
-
 function estimate(rows, now, show) {
   if(rows.length < minCount) return null;
   const last = rows.reduce((n,row)=>Math.max(n,row.boarded),0);
@@ -114,19 +110,19 @@ function gpsEstimate(rows,now,show) {
   return {...pooled,lanes};
 }
 
-async function readDay(db,request,now,today,key) {
+async function readDay(db,request,now,today,_key,waitsOnly=false) {
   const date=new URL(request.url).searchParams.get("date") || today;
   if(!/^\d{4}-\d{2}-\d{2}$/.test(date) || date>today ||
      !Number.isFinite(Date.parse(date)) || new Date(date).toISOString().slice(0,10)!==date) {
     return send({error:"Select a valid day up to today in Tahoe."},400);
   }
-  const [passRows,hits, reports, open]=await Promise.all([
-    db.prepare(date===today ? passesSQL("=") : "SELECT spot,total,hours FROM ski_pass_totals WHERE day=?").bind(date).all(),
-    db.prepare(date===today ? countsSQL("=") : "SELECT spot,total,hours FROM ski_totals WHERE day=?").bind(date).all(),
+  const open=true; // Retain unlocked in the response for older clients.
+  const [passRows,hits, reports]=await Promise.all([
+    waitsOnly?{results:[]}:db.prepare(date===today ? passesSQL("=") : "SELECT spot,total,hours FROM ski_pass_totals WHERE day=?").bind(date).all(),
+    waitsOnly?{results:[]}:db.prepare(date===today ? countsSQL("=") : "SELECT spot,total,hours FROM ski_totals WHERE day=?").bind(date).all(),
     date===today
       ? db.prepare("SELECT lift,lane,boarded,seconds FROM ski_waits WHERE day=? AND method='gps' AND boarded > ? AND boarded <= ?").bind(today,now-15*minute,now).all()
       : Promise.resolve({results:[]            }),
-    unlocked(db,today,key),
   ]);
   function unpack(rows){
     const data={};
@@ -149,6 +145,12 @@ async function readDay(db,request,now,today,key) {
     if(gps)board[lift]=gps;
   }
   const activity=date===today ? await readActivity(db,today,now,open) : {};
+  if (waitsOnly) {
+    for (const [id,entry] of Object.entries(activity)) {
+      if (entry.queued) activity[id]={queued:entry.queued};
+      else delete activity[id];
+    }
+  }
   return send({date,counts,passes,lifts:board,unlocked:open,...(Object.keys(activity).length?{activity}:{})});
 }
 
@@ -215,7 +217,7 @@ async function contribute(db, body, key, now, day, hour) {
   }
   if(!writes.length) return send({error:"No valid reports for today in Tahoe."},422);
   await db.batch(writes);
-  return send({ok:true,unlocked:!!samples.length || await unlocked(db,day,key),spots:Math.max(0,masks.size-1),waits:samples.length});
+  return send({ok:true,unlocked:true,spots:Math.max(0,masks.size-1),waits:samples.length});
 }
 
 

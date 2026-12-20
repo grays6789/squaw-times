@@ -16,6 +16,7 @@ async function act(action){
   case 'pushToggle':return togglePush();
   case 'sources':return dataSources();
   case 'group':return groupModal();
+  case 'guestGroup':return pairGroup(true);
   case 'pairGroup':return pairGroup();
   case 'disconnectGroup':return disconnectGroup();
   case 'tab':if(v==='traffic'&&state.tab==='map'&&state.sel?.startsWith('t-'))return act('trafficHere');return go(v);

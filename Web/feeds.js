@@ -72,6 +72,7 @@ function measured(id){
  return null
 }
 function reports(id){
+ if(typeof queueWarning==='function'&&queueWarning(id))return null;
  const m=measured(id),r=reportFor(id);
  if(m)return m;
  if(!isUnavailable(r)&&r?.minutes!=null)return {minutes:r.minutes,resort:true};
