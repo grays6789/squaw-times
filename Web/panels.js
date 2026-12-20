@@ -1,6 +1,6 @@
 
 'use strict';
-let timer=read('timer',null),toastId,autoHour,dialogName='',query='',filter='all',dragY;
+let toastId,autoHour,dialogName='',query='',filter='all',dragY;
 const ink='#171f26',red='#ef4623';
 function btn(a,title,icon='',cl='secondary'){return `<button type="button" class="${cl}" data-act="${a}">${icon?ico(icon,18):''}${title}</button>`}
 const diff=r=>`<span class="grade ${r.level}" role="img" aria-label="${grades[r.level]}"></span>`;
@@ -25,7 +25,7 @@ function shell(){
  <div class="over controls"><div>${iconBtn('locate','locate-fixed','My position')}${iconBtn('fit','scan','Fit mountain')}</div><div>${iconBtn('in','plus','Zoom in')}${iconBtn('out','minus','Zoom out')}</div></div>
  <div class="over legend"></div><div id="scale"></div>
  <button class="credits" data-act="about">© OpenStreetMap · OpenSkiMap · USGS ${ico('info',13)}</button>
- <div id="lineClock"></div><div id="actions"></div>
+ <div id="actions"></div>
  </section></div><nav id="mobile"></nav>
  <dialog id="pop"></dialog><input type="file" accept=".gpx,application/gpx+xml,text/xml,application/xml" id="importer" hidden><div id="toast" role="status"></div>`;
 }

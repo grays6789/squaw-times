@@ -85,7 +85,7 @@ async function rollOver(db, day) {
 }
 
 async function unlocked(db, day, key) {
-  return !!key && !!(await db.prepare("SELECT 1 FROM ski_waits WHERE day=? AND person=? LIMIT 1").bind(day,key).first());
+  return !!key && !!(await db.prepare("SELECT 1 FROM ski_waits WHERE day=? AND person=? AND method='gps' LIMIT 1").bind(day,key).first());
 }
 
 function estimate(rows, now, show) {
@@ -103,7 +103,7 @@ function estimate(rows, now, show) {
   const band=minutes<5 ? "0–4 min" : minutes<10 ? "5–9 min" : minutes<20 ? "10–19 min" : "20+ min";
   return {minutes: show ? minutes : null, band,ttlMs,n:rows.length, age:Math.max(0,Math.floor((now-last)/minute))};
 }
-function byMethod(rows,now,show) {
+function gpsEstimate(rows,now,show) {
   const pooled=estimate(rows,now,show);
   if (!pooled) return null;
   const lanes ={};
@@ -124,7 +124,7 @@ async function readDay(db,request,now,today,key) {
     db.prepare(date===today ? passesSQL("=") : "SELECT spot,total,hours FROM ski_pass_totals WHERE day=?").bind(date).all(),
     db.prepare(date===today ? countsSQL("=") : "SELECT spot,total,hours FROM ski_totals WHERE day=?").bind(date).all(),
     date===today
-      ? db.prepare("SELECT lift,method,lane,boarded,seconds FROM ski_waits WHERE day=? AND boarded > ? AND boarded <= ?").bind(today,now-15*minute,now).all()
+      ? db.prepare("SELECT lift,lane,boarded,seconds FROM ski_waits WHERE day=? AND method='gps' AND boarded > ? AND boarded <= ?").bind(today,now-15*minute,now).all()
       : Promise.resolve({results:[]            }),
     unlocked(db,today,key),
   ]);
@@ -145,12 +145,8 @@ async function readDay(db,request,now,today,key) {
   }
   const board ={};
   for (const [lift,rows] of groups) {
-    const gps=byMethod(rows.filter(r=>r.method==="gps"),now,open);
-    const manual=byMethod(rows.filter(r=>r.method==="manual"),now,open);
-    if (gps || manual) board[lift]={
-      ...(gps || {minutes:null,band:"",n:0,age:null,lanes:{}}),
-      ...(manual?{manual}:{}),
-    };
+    const gps=gpsEstimate(rows,now,open);
+    if(gps)board[lift]=gps;
   }
   const activity=date===today ? await readActivity(db,today,now,open) : {};
   return send({date,counts,passes,lifts:board,unlocked:open,...(Object.keys(activity).length?{activity}:{})});
@@ -180,12 +176,10 @@ async function contribute(db, body, key, now, day, hour) {
     if(!w || !lifts.has(w.liftId) || !Number.isFinite(w.end) || w.end>now+30000 ||
        w.end<now-26*3600000 || stamp(w.end).day!==day || !Number.isFinite(w.seconds) ||
        w.seconds<0 || w.seconds>10800 || w.accepted===false || w.verified===false || w.partial || stamp(w.end-w.seconds*1000).day!==day) continue;
-    const method=w.method ?? "gps";
-    if(!["manual","gps"].includes(method)) continue;
-    if(method==="gps" && (typeof w.quality!=="number" || !Number.isFinite(w.quality) || w.quality < 0.65 || w.quality > 1)) continue;
+    if(w.method!=="gps" || !Number.isFinite(w.quality) || w.quality<0.65 || w.quality>1)continue;
     const lane=w.lane ?? "all";
     if (!["all","single","regular"].includes(lane)) continue;
-    samples.push({lift:w.liftId,method,lane,boarded:Math.min(Math.round(w.end),now),seconds:Math.round(w.seconds)});
+    samples.push({lift:w.liftId,method:"gps",lane,boarded:Math.min(Math.round(w.end),now),seconds:Math.round(w.seconds)});
   }
   const writes=activityWrites(db,body,key,now,day,lifts,stamp);
   if(buckets.size){

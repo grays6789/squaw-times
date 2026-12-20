@@ -67,14 +67,10 @@ async function act(action){
   case 'contribute':return contributionPreview();
   case 'shareReport':return shareSummary();
   case 'withdraw':return popup('remove','Withdraw reports?',`<p>Remove all your contributions for today and stop sharing. Your private recordings stay on this device.</p>${btn('yesWithdraw','Withdraw reports','trash-2','dark wide')}`);
-  case 'yesWithdraw':write('lineChoices',{});shareHits=shareWaits=false;setBackgroundSharing(false);queueShared=false;if(timer){timer.share=false;write('timer',timer)}hideModal();try{if(pending)await pending;await sendApi('DELETE');await sync();toast('Today’s shared reports removed.')}catch(e){toast('Could not confirm deletion. '+e.message)}return;
+  case 'yesWithdraw':write('lineChoices',{});shareHits=shareWaits=false;setBackgroundSharing(false);queueShared=false;hideModal();try{if(pending)await pending;await sendApi('DELETE');await sync();toast('Today’s shared reports removed.')}catch(e){toast('Could not confirm deletion. '+e.message)}return;
   case 'compare':return compare(v);
   case 'chooseLane':return chooseLane(+v);
   case 'tagWait':return tagWait(v);
-  case 'timer':return timerModal(v);
-  case 'begin':if(timer)return timerModal(timer.liftId);timer={practice:state.sample||state.day!==today(),start:Date.now(),liftId:v,lane:$('#lane').value,share:!!$('#manualShare')?.checked};write('timer',timer);hideModal();render();return toast('Timing the line. Tap the clock when you board.');
-  case 'cancelTimer':timer=null;write('timer',null);hideModal();return render();
-  case 'boarded':return boarded();
   case 'record':stopHour();stopPlay();return launch();
   case 'start':return startGPS();
   case 'pause':return pauseGPS();
@@ -87,8 +83,8 @@ async function act(action){
   case 'play':return playDay();
   case 'import':hideModal();state.expanded=false;if(nativeApp)return nativeApp.importGPX();$('#importer').click();return;
   case 'export':return downloadGPX();
-  case 'deleteDay':case 'clearManual':return popup('confirm','Delete from this device?',`<p>${k==='deleteDay'?'This removes the selected recording from My day.':'All manual timers will be cleared.'} Shared reports are managed separately in Privacy.</p>${btn('delete:'+k,'Delete','trash-2','dark wide')}`);
-  case 'delete':hideModal();if(v==='deleteDay'){ownRides={};write('lineChoices',{});stopPlay();await dbEntry('delete',sessionKey);write('days',read('days',[]).filter(d=>d.id!==sessionKey));state.track=null;state.focus=null;sessionKey=null;write('own',{});write('passLog',{});personalPasses={};sync()}else write('manual',[]);return render(true);
+  case 'deleteDay':return popup('confirm','Delete from this device?',`<p>This removes the selected recording from My day. Shared reports are managed separately in Privacy.</p>${btn('delete:'+k,'Delete','trash-2','dark wide')}`);
+  case 'delete':hideModal();if(v==='deleteDay'){ownRides={};write('lineChoices',{});stopPlay();await dbEntry('delete',sessionKey);write('days',read('days',[]).filter(d=>d.id!==sessionKey));state.track=null;state.focus=null;sessionKey=null;write('own',{});write('passLog',{});personalPasses={};sync()}return render(true);
   case 'fold':state.expanded=!state.expanded;render();return
  }
 }
@@ -121,7 +117,6 @@ document.addEventListener('keydown',e=>{if(e.key==='/'&&!$('#pop').open){e.preve
 let handle=$('.handle');handle.onpointerdown=e=>{dragY=e.clientY;handle.setPointerCapture(e.pointerId)};handle.onpointerup=e=>{const offset=e.clientY-dragY;if(Math.abs(offset)>18){handle.onclick=ev=>ev.stopPropagation();setTimeout(()=>handle.onclick=null,200);if(offset>0&&!state.expanded)return go('map');state.expanded=offset<0;render()}};
 restoreOperations();
 render(true);atlas.start();initNative();initAlerts();initGroup();sync();scheduleOperations();
-setInterval(clockTick,1000);
 setInterval(()=>{if(!document.hidden){rollDate();if(!state.sample&&state.day===today())sync()}},30000);
 document.addEventListener('visibilitychange',()=>{
  if(document.hidden){clearTimeout(operationsWake);if(engine)saveRecord(false)}

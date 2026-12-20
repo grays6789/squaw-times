@@ -25,7 +25,6 @@ function refreshInfo(reset=false){
  $('#actions').innerHTML=traffic||r||state.tab==='day'&&state.track?iconBtn('back','x','Close selection','closemap'):'';
  $('#work').className=(state.open?'opened ':'')+state.tab+(r?' hasdetail':'')+(focusLift?' focused':'');
  if(state.tab==='lifts'){let bar=$('.homeBar');if(bar)el.style.setProperty('--home-h',bar.offsetHeight+'px')}
- if(timer)clockTick();
  scheduleExpiry();
  atlas.render()
 }
@@ -38,20 +37,17 @@ function scheduleExpiry(){
  let next=Infinity;
  function include(t){if(t>now)next=Math.min(next,t)}
  for(const group of Object.values(board.lifts)){
-   for(const method of [group,group.manual]){
-     if(!method)continue;
-     for(const row of [method,...Object.values(method.lanes||{})]){
-       if(row.n>=3)include(lastContact+Math.min(120000,(5-row.age)*60000,row.ttlMs??300000))
-     }
+   for(const row of [group,...Object.values(group.lanes||{})]){
+     if(row.n>=3)include(lastContact+Math.min(120000,(5-row.age)*60000,row.ttlMs??300000))
    }
  }
  for(const source of [remote,forecasts,board.resort||{}]){
    for(const item of Object.values(source))include(item.time+900000)
  }
- for(const w of [...read('manual',[]),...Object.values(ownRides)])include(w.end+900000);
+ for(const w of Object.values(ownRides))include(w.end+900000);
  if(Number.isFinite(next))expiryTimeout=setTimeout(()=>{if(!document.hidden)refreshInfo()},next-now+10)
 }
-function render(reset=false){header();refreshInfo(reset);clockTick()}
+function render(reset=false){header();refreshInfo(reset)}
 function stopHour(){clearInterval(autoHour);autoHour=null}
 function go(tab){
  hideModal();stopHour();stopPlay();state.expanded=false;state.sel=null;state.cellMode=false;state.hour=-1;
@@ -194,32 +190,15 @@ function compare(a,b){
  b=b||options[0]?.id;const table=[l,feat[b]];
  const selector=(k,p)=>`<label class="field">${k}<select id="${p}">${options.map(f=>`<option value="${f.id}" ${f.id===b?'selected':''}>${esc(f.name)}</option>`).join('')}</select></label>`;
  popup('compare','Compare lifts',`<h3>${esc(liftName(l))}</h3>${selector('Compare with','compareB')}<p>Enter how long it takes you to get to each line on open terrain. Ride estimates use mapped length and an assumed speed of 4 m/s.</p>
- <div id="compares" data-ids="${a},${b}">${table.map((f,i)=>`<div class="line"><span>${esc(f.name)}<small>${reports(f.id)?.forecast?'Forecast':reports(f.id)?.resort?'Estimate':'Wait'} ${waitText(reports(f.id))} · Ride ~${Math.ceil(f.lengthM/240)} min</small></span><label class="travel"><input type="number" min="0" max="180" value="${state.sample?(i?3:1):''}" placeholder="0" aria-label="Minutes to ${esc(f.name)}"> min to line</label></div>`).join('')}</div><div id="totals" class="notice"></div><p>${state.sample?'Illustrative estimates only. ':''}Confirm access and terrain difficulty with the resort.</p>${officialLink()}`);compareSum()
+ <div id="compares" data-ids="${a},${b}">${table.map((f,i)=>`<div class="line"><span>${esc(f.name)}<small>${reports(f.id)?.forecast?'Forecast':reports(f.id)?.resort?'Estimate':'Wait'} ${esc(waitText(reports(f.id)))} · Ride ~${Math.ceil(f.lengthM/240)} min</small></span><label class="travel"><input type="number" min="0" max="180" value="${state.sample?(i?3:1):''}" placeholder="0" aria-label="Minutes to ${esc(f.name)}"> min to line</label></div>`).join('')}</div><div id="totals" class="notice"></div><p>${state.sample?'Illustrative estimates only. ':''}Confirm access and terrain difficulty with the resort.</p>${officialLink()}`);compareSum()
 }
 function compareSum(){
- let ids=$('#compares').dataset.ids.split(','),inputs=$$('.travel input');const vals=ids.map((id,i)=>{let n=reports(id)?.minutes,v=inputs[i];return v.value!==''&&v.validity.valid&&n!=null?Number(v.value)+n+Math.ceil(feat[id].lengthM/240):null});
- $('#totals').textContent=vals.includes(null)?'Both approach times and fresh minute estimates are needed.':ids.map((k,i)=>`${nameOf(feat[k])} ~${vals[i]} min`).join('   /   ')
-}
-function timerModal(id){
- if(timer)id=timer.liftId;
- let l=feat[id];
- popup('timer','Lift timer',`<h3>${esc(l.name)}</h3>${timer?`<b class="clock">${dur(Math.floor((Date.now()-timer.start)/1000))}</b><p>${laneName(timer.lane)} · Tap when you board. The timer keeps running if you close this window.</p>${btn('boarded','Boarded','check','dark wide')}${btn('cancelTimer','Cancel timer','','secondary wide')}`:`<label class="field">Line<select id="lane"><option value="all">Mixed or unsure</option><option value="regular">Regular</option><option value="single">Singles</option></select></label>
- <p>Start the timer when you join the line. Tap Boarded when you get on the lift.</p>${!offline&&!state.sample&&state.day===today()?check('manualShare','Share this timed wait to unlock minute estimates today'):state.sample||state.day!==today()?'<p>Practice only. This wait won’t be saved or shared.</p>':'<p>This timer stays private. Connect a group to contribute.</p>'}${btn('begin:'+id,'In line','timer','dark wide')}`}`)
-}
-function clockTick(){
- let v=timer?dur(Math.max(0,Math.floor((Date.now()-timer.start)/1000))):'';
- let e=$('#lineClock');if(e)e.innerHTML=timer?btn('timer:'+timer.liftId,v,'timer','dark'):'';
- for(const el of document.querySelectorAll('.clock'))el.textContent=v
-}
-async function boarded(){
- if(!timer)return;let t=timer;timer=null;write('timer',null);hideModal();clockTick();
- if(t.practice){refreshInfo();return toast('Practice complete. No wait was saved.')}
- const end=Date.now();
- if(!Number.isFinite(t.start)||t.start>end||end-t.start>10800000||SkiEngine.clock(t.start).date!==today()){
-   refreshInfo();return toast('Timer expired. Start a new timer when you join the line.')
- }
- const w={end,seconds:Math.max(0,Math.round((end-t.start)/1000)),liftId:t.liftId,lane:t.lane,method:'manual'};write('manual',[w,...read('manual',[])].slice(0,200));
- if(t.share&&!offline&&!state.sample&&state.day===today()){try{await sendApi('POST',{waits:[w]});sync();toast('Wait shared. Minute estimates unlocked for today.')}catch(e){toast('Saved privately. '+e.message)}}
- else toast('Timed wait saved in My day.');
- refreshInfo()
+ const ids=$('#compares').dataset.ids.split(','),inputs=$$('.travel input');
+ const vals=ids.map((id,i)=>{
+   const r=reports(id),v=inputs[i];
+   if(v.value===''||!v.validity.valid||r?.minutes==null)return null;
+   const base=Number(v.value)+Math.ceil(feat[id].lengthM/240);
+   return nameOf(feat[id])+' ~'+(underFive(r)?base+'–'+(base+5):base+r.minutes)+' min'
+ });
+ $('#totals').textContent=vals.includes(null)?'Both approach times and fresh minute estimates are needed.':vals.join('   /   ')
 }

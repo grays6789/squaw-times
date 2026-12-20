@@ -35,7 +35,7 @@ test('No inferred openings, stale or unmapped observations',()=>{
  assert.equal(run("reportFor('l-kt-22')"),null);
  assert.equal(run("reports('l-kt-22').minutes"),2);
 });
-test('Measured waits take priority. Holds suppress estimates. No mixing GPS and manual',()=>{
+test('Measured waits take priority. Holds suppress estimates. Legacy timers are ignored',()=>{
  const run=app();
  run("remote=parseStatus({palisadesReport:[{id:'l-kt-22',observedAt:Date.now(),minutes:15,status:'open'}]});lastContact=Date.now()");
  assert.ok(run("reports('l-kt-22').resort"));
@@ -43,11 +43,10 @@ test('Measured waits take priority. Holds suppress estimates. No mixing GPS and 
  assert.equal(run("reports('l-kt-22').minutes"),7);
  assert.equal(run("reportFor('l-kt-22').minutes"),15);
  run("board.lifts['l-kt-22'].age=6");
- assert.equal(run("reports('l-kt-22').minutes"),10);
- assert.ok(run("reports('l-kt-22').manualOnly"));
- run("board.lifts['l-kt-22'].manual.age=6");
  assert.equal(run("reports('l-kt-22').minutes"),15);
  run("board.lifts={};write('manual',[{liftId:'l-kt-22',end:Date.now(),method:'manual',seconds:420}])");
+ assert.equal(run("measured('l-kt-22')"),null);
+ run("ownRides['l-kt-22']={end:Date.now(),seconds:420}");
  assert.ok(run("measured('l-kt-22').own"));
  run("remote['l-kt-22'].status='hold'");
  assert.equal(run("reports('l-kt-22')"),null);
@@ -370,10 +369,10 @@ test('Freshness is independent for each lane, method and cohort, with no silent 
  assert.equal(run("measured('l-kt-22').lane"),'all');
  const html=run("lineReadings(measured('l-kt-22'))");
  assert.match(html,/Regular.*5 skiers · GPS.*14 min/);
- assert.match(html,/Singles.*4 skiers · Timers.*5 min/);
+ assert.doesNotMatch(html,/Singles|Timers/);
  assert.doesNotMatch(html,/>3 min<|>16 min</);
  run("lastContact=Date.now()-10000");
- assert.equal(run("measured('l-kt-22').minutes"),9);
+ assert.equal(run("measured('l-kt-22')"),null);
  run("lastContact=Date.now()-120000");
  assert.equal(run("measured('l-kt-22')"),null);
 });
@@ -406,23 +405,6 @@ test('GPS lane labels are per boarding and private until explicitly shared. Impo
  assert.equal(run('gpsReport({...ride,end:ride.end-1}).lane'),'all');
  run('ride.verified=false');
  assert.equal(run('summaryPayload(data).waits.length'),0);
-});
-
-test('Manual timers discard practice, clock reversal, rollover and forgotten timers, never double save',async()=>{
- const run=app();
- run(fs.readFileSync(path.resolve(__dirname,'../Web/app.js'),'utf8'));
- run("hideModal=clockTick=refreshInfo=toast=()=>{};const startTest=(delta,practice=false)=>timer={start:Date.now()-delta,practice,liftId:'l-kt-22',lane:'regular'}");
- for(const args of ['60000,true','-5000','10800001']){
-   await run('startTest('+args+');boarded()');
-   assert.equal(run("read('manual',[]).length"),0);
- }
- run("Date.now=()=>Date.parse('2027-01-13T00:01:00-08:00')");
- await run('startTest(120000);boarded()');
- assert.equal(run("read('manual',[]).length"),0);
- await run('startTest(30000);boarded()');
- await run('boarded()');
- assert.equal(run("read('manual',[]).length"),1);
- assert.equal(run("read('manual',[])[0].seconds"),30);
 });
 
 function reviewApp(){
@@ -481,14 +463,14 @@ test('round only outside estimates to five minutes across the list, details and 
  run("board.resort={[id]:{time:Date.now(),status:'open',origin:'Palisades',minutes:13}}");
  assert.ok(run("liftList()").includes('~15<i>min'));
  assert.ok(run("liftInfo(feat[id])").includes('~15 min'));
- assert.equal(run("waitText(reports(id))"),'15 min');
+ assert.equal(run("waitText(reports(id))"),'~15 min');
  run("lastContact=Date.now();board.lifts[id]={minutes:13,n:3,age:0}");
  assert.equal(run('reports(id).minutes'),13);
  const detail=run("liftInfo(feat[id])");
  assert.ok(detail.includes('>13 min<')&&detail.includes('>~15 min<'));
  run("board.lifts={};board.resort={};remote={}");
  assert.equal(run("reports(id)"),null);
- run("write('manual',[{liftId:id,seconds:17*60,method:'manual',end:Date.now()}])");
+ run("ownRides[id]={seconds:17*60,end:Date.now()}");
  assert.equal(run("reports(id).minutes"),17);
 });
 test('forecast rounding handles decimal midpoint and old whole-minute caches',()=>{
@@ -509,5 +491,46 @@ test('obsolete handwritten readings cannot change lift status or wait times',()=
  run("state.expanded=true;const toFeet=m=>Math.round(m*3.28)");
  const html=run("liftInfo(feat['l-kt-22'])");
  assert.doesNotMatch(html,/My note|Ikon|data-act="note:/i);
- assert.match(html,/Time my wait/);
+ assert.doesNotMatch(html,/Time my wait|timer:|Boarded/i);
+});
+
+test('zero resort and forecast waits show less than five, while GPS zero remains zero',()=>{
+ const run=reviewApp();
+ run("const id='l-kt-22';state.expanded=true");
+ for(const source of [{palisadesReport:[{id:'l-kt-22',observedAt:winterNoon,status:'open',minutes:0}]},
+   {statusLive:snapshot(),snowlist:queues({lifts:[{id:10478713,model:1.8,windHold:false}]})}]){
+   run('remote={};forecasts={}');
+   receive(run,source);
+   assert.equal(run('waitText(reports(id))'),'<5 min');
+   assert.equal(run('waitNumber(reports(id))'),'<5');
+   assert.match(run('liftList()'),/>&lt;5<i>min/);
+   assert.match(run('liftInfo(feat[id])'),/>&lt;5 min</);
+   run('state.expanded=false');
+   assert.match(run('liftInfo(feat[id])'),/>&lt;5 min</);
+   run('state.expanded=true');
+ }
+ run("lastContact=Date.now();board.lifts[id]={n:3,minutes:0,age:0}");
+ assert.equal(run('waitText(reports(id))'),'0 min');
+ const detail=run('liftInfo(feat[id])');
+ assert.ok(detail.includes('>0 min<')&&detail.includes('>&lt;5 min<'));
+ assert.equal(run('waitText(null)'),'No estimate');
+});
+test('timer state from earlier builds cannot affect the list, day screen or GPS readings',()=>{
+ const run=reviewApp();
+ run("write('timer',{liftId:'l-kt-22',start:Date.now()});write('manual',[{liftId:'l-kt-22',seconds:80,end:Date.now()}])");
+ assert.equal(run("reports('l-kt-22')"),null);
+ assert.doesNotMatch(run("liftList()+dayInfo()"),/Timing since|Timed by hand|Time my wait|timer:/);
+ assert.equal(run('typeof timerModal'),'undefined');
+});
+test('lift comparisons show a range for short forecasts and one total for measured walk-ons',()=>{
+ const run=reviewApp();
+ run(`const two=['l-kt-22','l-headwall-express'],totals={};
+   const travel=[{value:'2',validity:{valid:true}},{value:'3',validity:{valid:true}}];
+   globalThis.document={querySelector:s=>s==='#compares'?{dataset:{ids:two.join(',')}}:totals,querySelectorAll:()=>travel};
+   board.resort={[two[0]]:{status:'open',origin:'Palisades',minutes:0,time:Date.now()}};
+   ownRides[two[1]]={end:Date.now(),seconds:0};
+   compareSum()`);
+ const [first,second]=run('totals.textContent').split('   /   ');
+ assert.match(first,/~\d+–\d+ min$/);
+ assert.match(second,/~\d+ min$/);
 });

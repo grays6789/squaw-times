@@ -87,7 +87,7 @@ const atlas=(()=>{
  function liftPin(l){
    const active=state.sel===l.id,t=reports(l.id),name=liftName(l).replace('Gold Coast Funitel','Funitel').replace(' Express','').replace('Base to Base · Palisades','B2B · Palisades').replace('Base to Base · Alpine','B2B · Alpine');
    const status=reportFor(l.id);
-   const label=status?.status==='partial'?'Mid only':isUnavailable(status)?statusWords[status.status]:t?.minutes!=null?`${t.forecast||t.resort?'~':''}${t.minutes}m`:t?.band?.split(' ')[0]||(status?.status==='open'?'Open':'');
+   const label=status?.status==='partial'?'Mid only':isUnavailable(status)?statusWords[status.status]:t?.minutes!=null?waitNumber(t)+'m':t?.band?.split(' ')[0]||(status?.status==='open'?'Open':'');
    const pts=sPts(l);const size=13;
    let font=`700 ${size}px Body`;g.font=font;
    let tw=Math.ceil(g.measureText(name).width)+17, a=label?tw+Math.ceil(g.measureText(label).width)+11:tw,b=32;
@@ -156,7 +156,7 @@ const atlas=(()=>{
    }
    let selected=feat[state.sel];if(selected&&!focused()){let pts=sPts(selected);stroke(pts,'#fff',8);stroke(pts,'#fc431e',4.8);circle(...pts[0],5,'#fc431e','#fff',2);circle(...pts.at(-1),5,'#fff','#fc431e',3)}
    else if(!selected&&state.sel&&state.sel.includes('_')){let [x,y]=xy(...SkiEngine.center(state.sel));let d=z*150;round(x-d/2,y-d/2,d,d,3,'#fc471b45');g.lineWidth=2.4;g.strokeStyle='#ee3714';g.strokeRect(x-d/2,y-d/2,d,d);circle(x,y,4,'#ee3714','#fff',2)}
-   marks=[];occupied=[];for(let it of $$('#mapview .over,#lineClock,#actions,#rail.open')){let b=it.getBoundingClientRect(),u=c.getBoundingClientRect();if(b.width&&b.height)occupied.push([b.x-u.x-3,b.right-u.x+3,b.y-u.y-3,b.bottom-u.y+3])}
+   marks=[];occupied=[];for(let it of $$('#mapview .over,#actions,#rail.open')){let b=it.getBoundingClientRect(),u=c.getBoundingClientRect();if(b.width&&b.height)occupied.push([b.x-u.x-3,b.right-u.x+3,b.y-u.y-3,b.bottom-u.y+3])}
    if(state.layers.labels){
     if(!traffic&&!replay&&drawLifts()){
      if(selected?.id.startsWith('l-'))liftPin(selected);

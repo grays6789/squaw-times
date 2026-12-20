@@ -1,7 +1,7 @@
 'use strict';
 function dayInfo(){
  const q=state.track, live=isTracking(), paused=mode==='paused', sample=sessionKey==='sample',
-  saved=read('days',[]).filter(d=>!q||d.id!==sessionKey), manual=read('manual',[]),
+  saved=read('days',[]).filter(d=>!q||d.id!==sessionKey),
   dateAt=t=>labelDate(SkiEngine.clock(t).date), at=t=>dateAt(t)+' · '+timeStr(t),
   duration=s=>s<60?Math.floor(s)+' sec':s<3600?Math.floor(s/60)+' min':Math.floor(s/3600)+'h '+Math.floor(s%3600/60)+'m',
   row=(act,icon,title,meta,active=false)=>`<button type="button" class="dayRow${active?' active':''}" data-act="${esc(act)}"${active?' aria-current="true"':''}>${ico(icon,18)}<span><strong>${esc(title)}</strong><small>${esc(meta)}</small></span>${ico(active?'check':'chevron-right',16)}</button>`,
@@ -83,11 +83,6 @@ function dayInfo(){
  if(!live&&saved.length){
   html+='<h3>Saved days</h3>'+saved.map(d=>row('history:'+d.id,'calendar-days',dateAt(d.t),
     d.runs+' '+(d.runs===1?'run':'runs')+' · '+d.vert+' ft · '+(d.complete?d.title:'Interrupted'))).join('');
- }
- if(timer)html+=row('timer:'+timer.liftId,'timer',feat[timer.liftId]?.name||'Lift timer','Timing since '+timeStr(timer.start));
- if(manual.length){
-  html+='<h3>Timed by hand</h3>'+manual.map(w=>line(feat[w.liftId]?.name||'Lift',at(w.end)+(w.lane==='single'?' · Singles':w.lane==='regular'?' · Regular':''),dur(w.seconds).slice(w.seconds>=3600?0:3))).join('');
-  html+=btn('clearManual','Clear timer history','trash-2','bare');
  }
  return html+'</div>';
 }

@@ -14,7 +14,7 @@ const ctx={
  esc:String,btn:()=>'',popup(d,t,h){ctx.dialogName=d;assert.equal(h.includes(token),false)},
  hideModal(){ctx.dialogName='';dom['#pop'].dispatchEvent(new Event('close'))},
  render(){},toast(t){assert.equal(t.includes(token),false)},source(){},dialogName:'',state:{sample:false,day:'2026-12-20'},
- $:i=>dom[i],today:()=>'2026-12-20',offline:true,timer:{share:true},shareWaits:true,shareHits:true,
+ $:i=>dom[i],today:()=>'2026-12-20',offline:true,shareWaits:true,shareHits:true,
  nativeApp:{saveBoardToken(h,t){stored[h]=t;keyResponse(h,t)},openBoardToken(h){keyResponse(h,stored[h]||'')},removeBoardToken(h){delete stored[h]}},
  mountain:{lifts:[{id:'l-kt22'}],trails:[{id:'t-1'}]},
  async fetch(url,opt){
@@ -35,14 +35,15 @@ const run=s=>vm.runInContext(s,ctx);
  assert.equal(ctx.offline,false);
  assert.equal(run('beta.token'),token);
  assert.equal(JSON.stringify([...m]).includes(token),false);
- assert.equal(ctx.shareHits,false);assert.equal(ctx.shareWaits,false);assert.equal(ctx.timer.share,false)
+ assert.equal(ctx.shareHits,false);assert.equal(ctx.shareWaits,false)
  assert.equal(dom['#betaToken'].value,'');
  const board=await ctx.betaRequest(server,token,'GET');
  assert.equal(board.lifts['l-kt22'].minutes,3);
  assert.equal(JSON.stringify(board).includes('<'),false);
  assert.deepEqual(Object.keys(board.counts['t-1'].hours),['7']);
  await ctx.betaRequest(server,token,'POST',{hits:[{date:ctx.today(),hour:9,trailId:'t-1',lat:0,lon:0}],waits:[{method:'manual',seconds:6,end:Date.now(),liftId:'l-kt22',points:[]}]});
- const input=fetched.at(-1)[1].body
+ const input=fetched.at(-1)[1].body;
+ assert.deepEqual(JSON.parse(input).waits,[])
  assert.equal(input.includes('points'),false);assert.equal(input.includes('lat'),false);assert.equal(input.includes('lon'),false)
  assert.equal(ctx.betaCleanBoard({...board,passes:{'t-1':{total:132,hours:{8:100}}}},ctx.today()).passes['t-1'].hours[8],100);
  const recording='a'.repeat(32);

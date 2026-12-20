@@ -32,7 +32,7 @@ footer{border-top:1px solid var(--stroke);display:flex;justify-content:space-bet
 .trafik h2>.grade{margin-right:9px}.trafik h2>.double{margin-right:21px}.number{display:flex;align-items:center;gap:13px;margin:12px 0 19px}.number b{font-size:60px}.number span{font-size:14px;line-height:1.45;color:var(--sub)}.bars{display:flex;gap:1px;margin:17px -3px 3px}.bars button{flex:1;flex-direction:column;font:12px Mono;color:var(--sub);min-width:0;gap:7px}.bars button div{height:105px;display:flex;align-items:end;width:100%;padding:0 3px}.bars button i{display:block;width:100%;border-radius:3px 3px 0 0;background:#567991;transition:height .24s}.bars button:hover i,.bars button.cur i{background:var(--red)}.bars button.cur{color:var(--red)}.stamp{margin-top:15px;border:0;font-size:12px}.notice{padding:14px 16px;font-size:14px;line-height:1.5;background:#edf4f8;border-radius:9px;color:#294457;margin:14px 0}.railhead+.notice{margin:15px 22px 0}
 #mapview{flex:1;position:relative;overflow:hidden;min-width:0;background:#d1dfe9}
 #terrain{position:absolute;display:block;width:100%;height:100%;touch-action:none;cursor:grab}#terrain:active{cursor:grabbing}
-.over,.credits,#scale,#actions,#lineClock{position:absolute}
+.over,.credits,#scale,#actions{position:absolute}
 #search,.regions,.controls>div,.topicons,.legend,#actions button{border-radius:11px;box-shadow:var(--shadow);background:#fff}
 #search,.regions,.topicons{top:20px;height:45px;display:flex;align-items:center}
 #search{left:20px;color:#566575;width:236px;font-weight:400;justify-content:flex-start;padding:0 12px;gap:10px}#search kbd{margin-left:auto;border-radius:4px;border:1px solid var(--stroke);width:20px;line-height:20px;font:13px/20px Mono;background:#f8fafb}
@@ -40,7 +40,7 @@ footer{border-top:1px solid var(--stroke);display:flex;justify-content:space-bet
 .topicons,.controls{right:20px}.over .ib{width:45px;height:45px}.controls{display:grid;gap:12px;bottom:68px}.controls>div{display:grid;overflow:hidden}.controls .ib+.ib{border-top:1px solid var(--stroke);border-radius:0}
 .legend{left:20px;bottom:34px;font-size:12px;font-weight:700;display:flex;gap:15px;align-items:center;padding:12px 16px;color:#374756}.legend:empty{display:none}.legend span{display:inline-flex;gap:7px;align-items:center}.spectrum{width:124px;height:7px;border-radius:1px;background:linear-gradient(to right,#749ab6,#166ece,#0d638a,#efa22b,#eb531f,#ba231b)}.drawkey{width:26px;height:4px;border-radius:2px;background:var(--red)}.credits{bottom:0;right:0;background:#ffffffc9;font-size:12px;line-height:23px;padding:0 8px;color:#455866;font-weight:400;border-radius:5px 0 0 0;gap:6px}
 #scale{right:23px;bottom:30px;font:12px Mono;text-shadow:0 1px 1px white;color:#283843;display:flex;align-items:baseline;gap:7px}#scale span{display:block;border:solid #314351;border-width:0 1.7px 1.7px;height:6px}
-#actions{display:none}#lineClock{left:20px;top:78px}#lineClock button{font:14px Mono}
+#actions{display:none}
 dialog{width:min(438px,calc(100% - 24px));max-height:84dvh;background:#fff;color:var(--ink);box-shadow:0 15px 72px #101f3238;border:0;border-radius:18px;padding:0;overflow:auto;overscroll-behavior:contain;margin:auto}
 dialog::backdrop{background:#0c20374d;backdrop-filter:blur(3px)}
 .pophead{padding:14px 14px 12px 23px;position:sticky;top:0;z-index:2;background:white;border-bottom:1px solid var(--stroke)}.popbody{padding:16px 23px 24px}.popbody>p{color:var(--sub);font-size:15px;margin:12px 0 19px}.popbody>p:first-child,.popbody>h3:first-child{margin-top:0}.popbody .report{margin:14px 0}
@@ -48,7 +48,7 @@ dialog::backdrop{background:#0c20374d;backdrop-filter:blur(3px)}
 .tick{gap:14px;cursor:pointer;font-size:15px;line-height:1.45;min-height:50px;border-bottom:1px solid var(--stroke);padding:9px 0}.tick input{margin:0;accent-color:var(--ink);width:20px;height:20px;flex:none}.tick span .grade{margin-right:12px}.tick span .double{margin-right:23px}.field{display:grid;gap:7px;margin:14px 0;font-size:14px}input[type=number],input[type=date],input[type=search],select{min-height:45px;padding:9px 11px;border-radius:8px;border:1px solid #c5ced7;font-size:16px;width:100%;max-width:100%;min-width:0;background:#fcfdfe}
 select{appearance:none;background:linear-gradient(45deg,transparent 50%,#192735 50%) calc(100% - 20px) 50%/6px 6px no-repeat,linear-gradient(135deg,#192735 50%,transparent 50%) calc(100% - 14px) 50%/6px 6px no-repeat;padding-right:35px}
 .find{position:relative;display:flex;align-items:center}.find svg{position:absolute;left:13px}.find input{padding-left:41px}.find+.chips{margin-bottom:12px}.travel{display:grid;gap:4px;flex:none;font-size:12px}.travel input{width:78px}
-.clock{font:44px Mono;display:block;margin:20px 0}.dayRow span{min-width:0;flex:1}#readout{font:14px Mono}
+.dayRow span{min-width:0;flex:1}#readout{font:14px Mono}
 #toast{position:fixed;z-index:15;left:50%;bottom:calc(36px + var(--safe));transform:translate(-50%,10px);opacity:0;pointer-events:none;transition:.18s;background:#121d28;color:white;box-shadow:var(--shadow);font-size:14px;line-height:1.45;border-radius:10px;padding:12px 17px;width:max-content;max-width:90vw}#toast.show{opacity:1;transform:translate(-50%,0)}
 
 @media(max-width:1199px){.location,.sep{display:none}#desktop{gap:15px}.regions{left:auto;transform:none;right:80px}.brand{font-size:28px}}
@@ -139,8 +139,6 @@ h1{font-size:25px;letter-spacing:-.8px}h2{font-size:19px}.pad{padding-top:14px}.
 .demonote{font-size:13px;color:var(--sub);margin-top:9px}
 .homeEnd{padding:22px var(--g) 40px;gap:20px;justify-content:center;flex-wrap:wrap}
 .homeEnd a{font-size:13px}
-.nowTiming{background:#162a3d;color:white;width:100%;min-height:44px;gap:12px}
-.nowTiming .clock{font:14px Mono;margin:0}
 .mapModes{position:absolute;left:50%;transform:translateX(-50%);bottom:48px;background:white;box-shadow:var(--shadow)}
 .mapModes button{padding:0 16px;min-width:64px}
 .mapModes .active{background:var(--ink);color:#fff}
@@ -373,7 +371,7 @@ header .rec svg{color:#ed431e}
 
 #mapSources{left:20px;top:78px;padding:5px 9px;font:12px/1.3 Body;background:#fffffff0;color:#294a5b;border-radius:6px}
 #mapSources a{color:inherit}
-#mapSources:empty,#mapSources:has(~ #lineClock button){display:none}
+#mapSources:empty{display:none}
 .mapModes button.reportMap{gap:4px}
 .mapModes .reportMap svg{width:16px}
 @media(max-width:780px){
@@ -443,7 +441,6 @@ header .rec svg{color:#ed431e}
  #work.map:not(.opened) .controls{display:none}
 }
 .dayRow span.grade,.dayRow span.status{flex:none}
-.liftDetail button .clock{font:15px Mono;margin:0}
 
 /* Search directory */
 #results{margin-top:16px}

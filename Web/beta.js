@@ -54,8 +54,8 @@ function betaCleanBoard(raw,date){
  }
  for(const [id,row] of Object.entries(raw.lifts)){
   if(!betaLiftIDs.has(id))continue;
-  const gps=report(row),manual=report(row?.manual);
-  if(gps||manual)lifts[id]={...(gps||{n:0,minutes:null,age:null,band:'',lanes:{}}),...(manual?{manual}:{})};
+  const gps=report(row);
+  if(gps)lifts[id]=gps;
  }
  const resort=Array.isArray(raw.snowyLifts)||raw.palisades||raw.alpine||Array.isArray(raw.icecoast)||Array.isArray(raw.palisadesReport)?parseStatus(raw):{};
  const activity={};
@@ -82,11 +82,11 @@ function betaBody(input){
   if(tag)hits.push({...tag,date:h.date,hour:h.hour,...(recording?{passes:h.passes}:{})});
  }
  for(const w of input?.waits||[]){
-  if(!w||!betaLiftIDs.has(w.liftId)||!['manual','gps'].includes(w.method)||!Number.isFinite(w.end)||
+  if(!w||!betaLiftIDs.has(w.liftId)||w.method!=='gps'||!Number.isFinite(w.end)||
      !Number.isFinite(w.seconds)||w.seconds<0||w.seconds>10800||w.partial||w.accepted===false||w.verified===false)continue;
-  if(w.method==='gps'&&!(Number.isFinite(w.quality)&&w.quality>=0.65&&w.quality<=1))continue;
+  if(!(Number.isFinite(w.quality)&&w.quality>=0.65&&w.quality<=1))continue;
   const item={liftId:w.liftId,lane:['regular','single'].includes(w.lane)?w.lane:'all',method:w.method,end:Math.round(w.end),seconds:Math.round(w.seconds)};
-  if(item.method==='gps')item.quality=w.quality;
+  item.quality=w.quality;
   waits.push(item);
  }
  const body={hits,waits,...(recording&&hits.length?{recording}:{})};
@@ -196,7 +196,6 @@ function groupModal(){
 function betaStopSharing(){
  shareHits=shareWaits=false;
  if(typeof setBackgroundSharing==='function'){setBackgroundSharing(false);queueShared=false;pushBusy=pushEnabled=false;pushMessage=''}
- if(timer?.share){timer.share=false;write('timer',timer)}
 }
 async function pairGroup(){
  if(!nativeApp||beta.busy||beta.token||dialogName!=='group')return;

@@ -162,8 +162,9 @@ assert.equal(board.lifts[lift].lanes.regular.minutes,10)
 assert.equal((await get(4)).lifts[lift].minutes,null)
 assert.equal((await get()).lifts[lift].band,'10–19 min')
 assert.equal((await get()).lifts[lift].lanes.regular.minutes,null)
-for (let p=1;p<=3;p++) await post(p,{waits:[wait(2,'manual')]})
-assert.equal((await get(1)).lifts[lift].manual.minutes,2)
+await call('POST',4,{waits:[wait(2,'manual')]},'',422)
+assert.equal((await get(4)).unlocked,false)
+assert.equal((await get(1)).lifts[lift].manual,undefined)
 assert.equal((await get(1)).lifts[lift].minutes,10)
 await post(3,{waits:[wait(8,'gps',{lane:'single',end:now})]})
 assert.equal((await get(3)).lifts[lift].minutes,8)
@@ -171,8 +172,8 @@ assert.deepEqual((await get(1)).lifts[lift].lanes,{})
 await call('DELETE',3)
 assert.deepEqual(await get(3),{date:day,counts:{},passes:{},lifts:{},unlocked:false})
 await post(3,{hits:[hit(12),tile(12)],waits:[wait(12,'manual')]})
-assert.equal((await get(2)).lifts[lift].minutes,null)
-assert.equal((await get(2)).lifts[lift].manual.minutes,2)
+assert.equal((await get(2)).lifts[lift],undefined)
+assert.equal((await get(3)).unlocked,false)
 now+=6*60*1000
 assert.deepEqual((await get(1)).lifts,{})
 now+=24*3600000
@@ -183,7 +184,7 @@ assert.deepEqual(previous.counts[trail],{total:3,hours:{12:3}})
 assert.deepEqual(previous.lifts,{})
 for (const table of ['ski_visits','ski_waits']) assert.equal(sql.prepare('select count(*) as n from '+table).get().n,0)
 assert.equal(sql.prepare('select count(*) as n from ski_totals').get().n,3)
-console.log('PASS: preflight, bearer auth, no cookie or identity fallback, origin, date, quality, idempotence, hourly and daily distinct totals, privacy, unlock, stale, rotating day aggregate, lane, manual, deletion')
+console.log('PASS: preflight, bearer auth, no cookie or identity fallback, origin, date, quality, idempotence, hourly and daily distinct totals, privacy, unlock, stale, rotating day aggregate, lane, manual rejection, deletion')
 
 // No live calls. All status responses, failures and clocks are controlled here.
 const realFetch=globalThis.fetch;
@@ -440,7 +441,7 @@ now+=1000;
 await post(3,{ascents:[ascent(now)]});
 assert.equal(countActive(),3);
 assert.deepEqual(await activity(),{[wa]:{uphill:{n:3,at:now,since:proofTime-1000}}});
-assert.deepEqual((await get(1)).lifts[lift].manual.minutes,4);
+assert.equal((await get(1)).lifts[lift],undefined);
 assert.equal((await call('GET',1,null,'?date=2026-12-19')).activity,undefined);
 assert.deepEqual(sql.prepare('PRAGMA table_info(ski_activity)').all().map(r=>r.name),
   ['day','person','lift','kind','observed','seconds']);

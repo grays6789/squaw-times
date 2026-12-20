@@ -65,9 +65,9 @@ function measured(id){
  const r=community(id);
  if(r)return r;
  if(!state.sample&&state.day===today()){
-   const manual=read('manual',[]).find(w=>w.liftId===id&&validStamp(w.end)),gps=ownRides[id];
-   const w=validStamp(gps?.end)&&(!manual||gps.end>manual.end)?gps:manual;
-   if(w&&Number.isFinite(w.seconds)&&w.seconds>=0&&w.seconds<=10800)return {own:true,lane:w.lane||'all',manualOnly:w.method==='manual',minutes:Math.round(w.seconds/60),age:Math.floor((Date.now()-w.end)/60000),n:1}
+   const w=ownRides[id];
+   if(!validStamp(w?.end))return null;
+   if(w&&Number.isFinite(w.seconds)&&w.seconds>=0&&w.seconds<=10800)return {own:true,lane:w.lane||'all',minutes:Math.round(w.seconds/60),age:Math.floor((Date.now()-w.end)/60000),n:1}
  }
  return null
 }

@@ -60,17 +60,14 @@ function community(id){
       !Number.isInteger(row.minutes)||row.minutes<0||row.minutes>180)return null;
    return {...row,age:row.age+Math.floor(elapsed/60000)};
  }
- function group(row,manualOnly){
-   const value=fresh(row);if(!value)return null;
-   const lanes={};
-   for(const k of ['regular','single']){
-     const lane=fresh(row.lanes?.[k]);
-     if(lane&&lane.n<=value.n)lanes[k]={...lane,manualOnly}
-   }
-   return {...value,manualOnly,lanes,lane:cohort({...value,lanes})}
+ const value=fresh(raw);
+ if(!value)return null;
+ const lanes={};
+ for(const k of ['regular','single']){
+   const lane=fresh(raw.lanes?.[k]);
+   if(lane&&lane.n<=value.n)lanes[k]=lane
  }
- const gps=group(raw,false),manual=group(raw.manual,true);
- return gps?{...gps,manual}:manual
+ return {...value,lanes,lane:cohort({...value,lanes})}
 }
 // Never derive an exact value from a locked range. Gray means no recent time.
 const waitScale=[
@@ -82,7 +79,9 @@ function waitColor(r){
  return ({'0–4 min':'#ffa448','5–9 min':'#fc721b','10–19 min':'#ed4312','20+ min':'#a00620'})[r?.band]||'#607586'
 }
 const waitHue=n=>n==null?'#65707b':n<6?'#057757':n<11?'#a26300':'#d34124';
-const waitText=r=>r?.minutes!=null?`${r.minutes} min`:r?.band||'No estimate';
+const underFive=r=>!!(r?.forecast||r?.resort)&&r.minutes===0;
+const waitNumber=r=>r?.minutes==null?r?.band?.split(' ')[0]:underFive(r)?'<5':(r.forecast||r.resort?'~':'')+r.minutes;
+const waitText=r=>r?.minutes!=null?waitNumber(r)+' min':r?.band||'No estimate';
 const getVisible=()=>liftByTraffic.filter(l=>l.side===state.side);
 let personalPasses={};
 function countsFromDevice(sampleOnly=false){
