@@ -25,6 +25,9 @@ private enum LiftFeed: String, Sendable {
         request.httpMethod = "GET"
         request.cachePolicy = .reloadIgnoringLocalCacheData
         request.httpShouldHandleCookies = false
+        // Request revalidation. A cached provider response can already be
+        // older than the app's validity window even on the first fetch.
+        if self == .snowy { request.setValue("no-cache", forHTTPHeaderField: "Cache-Control") }
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         request.setValue("SquawTimes-iOS/1.0 (+https://github.com/grays6789/squaw-times)", forHTTPHeaderField: "User-Agent")
         let limit = self == .snowlist ? 64 * 1024 : 512 * 1024
@@ -181,6 +184,7 @@ struct MapWebView: UIViewRepresentable {
         private var cursor = 0
         private var flushing = false
         private var lookupID: UUID?
+        private var fallbackStarted = false
         private var lookups: [LiftFeed: Task<Void, Never>] = [:]
         private var replies: [String: Any] = [:]
         private static let liftSession: URLSession = {
@@ -309,10 +313,10 @@ struct MapWebView: UIViewRepresentable {
         }
 
         private func beginLiftie(_ id: UUID) {
-            // Removing the primary task also discards late replies and prevents
-            // the deadline and an early network error from starting two retries.
-            guard lookupID == id, let primary = lookups.removeValue(forKey: .snowy) else { return }
-            primary.cancel()
+            // Race a slow primary against the fallback. The six-second
+            // deadline should never discard a valid report arriving later.
+            guard lookupID == id, lookups[.snowy] != nil, !fallbackStarted else { return }
+            fallbackStarted = true
             fetch(.palisades, id: id)
             fetch(.alpine, id: id)
         }
@@ -331,8 +335,15 @@ struct MapWebView: UIViewRepresentable {
             let report = payload.flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: Any]
             switch feed {
             case .snowy:
-                guard let report else { beginLiftie(id); return }
-                replies["snowy"] = report
+                if let report {
+                    replies["snowy"] = report
+                    for source in [LiftFeed.palisades, .alpine] {
+                        lookups.removeValue(forKey: source)?.cancel()
+                        replies.removeValue(forKey: source == .palisades ? "palisades" : "alpine")
+                    }
+                } else {
+                    beginLiftie(id)
+                }
             case .snowlist:
                 if let report { replies["snowlist"] = report }
             case .palisades, .alpine:
@@ -355,6 +366,7 @@ struct MapWebView: UIViewRepresentable {
 
         func cancelLifts() {
             lookupID = nil
+            fallbackStarted = false
             lookups.values.forEach { $0.cancel() }
             lookups.removeAll()
             replies.removeAll()

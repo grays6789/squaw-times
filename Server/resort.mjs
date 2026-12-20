@@ -61,7 +61,7 @@ export function cleanSnowy(input,now) {
 // Use the same stable IDs and source observation clock on a phone and in the
 // scheduler. Do not cache weather, markup, queue guesses or provider metadata.
 export async function snowy(now) {
-  const raw=await fetchJSON(globalThis.Snowy.endpoint);
+  const raw=await fetchJSON(globalThis.Snowy.endpoint,{"Cache-Control":"no-cache"});
   try {
     return cleanSnowy(globalThis.Snowy.report(raw,now)?.items,now);
   } catch {
