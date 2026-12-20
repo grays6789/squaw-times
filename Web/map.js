@@ -131,7 +131,7 @@ const atlas=(()=>{
    $('#north').style.transform='rotate('+bearing()+'rad)';
    focusRuns=focused()?nearby(feat[state.sel]):[];
    let lines=(focused()?focusRuns:mountain.trails).filter(visible).map(f=>[f,sPts(f)]);
-   if(traffic&&state.cellMode)for(const id of Object.keys(current().counts)){
+   if(traffic&&state.cellMode)for(const id of Object.keys(trafficCounts())){
      if(!/^\d+_\d+$/.test(id)||!atTime(id))continue;
      const [x,y]=xy(...SkiEngine.center(id));const len=150*z;
      g.globalAlpha=.53;round(x-len/2+1,y-len/2+1,len-2,len-2,Math.min(4,len/6),tint(id));g.globalAlpha=1

@@ -22,6 +22,7 @@ migrate("0005_push.sql");
 sql.exec("INSERT INTO ski_status_feed VALUES ('icecoastAlpine',64,801,'[]')");
 const beforeUpgrade=existingCache();
 migrate("0006_snowy.sql");
+migrate("0007_passes.sql");
 assert.deepEqual(existingCache(),beforeUpgrade);
 sql.exec("DELETE FROM ski_status_feed");
 const env={BETA_TOKENS:JSON.stringify(tokens), DB:{
@@ -86,12 +87,34 @@ await call('GET',1,null,'?other=unexpected',400)
 await call('PUT',1,null,'',405)
 await call('DELETE',null,null,'',401)
 
-assert.deepEqual(await get(),{date:day,counts:{},lifts:{},unlocked:false})
+assert.deepEqual(await get(),{date:day,counts:{},passes:{},lifts:{},unlocked:false})
 await call('POST',null,{hits:[hit(10)]},'',401)
 await call('POST','a',{hits:[hit(10)]},'',403,{origin:'https://bad.test'})
 await call('POST','a',{hits:[hit(16),hit(-1),hit(7,'__proto__')], waits:[wait(2,'gps',{quality:0.5}),wait(4,'gps',{partial:true})]},'',422)
 await call('POST','a',{hits:Array(3001).fill(hit(10))},'',400)
 await call('GET','a',null,'?date=2026-02-30',400)
+// Separate day for pass totals, privacy, retries, withdrawals and rollover.
+{
+ const upload=(n,hour=10,recording='a'.repeat(32))=>({recording,hits:[hit(hour),tile(hour),{date:day,hour,whole:true}].map(h=>({...h,passes:n}))});
+ await call('POST',1,upload(1,10,'invalid'),'',400);
+ await call('POST',1,upload(121),'',422);
+ await post(1,upload(2));await post(1,upload(2));await post(1,upload(1));
+ await post(1,upload(1,10,'b'.repeat(32)));await post(2,upload(1));
+ assert.deepEqual((await get()).passes,{});
+ await post(3,upload(1));await post(1,upload(2,11));
+ for(const spot of [trail,cell,'all'])assert.deepEqual((await get()).passes[spot],{total:7,hours:{10:5}});
+ assert.equal((await get()).counts[trail].total,3);
+ await call('DELETE',3);assert.deepEqual((await get()).passes,{});
+ await post(3,upload(1));await post(2,upload(1,11));await post(3,upload(1,11));
+ now+=24*3600000;
+ assert.deepEqual((await get()).passes,{});
+ const history=await call('GET',1,null,'?date='+day);
+ assert.deepEqual(history.passes[trail],{total:9,hours:{10:5,11:4}});
+ assert.equal(sql.prepare('SELECT COUNT(*) AS n FROM ski_passes').get().n,0);
+ sql.exec('DELETE FROM ski_pass_totals;DELETE FROM ski_totals');
+ now=baseTime;
+ console.log('PASS: repeat laps, retransmission, stale uploads, multiple recordings, contributor privacy, withdrawal and rollover')
+}
 // Update a GPS classification without moving its boarding time or duplicating a skier.
 const laneLift=ids.lifts[6]
 const laneVote=(lane,minutes=4,extra={})=>wait(minutes,'gps',{liftId:laneLift,lane,...extra})
@@ -126,7 +149,7 @@ for (let p=1;p<=3;p++) {
   }
   assert.equal(result.unlocked,true)
   await post(p,obs)
-  if(p<3) assert.deepEqual(await get(p),{date:day,counts:{},lifts:{},unlocked:true})
+  if(p<3) assert.deepEqual(await get(p),{date:day,counts:{},passes:{},lifts:{},unlocked:true})
 }
 let board=await get(1)
 assert.deepEqual(board.counts.all,{total:3,hours:{11:3,12:3}})
@@ -146,14 +169,14 @@ await post(3,{waits:[wait(8,'gps',{lane:'single',end:now})]})
 assert.equal((await get(3)).lifts[lift].minutes,8)
 assert.deepEqual((await get(1)).lifts[lift].lanes,{})
 await call('DELETE',3)
-assert.deepEqual(await get(3),{date:day,counts:{},lifts:{},unlocked:false})
+assert.deepEqual(await get(3),{date:day,counts:{},passes:{},lifts:{},unlocked:false})
 await post(3,{hits:[hit(12),tile(12)],waits:[wait(12,'manual')]})
 assert.equal((await get(2)).lifts[lift].minutes,null)
 assert.equal((await get(2)).lifts[lift].manual.minutes,2)
 now+=6*60*1000
 assert.deepEqual((await get(1)).lifts,{})
 now+=24*3600000
-assert.deepEqual(await get(1),{date:'2026-12-21',counts:{},lifts:{},unlocked:false})
+assert.deepEqual(await get(1),{date:'2026-12-21',counts:{},passes:{},lifts:{},unlocked:false})
 const previous=await call('GET',1,null,'?date='+day)
 assert.deepEqual(previous.counts.all,{total:3,hours:{12:3}})
 assert.deepEqual(previous.counts[trail],{total:3,hours:{12:3}})

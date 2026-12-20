@@ -54,7 +54,9 @@ Open the bell on Lifts for a sample alert or to manage notifications. When three
 
 The optional [private test group server](Server/README.md) runs on a separately provisioned Cloudflare Worker and D1 database. One person can use the recorder and map without deploying it. For shared results, set up the server, generate a different invitation for each tester and use **Lifts → Connect group** at the bottom of the list. Invitations are saved to the iPhone Keychain. The app ships without a server address or credentials. A tester can join without contributing and opt into waits or traffic separately.
 
-Shared traffic counts unique participants on the selected Tahoe date and hour. Repeat laps count once within each time period. Groups smaller than three stay hidden. A disconnected phone shows only local recorded visits. Read the server guide for retention, withdrawal and group setup.
+**My day → Review my passes** shows each descent once per named run and 150 m area. Ski the same run twice and it shows two passes. Tap a trail in **Repeat laps** to open its hourly chart. Each pass belongs to the Tahoe hour when you first entered that trail or area. Whole mountain counts each descent once even if it crosses several trails. The sample recording demonstrates two passes on Mountain Run and two on Easy Slider.
+
+Shared totals require three different participants per spot and time period. Older reports with only unique skier counts are labeled separately. Disconnected phones show local passes only. Search lists lift areas A–Z with their runs underneath. These groups are for browsing and do not establish skiable connections. Read the server guide for retention, withdrawal and group setup.
 
 ## Privacy and testing limits
 

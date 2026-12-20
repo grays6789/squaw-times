@@ -27,6 +27,10 @@ async function act(action){
     if(['open','hold'].includes(state.sort))state.sort='popular';source(k==='sample',d);hideModal();stopHour();state.hour=-1;
     if(k==='chooseDate')go('traffic');else if(state.tab==='day'&&sessionKey==='sample'&&k==='live')go('map');else render();return}
   case 'search':return search();
+  case 'foldRuns':{
+   const group=$('#group-'+v);group.hidden=!group.hidden;
+   group.previousElementSibling.querySelector('.foldRuns').setAttribute('aria-expanded',String(!group.hidden));return
+  }
   case 'filter':filter=v;return searchResults();
   case 'layers':return layers();
   case 'fit':return state.tab==='map'&&isLift(state.sel)?atlas.focus(feat[state.sel]):atlas.home();
@@ -44,13 +48,22 @@ async function act(action){
   case 'filters':return popup('sort','Sort lifts',`${btn('sort:popular','Open lifts first','chair','secondary wide')}${btn('sort:az','Alphabetical','list','secondary wide')}${btn('sort:short','Shortest reported waits','clock-3','secondary wide')}${btn('sort:saved','Saved lifts','star','secondary wide')}<p>Sorting applies within each mountain section.</p>${btn('sources','Data sources','info','bare')}`);
   case 'listSide':state.side=v;hideModal();render(true);return atlas.home();
   case 'sort':hideModal();state.sort=v;refreshInfo(true);if(v==='short'&&!getVisible().some(r=>reports(r.id)))toast('No recent waits to sort. Try the sample day.');return;
+  case 'myTraffic':{
+    const date=SkiEngine.clock(state.track.start).date;source(sessionKey==='sample',date);
+    state.myPasses=true;personalPasses=countsFromDevice(state.sample).counts;
+    go('traffic');if(v&&feat[v])selectFeature(v);return
+  }
+  case 'trafficScope':
+    state.myPasses=!state.myPasses;
+    if(state.myPasses)personalPasses=countsFromDevice(state.sample).counts;
+    return refreshInfo();
   case 'trafficHere':state.tab='traffic';state.cellMode=false;state.hour=-1;state.expanded=false;render(true);if(feat[state.sel])atlas.fit(feat[state.sel].path);return;
   case 'clear':state.sel=null;render(true);return atlas.home();
   case 'areaMode':case 'runsMode':state.cellMode=k==='areaMode';state.sel=null;return refreshInfo(true);
   case 'trail':stopHour();state.tab='map';return selectFeature(v);
   case 'hour':stopHour();state.hour=+v;return refreshInfo();
   case 'playhour':if(autoHour)stopHour();else{state.hour=8;autoHour=setInterval(()=>{if(state.hour===16){stopHour();state.hour=-1}else state.hour++;refreshInfo()},1350)}return refreshInfo();
-  case 'trafficHelp':return popup('help','Who counts as a skier?',`<p>Tap a marked run, or choose Areas and tap a 150 m square. Each contributing account counts once within that place per day and once in each hour visited. Repeat laps never add another skier to that period.</p><p>The hourly bars can add up to more than the daily total. Hours use Tahoe time. Fewer than three community participants are hidden. Missing data does not mean zero.</p><p>The sample day is simulated. Actual counts only cover skiers sharing with this app.</p>${btn('source','Change day','calendar-days','dark wide')}`);
+  case 'trafficHelp':return popup('help','How passes work',`<p>Ski a run twice and it counts twice. Each descent counts once per named run and once per 150 m area it touches. Whole mountain counts the descent once.</p><p>We use the hour you first entered each place in Tahoe time. Stops and repeated GPS points on that descent add no passes.</p><p>Community totals need three different skiers per place and period. Hidden hours can make the daily total higher than the visible bars. Older reports labeled “unique skiers” have no lap data.</p>${btn('source','Change day','calendar-days','dark wide')}`);
   case 'about':return about();
   case 'privacy':return privacy();
   case 'contribute':return contributionPreview();
@@ -70,14 +83,14 @@ async function act(action){
   case 'end':return popup('end','End this day?',`<p>Stop location tracking and save this recording privately on this device.</p>${btn('finish','End and save','check','dark wide')}${btn('dismiss','Keep recording','','secondary wide')}`);
   case 'finish':return endGPS();
   case 'native':return nativeApp?.openRecorder();
-  case 'closeLog':stopPlay();state.track=null;state.cursor=null;state.focus=null;sessionKey=null;return go('day');
+  case 'closeLog':if(sessionKey==='sample'){state.myPasses=false;personalPasses={}}stopPlay();state.track=null;state.cursor=null;state.focus=null;sessionKey=null;return go('day');
   case 'sampleTrack':case 'history':state.expanded=false;await viewTrack(k==='sampleTrack'?'sample':v);$('#info').scrollTop=0;return;
   case 'run':state.expanded=false;runFocus(+v);$('#info').scrollTop=0;return;
   case 'play':return playDay();
   case 'import':hideModal();state.expanded=false;if(nativeApp)return nativeApp.importGPX();$('#importer').click();return;
   case 'export':return downloadGPX();
   case 'deleteDay':case 'clearManual':return popup('confirm','Delete from this device?',`<p>${k==='deleteDay'?'This removes the selected recording from My day.':'All manual timers will be cleared.'} Shared reports are managed separately in Privacy.</p>${btn('delete:'+k,'Delete','trash-2','dark wide')}`);
-  case 'delete':hideModal();if(v==='deleteDay'){ownRides={};write('lineChoices',{});stopPlay();await dbEntry('delete',sessionKey);write('days',read('days',[]).filter(d=>d.id!==sessionKey));state.track=null;state.focus=null;sessionKey=null;write('own',{});for(let rec of read('days',[]))if(['Recorded day','Imported GPX'].includes(rec.title)){let points=await dbEntry('get',rec.id);if(points)localCount(new SkiEngine(mountain,points).summary())}if(offline)sync()}else write('manual',[]);return render(true);
+  case 'delete':hideModal();if(v==='deleteDay'){ownRides={};write('lineChoices',{});stopPlay();await dbEntry('delete',sessionKey);write('days',read('days',[]).filter(d=>d.id!==sessionKey));state.track=null;state.focus=null;sessionKey=null;write('own',{});write('passLog',{});personalPasses={};sync()}else write('manual',[]);return render(true);
   case 'fold':state.expanded=!state.expanded;render();return
  }
 }
@@ -107,7 +120,7 @@ $('#ski').addEventListener('change',async e=>{
  }
  if(el.id==='toggleHits')shareHits=el.checked;
 });
-document.addEventListener('keydown',e=>{if(e.key==='/'&&!$('#pop').open){e.preventDefault();search()}if(e.key==='Enter'&&e.target.id==='query')$('#results button')?.click();if(e.key==='Escape'&&!$('#pop').open&&state.tab!=='lifts')act('back')});
+document.addEventListener('keydown',e=>{if(e.key==='/'&&!$('#pop').open){e.preventDefault();search()}if(e.key==='Enter'&&e.target.id==='query'&&$('#results').dataset.first)selectFeature($('#results').dataset.first);if(e.key==='Escape'&&!$('#pop').open&&state.tab!=='lifts')act('back')});
 let handle=$('.handle');handle.onpointerdown=e=>{dragY=e.clientY;handle.setPointerCapture(e.pointerId)};handle.onpointerup=e=>{const offset=e.clientY-dragY;if(Math.abs(offset)>18){handle.onclick=ev=>ev.stopPropagation();setTimeout(()=>handle.onclick=null,200);if(offset>0&&!state.expanded)return go('map');state.expanded=offset<0;render()}};
 restoreOperations();
 render(true);atlas.start();initNative();initAlerts();initGroup();sync();scheduleOperations();

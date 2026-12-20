@@ -50,6 +50,14 @@ function dayInfo(){
    else html+=buttons(btn('export','Export GPX','download','secondary'),btn('record','New day','circle-dot','secondary'));
   }
   if(!live&&!sample&&!offline&&sessionName==='Recorded day'&&q.end&&SkiEngine.clock(q.end).date===today()&&(q.hits.length||q.waits.some(w=>w.accepted)))html+=btn('contribute','Share summary with board','share-2','secondary wide');
+  if(!live&&!run&&q.hits.length){
+   html+=btn('myTraffic','Review my passes','chart-column','secondary wide');
+   const repeated=new Map();
+   for(const h of passBuckets(q))if(h.trailId&&h.date===SkiEngine.clock(q.start).date)
+     repeated.set(h.trailId,(repeated.get(h.trailId)||0)+h.passes);
+   const laps=[...repeated].filter(([,n])=>n>1).sort((a,b)=>b[1]-a[1]);
+   if(laps.length)html+='<h3>Repeat laps</h3>'+laps.map(([id,n])=>row('myTraffic:'+id,'route',feat[id].name,n+' passes · View by hour')).join('');
+  }
   if(q.runs.length){
    html+='<h3>Runs</h3>'+q.runs.map((r,i)=>{
     const label=(i+1)+'. '+r.name, sub=timeStr(r.start)+' · '+toFeet(r.verticalM)+' ft · '+miles(r.distanceM)+' mi';

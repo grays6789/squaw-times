@@ -44,6 +44,10 @@ const run=s=>vm.runInContext(s,ctx);
  await ctx.betaRequest(server,token,'POST',{hits:[{date:ctx.today(),hour:9,trailId:'t-1',lat:0,lon:0}],waits:[{method:'manual',seconds:6,end:Date.now(),liftId:'l-kt22',points:[]}]});
  const input=fetched.at(-1)[1].body
  assert.equal(input.includes('points'),false);assert.equal(input.includes('lat'),false);assert.equal(input.includes('lon'),false)
+ assert.equal(ctx.betaCleanBoard({...board,passes:{'t-1':{total:132,hours:{8:100}}}},ctx.today()).passes['t-1'].hours[8],100);
+ const recording='a'.repeat(32);
+ await ctx.betaRequest(server,token,'POST',{recording,hits:[{date:ctx.today(),hour:9,trailId:'t-1',lap:Date.now(),passes:2,lat:0}]});
+ assert.deepEqual(JSON.parse(fetched.at(-1)[1].body),{recording,hits:[{date:ctx.today(),hour:9,trailId:'t-1',passes:2}],waits:[]});
  run('beta.token="";beta.host="";offline=true;');await ctx.initGroup();
  assert.equal(ctx.offline,false);assert.equal(run('beta.token'),token);
  ctx.disconnectGroup();

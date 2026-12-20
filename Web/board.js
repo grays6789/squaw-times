@@ -12,7 +12,7 @@ const esc=(v='')=>String(v).replace(/[&<>"']/g,s=>({'&':'&amp;','<':'&lt;','>':'
 const ico=(n,size=20,cl='')=>`<svg class="ico ${cl}" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${glyphs[n]||glyphs.info}</svg>`;
 const iconBtn=(a,i,t,cl='')=>`<button type="button" class="ib ${cl}" data-act="${a}" title="${t}" aria-label="${t}">${ico(i)}</button>`;
 const distance=(a,b)=>Math.hypot((a[0]-b[0])*86200,(a[1]-b[1])*111195);
-const state={side:'Palisades',tab:'lifts',open:true,expanded:true,mapMode:'open',fromList:false,sel:null,sample:false,day:today(),hour:-1,cellMode:false,sort:'popular',fav:read('fav',[]),compare:[],layers:read('layers',{trails:true,lifts:true,labels:true,green:true,blue:true,black:true,double:true,terrain:true}),track:null,focus:null,fix:null,elev:false};
+const state={side:'Palisades',tab:'lifts',open:true,expanded:true,mapMode:'open',fromList:false,sel:null,sample:false,day:today(),hour:-1,cellMode:false,myPasses:false,sort:'popular',fav:read('fav',[]),compare:[],layers:read('layers',{trails:true,lifts:true,labels:true,green:true,blue:true,black:true,double:true,terrain:true}),track:null,focus:null,fix:null,elev:false};
 const grades={green:'Beginner',blue:'Intermediate',black:'Advanced',double:'Expert'}, trailColor={green:'#138553',blue:'#1769cc',black:'#242e3c',double:'#192535'};
 function seeded(str){let val=191;for(let c of str)val=(Math.imul(val,31)+c.charCodeAt(0))>>>0;return Math.abs(Math.sin(val*51.74)*999)%1}
 const popular=['kt-22','headwall-express','gold-coast-express','siberia-express','shirley-lake-express','red-dog-express','gold-coast-funitel','big-blue-express','granite-chief','summit-six','roundhouse','sherwood-express','treeline-cirque','scott','alpine-bowl','lakeview','resort-chair','silverado','solitude','emigrant','far-east-express','aerial-tram','olympic-lady','wa-she-shu'].map(n=>'l-'+n);
@@ -25,7 +25,7 @@ function fakeBoard(){
  function bucket(k,n){
    n=Math.round(n);let hours={};
    [0.061,.195,.347,.31,.217,.238,.18,.103,.022].forEach((v,j)=>{let count=Math.round(n*v*(.62+seeded(k+j)*.78));if(count>=3)hours[j+8]=count});
-   return {total:n,hours}
+   return {total:Object.values(hours).reduce((a,b)=>a+b,0),hours}
  }
  counts.all=bucket('all',1842);
  for(const r of mountain.trails){
@@ -47,7 +47,7 @@ function fakeBoard(){
 }
 const current=()=>state.sample?fakeBoard():board;
 const aliases=new Map(mountain.trails.map(f=>[f.id,mountain.trails.find(v=>v.name===f.name&&v.side===f.side).id])); const canonical=id=>aliases.get(id)||id;
-const atTime=(id,h=state.hour)=>{let record=current().counts[canonical(id)];return h<0?record?.total:record?.hours[h]};
+const atTime=(id,h=state.hour)=>{let record=trafficCounts()[canonical(id)];return h<0?record?.total:record?.hours[h]};
 const laneName=k=>k==='single'?'Singles':k==='regular'?'Regular':'All lines';
 const cohort=r=>['regular','single'].find(k=>r?.lanes?.[k]?.n===r.n)||'all';
 function community(id){
@@ -84,16 +84,42 @@ function waitColor(r){
 const waitHue=n=>n==null?'#65707b':n<6?'#057757':n<11?'#a26300':'#d34124';
 const waitText=r=>r?.minutes!=null?`${r.minutes} min`:r?.band||'No estimate';
 const getVisible=()=>liftByTraffic.filter(l=>l.side===state.side);
-function countsFromDevice(){
- const dates=read('own',{}),counts={};for(const [k,hours] of Object.entries(dates[state.day]||{}))counts[k]={total:1,hours:Object.fromEntries(hours.map(h=>[h,1]))};return {date:state.day,counts,lifts:{},unlocked:false}
+let personalPasses={};
+function countsFromDevice(sampleOnly=false){
+ const log=sampleOnly?{}:read('passLog',{}),counts={};
+ if(state.track?.points?.length&&(sessionKey==='sample')===sampleOnly)log[state.track.start]=passBuckets(state.track);
+ for(const entries of Object.values(log))for(const h of entries){
+   if(h.date!==(sampleOnly?sampleDate:state.day))continue;
+   const spot=h.trailId||h.cellId||'all',row=counts[spot]??={total:0,hours:{}};
+   row.total+=h.passes;row.hours[h.hour]=(row.hours[h.hour]||0)+h.passes
+ }
+ return {date:state.day,counts,lifts:{},unlocked:false}
 }
+const privateTraffic=()=>state.myPasses||(!state.sample&&offline);
+// The map looks up every visible spot per frame. Check each board just once.
+let checkedBoard,uniqueOnly=false;
+function legacyTraffic(){
+ if(state.sample||privateTraffic())return false;
+ if(checkedBoard!==board){
+   checkedBoard=board;
+   uniqueOnly=!Object.keys(board.passes||{}).length&&Object.keys(board.counts||{}).length>0
+ }
+ return uniqueOnly
+}
+const trafficCounts=()=>privateTraffic()?personalPasses:state.sample?fakeBoard().counts:legacyTraffic()?board.counts:board.passes||{};
 let requestNo=0;
 async function sync(){
  if(state.sample)return;
  if(state.day===today()&&typeof syncResort==='function')syncResort();
  const n=++requestNo,started=Date.now();
  try{
- const next=offline?countsFromDevice():await sendApi('GET');
+ if(typeof rebuildPassLog==='function'){
+   try{await rebuildPassLog(state.day)}catch{}
+   if(n!==requestNo||state.sample)return;
+ }
+ personalPasses=countsFromDevice().counts;
+ if(!offline&&state.tab==='traffic'&&state.myPasses)refreshInfo();
+ const next=offline?{date:state.day,counts:personalPasses,lifts:{},unlocked:false}:await sendApi('GET');
  if(n!==requestNo||state.sample)return;
  board=next;loadError='';lastContact=started;
  if(!offline)announceActivity();
@@ -110,6 +136,6 @@ async function sendApi(method,payload){
  return res.json()
 }
 function source(isSample,day=today()){
- state.sample=isSample;state.day=day;requestNo++;board={counts:{},lifts:{}};loadError='';lastContact=0;
+ state.sample=isSample;state.day=day;personalPasses={};state.myPasses=false;requestNo++;board={counts:{},lifts:{}};loadError='';lastContact=0;
  if(!isSample)sync();
 }

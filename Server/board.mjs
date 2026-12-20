@@ -61,13 +61,24 @@ function countsSQL(when) {
       "FROM ski_visits WHERE day "+when+" ? GROUP BY day,spot HAVING COUNT(*) >= "+minCount;
 }
 
+// Only distinct people satisfy the privacy threshold. Count every lap they
+// submitted, separately for the day and for each Tahoe hour.
+function passesSQL(when) {
+  const sums=flags.map(h=>"CASE WHEN COUNT(DISTINCT CASE WHEN hour="+h+" THEN person END)>="+minCount+
+    " THEN SUM(CASE WHEN hour="+h+" THEN passes ELSE 0 END) ELSE 0 END").join(",");
+  return "SELECT day,spot,SUM(passes) AS total,json_array("+sums+") AS hours "+
+    "FROM ski_passes WHERE day "+when+" ? GROUP BY day,spot HAVING COUNT(DISTINCT person)>="+minCount;
+}
+
 // Roll over on first access after Tahoe midnight. Reads of older dates never
 // join people, expose visit keys, or return counts smaller than the threshold.
 async function rollOver(db, day) {
-  const stale=await db.prepare("SELECT EXISTS(SELECT 1 FROM ski_visits WHERE day<?1) OR EXISTS(SELECT 1 FROM ski_waits WHERE day<?1) AS stale").bind(day).first();
+  const stale=await db.prepare("SELECT EXISTS(SELECT 1 FROM ski_visits WHERE day<?1) OR EXISTS(SELECT 1 FROM ski_waits WHERE day<?1) OR EXISTS(SELECT 1 FROM ski_passes WHERE day<?1) AS stale").bind(day).first();
   if (!stale?.stale) return;
   await db.batch([
     db.prepare("INSERT OR REPLACE INTO ski_totals(day,spot,total,hours) "+countsSQL("<")).bind(day),
+    db.prepare("INSERT OR REPLACE INTO ski_pass_totals(day,spot,total,hours) "+passesSQL("<")).bind(day),
+    db.prepare("DELETE FROM ski_passes WHERE day<?").bind(day),
     db.prepare("DELETE FROM ski_visits WHERE day<?").bind(day),
     db.prepare("DELETE FROM ski_waits WHERE day<?").bind(day),
   ]);
@@ -109,20 +120,24 @@ async function readDay(db,request,now,today,key) {
      !Number.isFinite(Date.parse(date)) || new Date(date).toISOString().slice(0,10)!==date) {
     return send({error:"Select a valid day up to today in Tahoe."},400);
   }
-  const [hits, reports, open]=await Promise.all([
+  const [passRows,hits, reports, open]=await Promise.all([
+    db.prepare(date===today ? passesSQL("=") : "SELECT spot,total,hours FROM ski_pass_totals WHERE day=?").bind(date).all(),
     db.prepare(date===today ? countsSQL("=") : "SELECT spot,total,hours FROM ski_totals WHERE day=?").bind(date).all(),
     date===today
       ? db.prepare("SELECT lift,method,lane,boarded,seconds FROM ski_waits WHERE day=? AND boarded > ? AND boarded <= ?").bind(today,now-15*minute,now).all()
       : Promise.resolve({results:[]            }),
     unlocked(db,today,key),
   ]);
-  const counts ={};
-  for (const row of hits.results) {
-    const values=JSON.parse(row.hours);
-    const hours ={};
-    for (const i of flags) if(values[i]>=minCount) hours[i]=values[i];
-    if(row.total>=minCount) counts[row.spot]={total:row.total,hours};
+  function unpack(rows){
+    const data={};
+    for (const row of rows.results) {
+      const values=JSON.parse(row.hours),hours={};
+      for (const i of flags) if(values[i]>=minCount) hours[i]=values[i];
+      if(row.total>=minCount) data[row.spot]={total:row.total,hours};
+    }
+    return data;
   }
+  const counts=unpack(hits),passes=unpack(passRows);
   const groups = new Map();
   for (const row of reports.results) {
     if (!groups.has(row.lift)) groups.set(row.lift,[]);
@@ -138,16 +153,24 @@ async function readDay(db,request,now,today,key) {
     };
   }
   const activity=date===today ? await readActivity(db,today,now,open) : {};
-  return send({date,counts,lifts:board,unlocked:open,...(Object.keys(activity).length?{activity}:{})});
+  return send({date,counts,passes,lifts:board,unlocked:open,...(Object.keys(activity).length?{activity}:{})});
 }
 
 async function contribute(db, body, key, now, day, hour) {
-  const masks=new Map();
+  const masks=new Map(), buckets=new Map();
+  const recording=body.recording;
+  if(recording!==undefined&&(typeof recording!=="string"||!/^[a-f0-9]{32}$/.test(recording)))
+    return send({error:"Invalid recording ID."},400);
   for (const hit of body.hits || []) {
     if (hit?.date!==day || !Number.isInteger(hit.hour) || hit.hour<0 || hit.hour>hour) continue;
     const spot=hit.trailId && trails.has(hit.trailId) ? (aliases[hit.trailId]||hit.trailId) :
-      hit.cellId && isCell(hit.cellId) ? hit.cellId : "";
+      hit.cellId && isCell(hit.cellId) ? hit.cellId : recording&&hit.whole===true ? "all" : "";
     if(!spot) continue;
+    if(recording){
+      if(!Number.isInteger(hit.passes)||hit.passes<1||hit.passes>120)continue;
+      const id=spot+"/"+hit.hour;
+      if(!buckets.has(id)||buckets.get(id)[2]<hit.passes)buckets.set(id,[spot,hit.hour,hit.passes]);
+    }else if(hit.passes!==undefined)continue;
     const bit=1<<hit.hour;
     masks.set(spot,(masks.get(spot)||0)|bit);
     masks.set("all",(masks.get("all")||0)|bit);
@@ -165,6 +188,16 @@ async function contribute(db, body, key, now, day, hour) {
     samples.push({lift:w.liftId,method,lane,boarded:Math.min(Math.round(w.end),now),seconds:Math.round(w.seconds)});
   }
   const writes=activityWrites(db,body,key,now,day,lifts,stamp);
+  if(buckets.size){
+    // Replayed snapshots and out-of-order network retries can never add laps.
+    writes.push(db.prepare(`
+      INSERT INTO ski_passes(day,person,recording,spot,hour,passes)
+      SELECT ?,?,?,json_extract(value,'$[0]'),json_extract(value,'$[1]'),json_extract(value,'$[2]')
+      FROM json_each(?) WHERE 1
+      ON CONFLICT(day,person,recording,spot,hour) DO UPDATE SET passes=excluded.passes
+      WHERE excluded.passes>ski_passes.passes
+    `).bind(day,key,recording,JSON.stringify([...buckets.values()])));
+  }
   if(masks.size) {
     const entries=Array.from(masks,([spot,mask])=>[spot,mask]);
     writes.push(db.prepare(`

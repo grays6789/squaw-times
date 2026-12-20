@@ -77,6 +77,7 @@ async function serve(request, env, ctx) {
       db.prepare("DELETE FROM ski_activity WHERE day=? AND person=?").bind(day,key),
       db.prepare("DELETE FROM ski_waits WHERE day=? AND person=?").bind(day,key),
       db.prepare("DELETE FROM ski_visits WHERE day=? AND person=?").bind(day,key),
+      db.prepare("DELETE FROM ski_passes WHERE day=? AND person=?").bind(day,key),
     ]);
     return send({ok:true,unlocked:false});
   }

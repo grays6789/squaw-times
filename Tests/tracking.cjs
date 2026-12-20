@@ -87,7 +87,7 @@ test('Tahoe seasonal clock, hourly split and consistent grid keys',()=>{
   assert.equal(SkiEngine.cell(...SkiEngine.center(c)),c);
   const points=Array.from({length:31},(_,i)=>{const [lng,lat]=pos(80,590-i*9);return {lng,lat,t:start+1000*i,speed:9,alt:2400-i*3}});
   const out=new SkiEngine(f,points).summary();
-  assert.deepEqual(out.hits.filter(x=>x.trailId==='trail').map(x=>x.hour),[10,11]);
+  assert.deepEqual(out.hits.filter(x=>x.trailId==='trail').map(x=>x.hour),[10]);
 });
 test('a stationary GPS trace with 7m noise cannot produce a run',()=>{
   let rng=56;

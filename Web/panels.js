@@ -43,22 +43,26 @@ function trailInfo(r){
  return `<div class="railhead"><div class="spread"><span class="back">${diff(r)}${grades[r.level]} · ${r.side}</span>${iconBtn('back','x','Close')}</div><h1>${esc(r.name)}</h1>${trailReport(r.id)?`<div class="subline">${statusHtml(trailReport(r.id))} · ${sourceLinks(trailReport(r.id).origin)} · ${timeStr(trailReport(r.id).time)} PT</div>`:''}</div>
  <div class="pad"><div class="stats">${stat(miles(r.lengthM),'Distance','mi')}${stat(toFeet(r.verticalM),'Vertical','ft')}</div>
  <div class="profile"><svg viewBox="0 0 296 65" preserveAspectRatio="none" width="100%" height="64"><polygon fill="#e5edf2" points="0,65 ${shape} 296,65"/><polyline fill="none" stroke="#2a5067" stroke-width="2" points="${shape}"/></svg><div class="spread muted"><span>${toFeet(ys[0])} ft</span><span>${toFeet(ys.at(-1))} ft</span></div></div>
- <div class="line">Tracked skiers · ${state.sample?'Sample':state.day===today()?'Today':labelDate(state.day)}<b>${numOrDash(atTime(r.id,-1))}</b></div>
- ${btn('trafficHere','Hourly skier traffic','chart-column','dark wide')}
+ <div class="line">${legacyTraffic()?'Unique skiers':privateTraffic()?'My passes':'Tracked passes'} · ${state.sample?'Sample':state.day===today()?'Today':labelDate(state.day)}<b>${numOrDash(atTime(r.id,-1))}</b></div>
+ ${btn('trafficHere','Hourly traffic','chart-column','dark wide')}
  <p class="note">Community mapping. Check signs and patrol instructions for access.</p>${officialLink()}</div>`
 }
 function trafficInfo(){
- let id=state.sel||'all',r=feat[id],area=id!=='all'&&!r,hr=state.hour,n=atTime(id),data=current().counts[canonical(id)]?.hours||{},hi=Math.max(1,...Object.values(data));
+ let id=state.sel||'all',r=feat[id],area=id!=='all'&&!r,hr=state.hour,n=atTime(id),data=trafficCounts()[canonical(id)]?.hours||{},hi=Math.max(1,...Object.values(data));
+ const mine=privateTraffic(),old=legacyTraffic();
+ const unit=old?(n===1?'unique skier':'unique skiers'):id==='all'?(n===1?'descent':'descents'):(n===1?'pass':'passes');
+ const scope=mine?'My passes':state.sample?'Sample day':'Community';
  let hrs=Array.from({length:9},(_,j)=>j+8),extra=Object.keys(data).map(Number).filter(h=>!hrs.includes(h));if(extra.length)hrs=[...extra,...hrs].sort((a,b)=>a-b);
- return `<div class="railhead"><div class="spread"><h1>Skier traffic</h1>${iconBtn('trafficHelp','info','How counts work')}</div><div class="subline">${state.sample?'Sample day · ':offline?'My visits · ':''}${labelDate(state.sample?sampleDate:state.day)}</div>
+ return `<div class="railhead"><div class="spread"><h1>Traffic</h1>${iconBtn('trafficHelp','info','How counts work')}</div><div class="subline">${state.sample&&mine?'Sample day · ':''}${scope+' · '}${labelDate(state.sample?sampleDate:state.day)}</div>
  <div class="chips wide">${btn('runsMode','Runs','route',!state.cellMode?'pick':'')}${btn('areaMode','Areas','square-dashed',state.cellMode?'pick':'')}</div></div>
  <div class="pad trafik"><div class="spread"><h2>${r?diff(r):''}${esc(r?r.name:area?'Selected area':'Whole mountain')}</h2>${id==='all'?iconBtn('search','search','Find a run'):iconBtn('clear','x','Clear selection')}</div>
  <div class="subline">${area?'150 × 150 m · '+SkiEngine.center(id)[1].toFixed(4)+'° N, '+Math.abs(SkiEngine.center(id)[0]).toFixed(4)+'° W':r?`${grades[r.level]} · ${r.side} · ${miles(r.lengthM)} mi`:'Palisades and Alpine'}</div>
- <div class="number"><b>${numOrDash(n)}</b><span>${n===1?'tracked skier':'tracked skiers'}<br>${hr<0?'All day':fmtHr(hr)+' – '+fmtHr(hr+1)}</span></div>
+ <div class="scopeRow"><div class="number"><b>${numOrDash(n)}</b><span>${unit}<br>${hr<0?'All day':fmtHr(hr)+' – '+fmtHr(hr+1)}</span></div>
+ ${(state.sample?typeof sessionKey!=='undefined'&&sessionKey==='sample':!offline)?btn('trafficScope',scope,'arrow-up-down','scopeSwitch'):`<small>${scope}</small>`}</div>
  <div class="spread">${btn('hour:-1','All day','','subbtn '+(hr<0?'picked':''))}${btn('playhour',autoHour?'Pause':'Replay hours',autoHour?'pause':'play','subbtn')}</div>
  <div class="bars">${hrs.map(h=>`<button data-act="hour:${h}" class="${h===hr?'cur':''}" aria-label="${fmtHr(h)}, ${data[h]??'no report'}" title="${fmtHr(h)} · ${numOrDash(data[h])}"><div><i style="height:${data[h]?Math.max(6,100*data[h]/hi):3}%"></i></div><span>${h%12||12}${h===8?'a':h===12?'p':''}</span></button>`).join('')}</div>
- <p class="note">${loadError&&!state.sample?esc(loadError):!n?(offline?'No recorded visits in this period.':'No count available. Fewer than three participants are hidden.'):`${state.cellMode?'Tap any 150 m square':'Tap a run or hold anywhere for an area'}. Repeat laps count once per skier.`}</p>
+ <p class="note">${loadError&&!state.sample&&!mine?esc(loadError):!n?(mine?'No recorded passes here for this period.':'No published count. Community totals need three different skiers.'):old?'This earlier report only counted unique skiers.':`${state.cellMode?'Tap any 150 m square':'Tap a run or hold anywhere for an area'}. Repeat laps count separately.`}</p>
  ${r?btn('trail:'+r.id,'Run details','mountain-snow','secondary wide'):btn('search','Find a run','search','secondary wide')}
- <div class="line stamp">${state.sample?'Simulated counts':offline?'On-device visits':'Opted-in skiers only'}<span>Tahoe time</span></div>
+ <div class="line stamp">${state.sample?'Simulated counts':mine?'On this device':'Opted-in skiers only'}<span>Tahoe time</span></div>
  </div>`
 }

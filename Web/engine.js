@@ -584,7 +584,10 @@
         state: 'rest', distanceM: 0, verticalM: 0, avgMph: 0, maxMph: 0, skiSec: 0,
         liftSec: 0, waitSec: 0, restSec: 0, elapsedSec: 0, rejected: this.rejected,
         start: pts.length ? pts[0].t : null, end: pts.length ? pts[pts.length - 1].t : null };
+      // One pass per named trail or grid cell per downhill lap. Match
+      // the first hour of entry, even if a lap crosses a clock boundary.
       const unique = new Map();
+      let lap = null, lastSki = null;
       let current = null, lastIndex = -1;
       for (const part of this._pieces) {
         const s = part.seg;
@@ -597,7 +600,19 @@
           out.distanceM += s.distanceM;
           out.verticalM += s.verticalM;
           out.maxMph = Math.max(out.maxMph, s.maxMph);
-          for (const [id, hit] of part.events) unique.set(id, hit);
+          if (part.events.size) {
+            // A break can split a run in the log without a second trip
+            // through the same terrain. A lift or an uphill reset starts a lap.
+            const from=this._meta[s.startIndex];
+            const reset=lastSki && s.start-lastSki.t>=45000 &&
+              (from.z!=null && lastSki.z!=null ? from.z-lastSki.z>=30 : dist(from,lastSki)>300);
+            if (lap==null || reset) lap=s.start;
+            for (const hit of part.events.values()) {
+              const key=lap+'/'+(hit.trailId||hit.cellId);
+              if(!unique.has(key))unique.set(key,{...hit,lap});
+            }
+            lastSki=this._meta[s.endIndex];
+          }
           if (current && s.start - current.end < 180000) {
             current.endIndex = s.endIndex;
             current.end = s.end;
@@ -612,7 +627,10 @@
             current = { ...s, trailIds: s.trailIds.slice() };
             out.runs.push(current);
           }
-        } else if (s.type !== 'rest' || s.durationSec >= 180) current = null;
+        } else if (s.type !== 'rest' || s.durationSec >= 180) {
+          current = null;
+          if(s.type==='lift')lap=null;
+        }
       }
       out.runs = out.runs.filter(r => (r.distanceM >= 25 && r.durationSec >= 4) || r.distanceM >= 55);
       out.avgMph = out.skiSec > 0 ? out.distanceM / out.skiSec * MPH : 0;

@@ -25,13 +25,18 @@ const betaInvalid=()=>new Error('This server returned an invalid ski board.');
 function betaCleanBoard(raw,date){
  if(!betaObject(raw)||raw.date!==date||!betaDate(raw.date)||typeof raw.unlocked!=='boolean'||
     !betaObject(raw.counts)||!betaObject(raw.lifts))throw betaInvalid();
- const counts={},lifts={};
- for(const [key,rec] of Object.entries(raw.counts)){
-  if(!(key==='all'||betaRunIDs.has(key)||betaCell(key))||!betaInteger(rec?.total,3,64)||!betaObject(rec.hours))continue;
+ const lifts={};
+ function cleanTraffic(rows,limit){
+ const counts={};
+ for(const [key,rec] of Object.entries(rows||{})){
+  if(!(key==='all'||betaRunIDs.has(key)||betaCell(key))||!betaInteger(rec?.total,3,limit)||!betaObject(rec.hours))continue;
   const hours={};
   for(let h=0;h<24;h++)if(betaInteger(rec.hours[h],3,rec.total))hours[h]=rec.hours[h];
   counts[key]={total:rec.total,hours};
  }
+ return counts
+ }
+ const counts=cleanTraffic(raw.counts,64),passes=cleanTraffic(raw.passes,10000000);
  function metric(m){
   if(!betaObject(m)||!betaInteger(m.n,3,64)||!betaInteger(m.age,0,5))return null;
   const band=['0–4 min','5–9 min','10–19 min','20+ min'].find(x=>x===m.band);
@@ -63,16 +68,18 @@ function betaCleanBoard(raw,date){
     if(betaInteger(u.since,Date.now()-240000,u.at))v.uphill={n:u.n,at:u.at,since:u.since};
    if(v.queued||v.uphill)activity[id]=v
  }
- return {date,counts,lifts,unlocked:raw.unlocked,resort,activity};
+ return {date,counts,passes,lifts,unlocked:raw.unlocked,resort,activity};
 }
 // Only accepted observation fields can leave the device, even if an imported
 // recording contains extra attributes.
 function betaBody(input){
  const hits=[],waits=[];
+ const recording=typeof input?.recording==='string'&&/^[a-f0-9]{32}$/.test(input.recording)?input.recording:null;
  for(const h of input?.hits||[]){
   if(h?.date!==today()||!betaInteger(h.hour,0,23))continue;
-  const tag=betaRunIDs.has(h.trailId)?{trailId:h.trailId}:betaCell(h.cellId)?{cellId:h.cellId}:null;
-  if(tag)hits.push({...tag,date:h.date,hour:h.hour});
+  const tag=betaRunIDs.has(h.trailId)?{trailId:h.trailId}:betaCell(h.cellId)?{cellId:h.cellId}:recording&&h.whole===true?{whole:true}:null;
+  if(recording&&!betaInteger(h.passes,1,120)||!recording&&h.passes!==undefined)continue;
+  if(tag)hits.push({...tag,date:h.date,hour:h.hour,...(recording?{passes:h.passes}:{})});
  }
  for(const w of input?.waits||[]){
   if(!w||!betaLiftIDs.has(w.liftId)||!['manual','gps'].includes(w.method)||!Number.isFinite(w.end)||
@@ -82,7 +89,7 @@ function betaBody(input){
   if(item.method==='gps')item.quality=w.quality;
   waits.push(item);
  }
- const body={hits,waits};
+ const body={hits,waits,...(recording&&hits.length?{recording}:{})};
  if(input?.queue===null)body.queue=null;
  else if(betaLiftIDs.has(input?.queue?.liftId)){
    const {liftId,start,end,seconds,quality,partial}=input.queue;
@@ -228,5 +235,5 @@ function disconnectGroup(){
  beta.host='';beta.token='';offline=true;
  write('betaHost','');
  if(host)nativeApp.removeBoardToken(host);
- hideModal();source(false);render();toast('Disconnected. You’re viewing this phone’s visits.');
+ hideModal();source(false);render();toast('Disconnected. You’re viewing this phone’s passes.');
 }

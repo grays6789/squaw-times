@@ -10,7 +10,7 @@ Use Node.js 24 or newer. From this directory run `node test.mjs`. The tests crea
 
 1. Open a terminal in this directory and sign in with `npx wrangler@4 login`.
 2. Run `npx wrangler@4 d1 create squaw-times-beta`. If the CLI asks to edit the configuration automatically, decline to avoid adding a second binding. Copy the returned database UUID into the existing `database_id` field in `wrangler.jsonc`. Keep the binding name `DB`.
-3. Apply the schema with `npx wrangler@4 d1 migrations apply squaw-times-beta --remote`. Existing installations need all pending migrations through `0006_snowy.sql` before deploying this Worker.
+3. Apply the schema with `npx wrangler@4 d1 migrations apply squaw-times-beta --remote`. Existing installations need all pending migrations through `0007_passes.sql` before deploying this Worker.
 4. Run `npx wrangler@4 deploy`. Record the HTTPS workers.dev origin. The board denies access until the next step.
 5. On a private machine, run `node tokens.mjs 5` to create five independent tester tokens. Change the number to the size of your group, up to 64. Keep the entire one-line JSON array in a password manager. Run `npx wrangler@4 secret put BETA_TOKENS` and paste the complete array into the hidden prompt. Keep the array out of the app, code repository, URLs and screenshots.
 6. Give each tester the Worker origin and **only their own 64-character token**, without quotes or brackets, through a private channel. Use a separate token per skier. A shared token makes the whole group count as one person. After connecting, test an opt-in contribution, an independent second device, and a third distinct participant before expecting counts to appear.
@@ -40,7 +40,7 @@ Each tester's daily key retains one current activity record. Newer evidence repl
 
 ## What the counts measure
 
-Each invitation counts once per run or 150 m cell per day, and once in each hour visited. Repeated laps do not inflate either count. A threshold of three distinct contributors applies to each reported value, including each hour. Wait medians use the latest observation per tester and lift from the last 15 minutes. At least three testers and one report within five minutes are required. GPS and manual estimates are separate.
+Build 6 sends cumulative pass counts for each run, 150 m cell and whole mountain by Tahoe hour, using a random recording ID. The highest count for a recording, contributor, spot and hour wins, so retries or stale uploads cannot add laps. Separate recordings add together. The board returns these as `passes` alongside legacy unique skier `counts`. Older data cannot reconstruct repeat laps. A threshold of three distinct contributors applies to each reported value, including each hour. Wait medians use the latest observation per tester and lift from the last 15 minutes. At least three testers and one report within five minutes are required. GPS and manual estimates are separate.
 
 The service retains a pseudonymous day key, location IDs and hours, and the latest boarding and wait duration per lift and method during the day. On the first authenticated request after Tahoe midnight, it saves previous days' qualifying aggregate counts and clears those days' individual records. If the service becomes idle, cleanup waits until the next request. Make a request the following day or delete the beta database after testing. Database backups may follow the hosting provider's own retention policy.
 

@@ -1,7 +1,7 @@
 const test=require('node:test'),assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs'),path=require('node:path');
 const winterNoon=Date.parse('2027-01-12T20:00:00Z');
 function app(bag={},now=winterNoon){
- const c=vm.createContext({window:{},location:{protocol:'file:'},localStorage:{getItem:k=>bag[k],setItem:(k,v)=>bag[k]=v},matchMedia:()=>({matches:true}),console});
+ const c=vm.createContext({crypto:require('node:crypto').webcrypto,window:{},location:{protocol:'file:'},localStorage:{getItem:k=>bag[k],setItem:(k,v)=>bag[k]=v},matchMedia:()=>({matches:true}),console});
  vm.runInContext('Date.now=()=>'+now,c);
  c.window=c;for(const file of ['data','icons','engine','hours','board','feeds','snowy','operations','activity','beta','panels','lifts']){
   vm.runInContext(fs.readFileSync(path.resolve(__dirname,'../Web/'+file+'.js'),'utf8'),c);
@@ -426,4 +426,49 @@ test('Manual timers discard practice, clock reversal, rollover and forgotten tim
  await run('boarded()');
  assert.equal(run("read('manual',[]).length"),1);
  assert.equal(run("read('manual',[])[0].seconds"),30);
+});
+
+function reviewApp(){
+ const run=app();
+ for(const file of ['sample','record','day','app'])run(fs.readFileSync(path.resolve(__dirname,'../Web/'+file+'.js'),'utf8'));
+ return run
+}
+test('search groups every mapped trail once, under alphabetized lifts on the same side',()=>{
+ const run=reviewApp();
+ run("const groups=findGroups('', 'all'),ids=groups.flatMap(g=>g.runs.map(r=>r.id))");
+ assert.equal(run("ids.length"),run('mountain.trails.length'));
+ assert.equal(run('new Set(ids).size'),run('mountain.trails.length'));
+ assert.equal(run("groups.length"),run('mountain.lifts.length'));
+ assert.ok(run("groups.every(({l,runs},i)=>runs.every(t=>t.side===l.side&&grades[t.level]&&diff(t).includes('grade '+t.level))&&(!i||alphabetical(liftName(groups[i-1].l),liftName(l))<=0))"));
+ const alpine=run("runRows(groups.find(g=>g.l.id==='l-alpine-bowl').runs)");
+ assert.equal(alpine.match(/<strong>Alpine Bowl<\/strong>/g).length,1);
+ assert.match(alpine,/3 sections/);
+ assert.equal(alpine.match(/data-act="pick:t-alpine-bowl/g).length,3);
+ assert.equal(run("findGroups('2nd west face','runs')[0].l.id"),'l-kt-22');
+ assert.ok(run("findGroups('KT-22','all').some(g=>g.runs.some(t=>t.name==='2nd West Face'))"));
+ assert.ok(run("findGroups('','lifts').every(g=>!g.runs.length)"));
+});
+test('sample shows repeat laps in the same and separate hours, once per place and descent',()=>{
+ const run=reviewApp();
+ run("const q=new SkiEngine(mountain,samplePoints(mountain)).summary(); state.track=q;state.sample=true;state.myPasses=true;sessionKey='sample';personalPasses=countsFromDevice(true).counts");
+ assert.equal(run('atTime("all")'),7);
+ assert.equal(run('atTime("t-easy-slider",9)'),2);
+ assert.equal(run('atTime("t-mountain-run")'),2);
+ for(const h of [10,11])assert.equal(run('atTime("t-mountain-run",'+h+')'),1);
+ assert.match(run('dayInfo()'),/myTraffic:t-mountain-run/);
+ assert.equal(run('Object.keys(countsFromDevice().counts).length'),0);
+ assert.equal(run('summaryPayload(q).hits.length'),0);
+ run("state.day=sampleDate;sessionKey='record-one';state.sample=false;localCount(q);localCount(q);personalPasses=countsFromDevice().counts");
+ assert.equal(run('atTime("all")'),7);
+ assert.equal(run('atTime("t-easy-slider")'),2);
+});
+test('retry uses the same opaque recording ID and sends only counts by place and hour',()=>{
+ const run=reviewApp();
+ run("sessionKey='record-one';const first={lap:Date.now()-60000,date:today(),hour:11,trailId:'t-mountain-run'},q={hits:[first,{...first,hour:12},{...first,lap:Date.now()-30000}]},data=passPayload(q)");
+ assert.match(run('data.recording'),/^[a-f0-9]{32}$/);
+ assert.equal(run('passPayload(q).recording'),run('data.recording'));
+ assert.equal(run('data.hits.filter(h=>h.trailId).length'),1);
+ assert.equal(run('data.hits.find(h=>h.trailId).passes'),2);
+ assert.ok(run("!JSON.stringify(data).includes('lap')"));
+ assert.notEqual(run("sessionKey='record-two';passPayload(q).recording"),run('data.recording'));
 });

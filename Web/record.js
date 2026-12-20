@@ -20,14 +20,55 @@ async function saveRecord(complete){
  let days=read('days',[]).filter(d=>d.id!==rec.id);days.unshift(rec);if(!write('days',days))throw Error('Cannot save index');lastSaveAt=Date.now();return true;
  }catch{toast('Could not save to this device. Export your GPX before leaving.')}
 }
-function localCount(q){
- if(!q?.hits?.length||sessionKey==='sample')return;
- const own=read('own',{});for(let h of q.hits){
-   let bucket=own[h.date]??={};
-   for(let id of ['all',canonical(h.trailId||h.cellId)]){
-     let hours=bucket[id]??=[];if(!hours.includes(h.hour))hours.push(h.hour);
+// Keep precise lap start times local. Only cumulative counts per hour
+// and a random, date-scoped recording ID are eligible for upload.
+function passBuckets(q){
+ const seen=new Set(), totals=new Map();
+ function add(lap,spot,date,hour){
+   const key=lap+'/'+spot;
+   if(seen.has(key))return;
+   seen.add(key);
+   const bucket=date+'/'+spot+'/'+hour;
+   if(!totals.has(bucket))totals.set(bucket,{date,hour,passes:0,...(spot==='all'?{whole:true}:spot.startsWith('t-')?{trailId:spot}:{cellId:spot})});
+   totals.get(bucket).passes++;
+ }
+ for(const hit of q.hits){
+   if(!Number.isFinite(hit.lap))continue;
+   const {date,hour}=SkiEngine.clock(hit.lap);
+   add(hit.lap,'all',date,hour);
+   add(hit.lap,canonical(hit.trailId||hit.cellId),hit.date,hit.hour);
+ }
+ return [...totals.values()]
+}
+function passPayload(q){
+ const hits=passBuckets(q).filter(h=>h.date===today());
+ if(!hits.length)return {hits};
+ const keys=read('passKeys',{}),key=today()+'/'+sessionKey;
+ if(!keys[key]){
+   const bytes=crypto.getRandomValues(new Uint8Array(16));
+   keys[key]=Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');
+   for(const id of Object.keys(keys))if(!id.startsWith(today()+'/'))delete keys[id];
+   if(!write('passKeys',keys)){
+     toast('Storage unavailable. Passes will stay on this device.');
+     return {hits:[]}
    }
- }write('own',own)
+ }
+ return {hits,recording:keys[key]}
+}
+function localCount(q){
+ if(!q?.points?.length)return;
+ const cache=read('passLog',{});cache[q.start]=passBuckets(q);
+ write('passLog',cache)
+}
+// Upgrade old local summaries from saved points without sharing anything.
+async function rebuildPassLog(day){
+ const saved=read('days',[]).filter(d=>SkiEngine.clock(d.t).date===day);
+ const cache=read('passLog',{});
+ for(const d of saved){
+   if(Object.hasOwn(cache,d.t)||d.id===sessionKey&&isTracking())continue;
+   const points=await dbEntry('get',d.id);
+   if(points?.length&&read('days',[]).some(a=>a.id===d.id))localCount(new SkiEngine(mountain,points).summary());
+ }
 }
 function navigateTrack(q,key,title){
  stopPlay();sessionName=title;sessionKey=key;state.track=q;state.focus=null;state.cursor=null;state.sel=null;state.tab='day';state.open=true;
@@ -44,7 +85,7 @@ async function viewTrack(key){
  source(true);navigateTrack(demoDay,'sample','Sample day');
  }else{
   const p=await dbEntry('get',key);if(!p?.length)throw Error('Day unavailable.');
-  const q=new SkiEngine(mountain,p).summary();source(false,SkiEngine.clock(q.start).date);navigateTrack(q,key,read('days',[]).find(d=>d.id===key)?.title||'Saved day');if(offline){localCount(q);sync()}
+  const q=new SkiEngine(mountain,p).summary();source(false,SkiEngine.clock(q.start).date);navigateTrack(q,key,read('days',[]).find(d=>d.id===key)?.title||'Saved day');localCount(q);state.myPasses=true;sync()
  }
  }catch(e){toast(e.message)}
 }
@@ -55,7 +96,7 @@ async function importTrack(data){
  if(!pts.some(p=>inMap([p.lng,p.lat])))throw Error('The file does not intersect the Tahoe map.');
  const q=new SkiEngine(mountain,pts).summary();
  if(q.points.length<2)throw Error('Not enough usable GPS fixes.');
- hideModal();source(false,SkiEngine.clock(q.start).date>today()?today():SkiEngine.clock(q.start).date);navigateTrack(q,'import-'+Date.now(),'Imported GPX');if(await saveRecord(true)){localCount(q);if(offline)sync();toast('Saved privately on this device.')}
+ hideModal();source(false,SkiEngine.clock(q.start).date>today()?today():SkiEngine.clock(q.start).date);navigateTrack(q,'import-'+Date.now(),'Imported GPX');if(await saveRecord(true)){localCount(q);state.myPasses=true;sync();toast('Saved privately on this device.')}
  }catch(e){toast('Import failed. '+e.message)}
 }
 function downloadGPX(){
@@ -127,11 +168,11 @@ function snapshot(){
 }
 async function submitTrack(q,force){
  if(!q||sessionName!=='Recorded day'||!sessionKey?.startsWith('record-')||!(shareWaits||shareHits)||offline)return;const sid=sessionKey;if(pending){if(!force)return;await pending;if(sid!==sessionKey||!shareWaits&&!shareHits)return;}
- const hits=shareHits?q.hits.filter(h=>h.date===today()&&(force||q.state!=='ski')):[],waits=shareWaits?q.waits.filter(w=>w.accepted&&w.verified&&w.date===today()).slice(-128).map(gpsReport):[];
+ const {hits,recording}=shareHits&&(force||q.state!=='ski')?passPayload(q):{hits:[]},waits=shareWaits?q.waits.filter(w=>w.accepted&&w.verified&&w.date===today()).slice(-128).map(gpsReport):[];
  const activity=shareWaits?motionPayload(q,Date.now(),force||mode!=='recording'):{};
  if(!hits.length&&!waits.length&&!Object.keys(activity).length)return;
  let done;pending=new Promise(resolve=>done=resolve);const sending=pending;lastPush=Date.now();
- try{await sendApi('POST',{hits,waits,...activity});if(sessionKey===sid&&shareWaits)queueShared=!!activity.queue;if(!state.sample)sync()}catch(e){toast('Saved locally. '+e.message)}finally{if(pending===sending)pending=false;done()}
+ try{await sendApi('POST',{hits,recording,waits,...activity});if(sessionKey===sid&&shareWaits)queueShared=!!activity.queue;if(!state.sample)sync()}catch(e){toast('Saved locally. '+e.message)}finally{if(pending===sending)pending=false;done()}
 }
 function pauseGPS(){if(!engine)return;
  if(mode==='recording'){mode='paused';engine.pause();if(nativeApp)nativeApp.pause();else if(watchId!==null)navigator.geolocation.clearWatch(watchId);watchId=null;snapshot()}
@@ -144,7 +185,7 @@ async function endGPS(stopNative=true){
  const q=engine.summary(),finishedKey=sessionKey;if(typeof ownMeasurement==='function')ownMeasurement(q);engine=null;state.track=q.points.length?q:null;state.tab='day';state.open=true;state.sel=null;state.fix=null;
  if(nativeApp)setBackgroundSharing(false);
  if(stopNative&&nativeApp)nativeApp.stop();
- render(true);if(q.points.length){const geo=q.points.filter(p=>inMap([p.lng,p.lat])).map(p=>[p.lng,p.lat]);if(geo.length)atlas.fit(geo);else atlas.home();localCount(q);const saved=await saveRecord(true);if(saved)toast('Day saved on this device.');if(sessionKey===finishedKey)await submitTrack(q,true);if(offline)sync()}else toast('No GPS fixes to save.');
+ render(true);if(q.points.length){const geo=q.points.filter(p=>inMap([p.lng,p.lat])).map(p=>[p.lng,p.lat]);if(geo.length)atlas.fit(geo);else atlas.home();localCount(q);state.myPasses=true;const saved=await saveRecord(true);if(saved)toast('Day saved on this device.');if(sessionKey===finishedKey)await submitTrack(q,true);sync()}else toast('No GPS fixes to save.');
  if(!engine)shareWaits=shareHits=false;
 }
 function initNative(){
@@ -176,18 +217,18 @@ function playDay(){
 
 function summaryPayload(q){
  if(!q||sessionName!=='Recorded day'||sessionKey==='sample'||offline||state.sample)return {hits:[],waits:[]};
- let hits=q.hits.filter(h=>h.date===today()),waits=q.waits.filter(w=>w.accepted&&w.verified&&w.date===today()&&w.end<=Date.now()).map(gpsReport);
- return {hits,waits}
+ let {hits,recording}=passPayload(q),waits=q.waits.filter(w=>w.accepted&&w.verified&&w.date===today()&&w.end<=Date.now()).map(gpsReport);
+ return {hits,recording,waits}
 }
 function contributionPreview(){
  let {hits,waits}=summaryPayload(state.track);
  if(!hits.length&&!waits.length)return toast('No current-day data to share.');
- popup('share','Contribute to Today',`<p>Only share your own actual skiing. The original GPS file stays on this device. The board uses a daily account code to avoid counting repeat laps.</p>${waits.length?check('shareW',`${waits.length} lift waits with boarding times`):''}${hits.length?check('shareH',`${hits.length} trail and 150 m area visits by hour`):''}<p>Today’s reports can be withdrawn in Privacy. After rollover only anonymous counts remain.</p>${btn('shareReport','Share selected data','share-2','dark wide')}<p id="feedback" role="status"></p>`)
+ popup('share','Contribute to Today',`<p>Only share your own actual skiing. The original GPS file stays on this device. Each descent counts once per place. Resending a recording does not add extra laps.</p>${waits.length?check('shareW',`${waits.length} lift waits with boarding times`):''}${hits.length?check('shareH',`Pass counts by trail, area and hour`):''}<p>Today’s reports can be withdrawn in Privacy. After rollover only anonymous counts remain.</p>${btn('shareReport','Share selected data','share-2','dark wide')}<p id="feedback" role="status"></p>`)
 }
 async function shareSummary(){
- let {hits,waits}=summaryPayload(state.track);
+ let {hits,recording,waits}=summaryPayload(state.track);
  if(!$('#shareW')?.checked)waits=[];
  if(!$('#shareH')?.checked)hits=[];
  if(!hits.length&&!waits.length){$('#feedback').textContent='Choose which observations to share.';return}
- try{await sendApi('POST',{hits,waits});hideModal();source(false);render();toast('Shared with today’s board.')}catch(e){if($('#feedback'))$('#feedback').textContent=e.message}
+ try{await sendApi('POST',{hits,recording:hits.length?recording:undefined,waits});hideModal();source(false);render();toast('Shared with today’s board.')}catch(e){if($('#feedback'))$('#feedback').textContent=e.message}
 }

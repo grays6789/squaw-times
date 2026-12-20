@@ -79,6 +79,19 @@
       steps.push(label + ' lift rows, collapse and reopen');
     }
 
+    await click('#info ' + action('search'));
+    await until('compact trail symbols', () => ['green','blue','black','double'].every(grade => {
+      const symbol = find('#results .trailSymbol .grade.' + grade);
+      return symbol && symbol.offsetWidth > 0 && symbol.offsetWidth <= 16;
+    }));
+    const fold = action('foldRuns:l-aerial-tram');
+    await click(fold);
+    await until('collapsed run group', () => find('#group-l-aerial-tram')?.hidden);
+    await click(fold);
+    await until('expanded run group', () => find('#group-l-aerial-tram .runJump')?.offsetHeight);
+    await click('#pop ' + action('dismiss'));
+    steps.push('Compact trail symbols and collapsible lift groups');
+
     await tab('map');
     await until('rendered map', () => find('#terrain')?.clientHeight > 200 && find('#scale span'));
     const before = find('#scale span').style.width;
@@ -95,8 +108,13 @@
     await until('moving replay', () => Number(find('#position')?.value) > 0);
     steps.push('My day, seven sample runs and replay');
 
-    await tab('traffic');
+    await click(action('myTraffic:t-mountain-run'));
     const count = () => Number(find('.trafik .number b')?.textContent.replace(/\D/g, ''));
+    await until('two Mountain Run passes', () => count() === 2);
+    await click(action('hour:10'));
+    await until('one Mountain Run pass at 10 AM', () => count() === 1);
+    steps.push('Repeat laps and Tahoe entry hours');
+    await tab('traffic');
     const daily = await until('sample traffic', count);
     await click(action('hour:11'));
     await until('11 AM counts', () => find(action('hour:11') + '.cur') && count() > 0 && count() < daily);

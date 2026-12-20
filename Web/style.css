@@ -444,3 +444,39 @@ header .rec svg{color:#ed431e}
 }
 .dayRow span.grade,.dayRow span.status{flex:none}
 .liftDetail button .clock{font:15px Mono;margin:0}
+
+/* Search directory */
+#results{margin-top:16px}
+.liftGroup{margin:0 0 12px}
+.groupHeading,.liftJump,.runJump,.scopeRow,.trailSymbol,.foldRuns{display:flex;align-items:center}
+.groupHeading{background:#edf3f6;border-radius:12px;min-height:56px;color:#123046}
+.liftJump,.runJump{text-align:left;gap:10px;justify-content:flex-start;letter-spacing:-.24px;white-space:normal;line-height:1.28;min-width:0}
+.liftJump{flex:1;padding:10px 12px}
+.liftJump:has(+.foldRuns){padding-right:4px}
+.liftJump>span:first-of-type,.trailName{flex:1;min-width:0;overflow-wrap:anywhere}
+.liftJump strong,.runJump strong{display:block;font:700 15px/1.26 Body}
+.liftJump small,.runJump small{display:block;color:#546a7a;font:400 12px/1.4 Body;margin-top:3px}
+.foldRuns{justify-content:center;min-height:46px;width:42px;flex:none}
+.foldRuns[aria-expanded=false] svg{transform:rotate(-90deg)}
+.runJump{width:100%;padding:10px 8px 10px 23px;border-bottom:1px solid #e6ecf0;min-height:56px}
+.runJump:last-child{border:0}
+.runJump .trailSymbol{width:30px;flex:0 0 30px;height:24px;justify-content:center}
+.runJump .grade,.dayRow .grade{flex:none;box-sizing:border-box}
+.runJump .grade.double,.dayRow .grade.double{box-shadow:10px -10px var(--ink);margin-right:15px}
+.runJump .ico{color:#607586}
+.runJump:active,.liftJump:active{background:#e8eff3}
+.liftGroup .status{font-size:11px;max-width:84px;white-space:normal}
+.scopeRow{justify-content:space-between;gap:6px;flex-wrap:wrap}
+.scopeSwitch{font-size:12px;background:#edf3f6;gap:5px;border-radius:19px;padding:9px 10px}
+.scopeSwitch svg{width:14px;height:14px}
+@media(max-width:375px){
+ .liftJump,.runJump{gap:7px}
+ .runJump{padding-left:12px}
+ .liftGroup .status{max-width:64px}
+ .liftJump strong,.runJump strong{font-size:14px}
+}
+
+.runParts summary{cursor:pointer;list-style:none}
+.runParts summary::-webkit-details-marker{display:none}
+.runParts[open] summary svg{transform:rotate(180deg)}
+.runParts button.runJump{font:400 13px Body;min-height:44px;padding-left:52px}

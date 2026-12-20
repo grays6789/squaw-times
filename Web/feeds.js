@@ -121,7 +121,7 @@ function rollDate(){
  const rollover=state.day===calendarDay&&!state.sample;
  calendarDay=date;runSheet=null;forecasts={};remote={};resortStarted=receivedAt=0;ownRides={};
  write('lineChoices',{});
- if(rollover){state.day=date;board={counts:{},lifts:{}};requestNo++;render()}
+ if(rollover){state.day=date;personalPasses={};board={counts:{},lifts:{}};requestNo++;render()}
 }
 function scheduleOperations(){
  clearTimeout(operationsWake);
