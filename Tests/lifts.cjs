@@ -213,7 +213,7 @@ test('Fresh, correctly scoped Icecoast status overrides fallback feeds, behind P
  data.palisadesReport=[{id:'l-kt-22',observedAt:winterNoon,status:'open',minutes:9}];
  run('board.resort=parseStatus('+JSON.stringify(data)+')');
  assert.equal(run("reportFor('l-kt-22').origin"),'Palisades');
- assert.equal(run("reports('l-kt-22').minutes"),9);
+ assert.equal(run("reports('l-kt-22').minutes"),10);
 });
 
 test('Forecasts require a reported opening and remain separate from resort and measured waits',()=>{
@@ -226,7 +226,7 @@ test('Forecasts require a reported opening and remain separate from resort and m
  receive(run,{statusLive:snapshot(),snowlist:queues()});
  const estimate=run("reports('l-kt-22')");
  assert.equal(estimate.forecast,true);
- assert.equal(estimate.minutes,7);
+ assert.equal(estimate.minutes,5);
  assert.equal(run("measured('l-kt-22')"),null);
  assert.equal(run("reportFor('l-kt-22').minutes"),null);
  receive(run,{palisadesReport:[{id:'l-kt-22',observedAt:winterNoon,status:'open',minutes:10}]});
@@ -262,7 +262,7 @@ test('A new app instance restores fresh lift, forecast and run data without rene
  const warm=app(storage,winterNoon+120000);
  warm('restoreOperations()');
  assert.equal(warm("reportFor('l-kt-22').origin"),'status.live');
- assert.equal(warm("reports('l-kt-22').minutes"),7);
+ assert.equal(warm("reports('l-kt-22').minutes"),5);
  assert.equal(warm("trailReport('t-mountain-run').time"),winterNoon);
  receive(warm,{});
  const expired=app(storage,winterNoon+900000);
@@ -471,4 +471,38 @@ test('retry uses the same opaque recording ID and sends only counts by place and
  assert.equal(run('data.hits.find(h=>h.trailId).passes'),2);
  assert.ok(run("!JSON.stringify(data).includes('lap')"));
  assert.notEqual(run("sessionKey='record-two';passPayload(q).recording"),run('data.recording'));
+});
+
+test('round only outside estimates to five minutes across the list, details and map',()=>{
+ const run=reviewApp();
+ run("const id='l-kt-22';state.expanded=true");
+ for(const [input,expected] of [[0,0],[2,0],[3,5],[7,5],[8,10],[12,10],[13,15],[178,180],[180,180],[null,null]]){
+   receive(run,{palisadesReport:[{id:'l-kt-22',observedAt:winterNoon,status:'open',minutes:input}]});
+   assert.equal(run('reportFor(id).minutes'),expected);
+   assert.equal(run('reports(id)?.minutes??null'),expected);
+ }
+ run("board.resort={[id]:{time:Date.now(),status:'open',origin:'Palisades',minutes:13}}");
+ assert.ok(run("liftList()").includes('~15<i>min'));
+ assert.ok(run("liftInfo(feat[id])").includes('~15 min'));
+ assert.equal(run("waitText(reports(id))"),'15 min');
+ run("lastContact=Date.now();board.lifts[id]={minutes:13,n:3,age:0}");
+ assert.equal(run('reports(id).minutes'),13);
+ const detail=run("liftInfo(feat[id])");
+ assert.ok(detail.includes('>13 min<')&&detail.includes('>~15 min<'));
+ run("board.lifts={};board.resort={};remote={};personalNotes[id]={status:'open',origin:'My note',time:Date.now(),minutes:17}");
+ assert.equal(run("reports(id).minutes"),15);
+ assert.equal(run("personalNotes[id].minutes"),17);
+ run("remote[id]={origin:'Liftie',time:Date.now(),status:'open',minutes:null}");
+ assert.equal(run("reports(id).minutes"),15);
+ run("write('manual',[{liftId:id,seconds:17*60,method:'manual',end:Date.now()}])");
+ assert.equal(run("reports(id).minutes"),17);
+});
+test('forecast rounding handles decimal midpoint and old whole-minute caches',()=>{
+ const run=app();
+ for(const [model,expected] of [[2.49,0],[2.5,5],[7.49,5],[7.5,10],[17.51,20]]){
+   receive(run,{statusLive:snapshot(),snowlist:queues({lifts:[{id:10478713,model,windHold:false}]})});
+   assert.equal(run("reports('l-kt-22').minutes"),expected);
+ }
+ run("forecasts['l-kt-22']={minutes:12,time:Date.now()}");
+ assert.equal(run("reports('l-kt-22').minutes"),10);
 });

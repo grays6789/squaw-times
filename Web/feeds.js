@@ -45,7 +45,14 @@ function parseStatus(data,now=Date.now()){
  }
  return result
 }
+// Round only provider estimates, including reloaded feeds and private Ikon notes.
+// Keep the original data available when a note is edited.
+const estimateMinutes=minutes=>Math.round(minutes/5)*5;
 function reportFor(id){
+ const report=providerReport(id);
+ return report?.minutes==null?report:{...report,minutes:estimateMinutes(report.minutes)}
+}
+function providerReport(id){
  if(state.sample){
    const i=priority(feat[id]),closed=['l-silverado','l-broken-arrow'].includes(id),hold=['l-siberia-express','l-alpine-bowl'].includes(id),scheduled=feat[id].type==='magic_carpet';
    const status=closed?'closed':hold?'hold':scheduled?'scheduled':'open';

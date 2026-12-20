@@ -76,15 +76,15 @@ function parseQueues(payload,now=Date.now()){
  for(const row of q.lifts){
    const id=osmToLift.get('way/'+row?.id);
    if(!id||row.windHold!==false||!Number.isFinite(row.model)||row.model<0||row.model>180)continue;
-   out[id]={minutes:Math.round(row.model),time}
+   out[id]={minutes:row.model,time}
  }
  return out
 }
 function forecastFor(id,r=reportFor(id)){
  if(state.sample||state.day!==today()||r?.status!=='open'||r.origin==='My note')return null;
  const v=forecasts[id];
- if(!validStamp(v?.time)||!Number.isInteger(v.minutes)||v.minutes<0||v.minutes>180)return null;
- return {minutes:v.minutes,time:v.time,forecast:true}
+ if(!validStamp(v?.time)||!Number.isFinite(v.minutes)||v.minutes<0||v.minutes>180)return null;
+ return {minutes:estimateMinutes(v.minutes),time:v.time,forecast:true}
 }
 function saveExtras(data,now){
  if(validSnapshot(data?.statusLive,now)){
