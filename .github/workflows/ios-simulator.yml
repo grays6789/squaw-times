@@ -15,7 +15,11 @@ concurrency:
 jobs:
   check-ios:
     name: Offline checks, unsigned Release build and iPhone smoke test
-    runs-on: macos-26
+    # Keep device archives on the latest runner. Use the smaller iOS 18 runtime
+    # for the interaction test so simulator first boot fits the hosted VM.
+    runs-on: macos-15
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
     timeout-minutes: 23
     steps:
       - uses: actions/checkout@v6

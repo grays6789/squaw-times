@@ -26,7 +26,7 @@ def candidates(inventory):
         and r["identifier"].startswith("com.apple.CoreSimulator.SimRuntime.iOS-")
     ]
     types = {item["name"]: item["identifier"] for item in inventory["devicetypes"]}
-    for runtime in sorted(runtimes, key=lambda r: tuple(map(int, re.findall(r"\d+", r["version"]))), reverse=True):
+    for runtime in sorted(runtimes, key=lambda r: (r["version"].startswith("18."), tuple(map(int, re.findall(r"\d+", r["version"])))), reverse=True):
         rid = runtime["identifier"]
         supported = {t["identifier"] for t in runtime.get("supportedDeviceTypes", [])}
         for device in inventory["devices"].get(rid, []):
@@ -93,12 +93,12 @@ def run(source):
         udid = create_phone()
         try:
             print(f"Booting {udid}", flush=True)
-            print(simctl("bootstatus", udid, "-b", timeout=240)[-500:], flush=True)
+            print(simctl("bootstatus", udid, "-b", timeout=310)[-500:], flush=True)
             print("Installing the test build", flush=True)
             # A cold CI simulator can take over a minute to unlock its app database.
             try:
                 simctl("install", udid, str(app), timeout=195)
-            except subprocess.TimeoutExpired:
+            except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
                 # The device may have finished the install after the client timed out.
                 try:
                     simctl("get_app_container", udid, bundle, "app", timeout=25)
@@ -108,10 +108,12 @@ def run(source):
             print(simctl("launch", udid, bundle), flush=True)
             container = Path(simctl("get_app_container", udid, bundle, "data"))
             check_report(container)
-        except Exception:
+        except Exception as exc:
+            if isinstance(exc, subprocess.TimeoutExpired) and exc.stdout:
+                print(exc.stdout[-1000:], flush=True)
             try:
                 print(simctl("spawn", udid, "log", "show", "--style", "compact", "--last", "90s",
-                             "--predicate", 'process == "SquawTimes"', timeout=15)[-3000:])
+                             "--predicate", 'process IN {"SquawTimes", "installd", "installcoordinationd", "SpringBoard"}', timeout=15)[-3000:])
             except subprocess.SubprocessError:
                 pass
             raise
