@@ -1,0 +1,57 @@
+/* Exercise the exact JS loaded by native JavaScriptCore, using synthetic GPS only. */
+'use strict';
+const fs = require('node:fs');
+const vm = require('node:vm');
+const assert = require('node:assert/strict');
+const read = path => fs.readFileSync(__dirname + '/../' + path, 'utf8');
+const context = vm.createContext({});
+vm.runInContext(read('Web/engine.js'), context);
+const script = read('SquawTimes/QueueSharing.swift').match(/static let program = """([\s\S]*?)"""/)[1];
+const factory = vm.runInContext(script, context);
+const json = read('Web/mountain.json');
+const mountain = JSON.parse(json);
+context.window = context;
+vm.runInContext(read('Web/sample.js'), context);
+const points = context.samplePoints(mountain);
+const step = factory(json);
+const reports = [], silent = factory(json), noisy = factory(json), stale = factory(json);
+for (const point of points) {
+  const fix = {t:point.t, coords:{latitude:point.lat,longitude:point.lng,altitude:point.alt,
+    speed:point.speed,accuracy:point.accuracy}};
+  assert.equal(silent(fix,0),'','no uploads in the foreground');
+  assert.equal(stale(fix,point.t + 50000),'','old fixes do not trigger an upload');
+  const noHeight = noisy({...fix,coords:{...fix.coords,altitude:null}},point.t);
+  if (noHeight) assert.equal(JSON.parse(noHeight).ascents, undefined);
+  const text = step(fix, point.t);
+  if (!text) continue;
+  const report = JSON.parse(text);
+  assert.ok(text.length < 4096);
+  assert.doesNotMatch(text,/"(latitude|longitude|lat|lng|alt|altitude|speed|accuracy|name|points|trailId|hits|userId|token|device)"/);
+  assert.ok(Object.keys(report).every(k=>['ascents','queue','waits'].includes(k)));
+  if (report.queue) assert.equal(report.queue.partial,false);
+  if (report.ascents) assert.ok(report.ascents.every(a => a.queueSec >= 15 && a.durationSec >= 30 && a.riseM >= 12));
+  reports.push(report);
+}
+const expected = new context.SkiEngine(mountain, points).summary();
+const motions = new Set(reports.flatMap(r=>r.ascents || []).map(r=>r.observedAt));
+assert.ok(motions.size>0);
+assert.deepEqual([...motions], Array.from(expected.ascents, a=>a.observedAt));
+assert.ok(reports.some(r=>r.queue));
+assert.ok(reports.some(r=>r.waits));
+assert.ok(reports.some(r=>r.queue===null));
+const requests=[];
+const bridge=read('SquawTimes/MapWebView.swift').match(/static let script = """([\s\S]*?)"""/)[1];
+context.webkit={messageHandlers:{squaw:{postMessage:msg=>requests.push(msg)}}};
+vm.runInContext(bridge,context);
+const host='group.example.workers.dev';
+context.SquawNative.getLiftAlerts(host);
+context.SquawNative.setLiftAlerts(host,true);
+context.SquawNative.setQueueSharing(host,true);
+context.SquawNative.setQueueSharing(host,false);
+context.SquawNative.setLiftAlerts(host,false);
+assert.deepEqual(JSON.parse(JSON.stringify(requests)), [
+  {action:'getLiftAlerts',host},{action:'setLiftAlerts',host,enabled:true},
+  {action:'setQueueSharing',host,enabled:true},{action:'setQueueSharing',host,enabled:false},
+  {action:'setLiftAlerts',host,enabled:false}
+]);
+console.log('Passed background report and alert bridge checks, including',motions.size,'matching climbs.');

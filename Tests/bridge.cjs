@@ -1,4 +1,5 @@
 /* Smoke test for the app's WK bridge and tracking logic. Node 18 or later, no packages. */
+require('./locked.cjs');
 const vm = require('node:vm');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -30,7 +31,7 @@ vm.createContext(ctx);
 const fire = (name, detail) => listeners['squaw-' + name]({detail});
 const run = source => vm.runInContext(source, ctx);
 run(script);
-for (const file of ['data', 'engine', 'sample', 'board', 'record']) {
+for (const file of ['data', 'engine', 'sample', 'board', 'activity', 'beta', 'record']) {
   run(fs.readFileSync(path.join(web, file + '.js'), 'utf8'));
 }
 run('dbEntry = fakeStore; initNative()');

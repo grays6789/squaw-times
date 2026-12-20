@@ -1,4 +1,6 @@
+import {subscribe,notify} from "./push.mjs";
 import {addResortData,refreshStatus} from "./schedule.mjs";
+import {purgeActivity} from "./activity.mjs";
 import { stamp, send, readBody, rollOver, readDay, contribute } from "./board.mjs";
 
 const encoder = new TextEncoder();
@@ -41,9 +43,10 @@ function cors(response) {
   return response;
 }
 
-async function serve(request, env) {
+async function serve(request, env, ctx) {
   const url = new URL(request.url);
-  if (url.pathname !== "/api/board") return send({error:"Not found."},404);
+  const alerts=url.pathname==="/api/alerts";
+  if (!alerts && url.pathname !== "/api/board") return send({error:"Not found."},404);
   if (url.protocol!=="https:" && !["localhost","127.0.0.1","[::1]"].includes(url.hostname)) {
     return send({error:"Use an HTTPS endpoint."},403);
   }
@@ -61,14 +64,17 @@ async function serve(request, env) {
   const now=Date.now(),{day,hour}=stamp(now);
   const key=await dayKey(request,env.BETA_TOKENS,day);
   if (!key) return send({error:"Enter a valid tester token."},401);
-  if (Array.from(url.searchParams.keys()).some(name => name!=="date") ||
+  if ((alerts && url.search) || Array.from(url.searchParams.keys()).some(name => name!=="date") ||
       url.searchParams.getAll("date").length>1) return send({error:"Unexpected query parameters."},400);
   const db=env.DB;
   if (!db) return send({error:"Community storage is unavailable."},503);
-  await rollOver(db,day);
+  // Only the authenticated native app sends its APNs registration token.
+  if (alerts) return subscribe(request,env,request.headers.get("authorization").slice(7),now);
+  await Promise.all([rollOver(db,day),purgeActivity(db,day,now)]);
   if (request.method==="GET") return addResortData(await readDay(db,request,now,day,key),env,now,day);
   if (request.method==="DELETE") {
     await db.batch([
+      db.prepare("DELETE FROM ski_activity WHERE day=? AND person=?").bind(day,key),
       db.prepare("DELETE FROM ski_waits WHERE day=? AND person=?").bind(day,key),
       db.prepare("DELETE FROM ski_visits WHERE day=? AND person=?").bind(day,key),
     ]);
@@ -76,7 +82,14 @@ async function serve(request, env) {
   }
   const body = await readBody(request);
   if (!body) return send({error:"Invalid report batch."},400);
-  return contribute(db,body,key,now,day,hour);
+  const result=await contribute(db,body,key,now,day,hour);
+  if (result.ok && body.ascents?.length && env.APNS_PRIVATE_KEY) {
+    // An unavailable alert service must not cause a recorded ascent to retry.
+    const delivery=notify(env,day,now).catch(()=>{});
+    if (ctx?.waitUntil) ctx.waitUntil(delivery);
+    else await delivery;
+  }
+  return result;
 }
 
 export default {
@@ -84,11 +97,13 @@ export default {
     // Ignore late triggers rather than issuing requests outside their window.
     const now=Date.now();
     if (Math.floor(controller.scheduledTime/300000)!==Math.floor(now/300000)) return;
+    if (env.DB) await purgeActivity(env.DB,stamp(now).day,now);
     await refreshStatus(env,now);
+    await notify(env,stamp(now).day,now).catch(()=>{});
   },
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     try {
-      return cors(await serve(request,env));
+      return cors(await serve(request,env,ctx));
     } catch {
       return cors(send({error:"The community board is temporarily unavailable."},503));
     }

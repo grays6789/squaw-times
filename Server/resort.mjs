@@ -1,3 +1,4 @@
+import "../Web/snowy.js";
 import ids from "./ids.mjs";
 import {stamp} from "./board.mjs";
 
@@ -40,6 +41,32 @@ async function fetchJSON(url, auth={}) {
 function fresh(time,now) {
   return Number.isSafeInteger(time) && time>now-15*60000 && time<=now+30000 &&
     stamp(time).day===stamp(now).day;
+}
+
+const snowyStatus=new Set(["open","closed","hold","scheduled","delayed","partial","wind","unknown"]);
+const snowyIDs=new Set(Object.values(globalThis.Snowy.ids));
+
+export function cleanSnowy(input,now) {
+  if (!Array.isArray(input)) return [];
+  const items=new Map();
+  for (const row of input.slice(0,100)) {
+    if (!row || !lifts.has(row.id) || !snowyIDs.has(row.id) ||
+        !snowyStatus.has(row.status) || !fresh(row.observedAt,now)) continue;
+    const {id,status,observedAt}=row;
+    if (!items.has(id) || items.get(id).observedAt<observedAt) items.set(id,{id,status,observedAt});
+  }
+  return [...items.values()];
+}
+
+// Use the same stable IDs and source observation clock on a phone and in the
+// scheduler. Do not cache weather, markup, queue guesses or provider metadata.
+export async function snowy(now) {
+  const raw=await fetchJSON(globalThis.Snowy.endpoint);
+  try {
+    return cleanSnowy(globalThis.Snowy.report(raw,now)?.items,now);
+  } catch {
+    return [];
+  }
 }
 
 export function licensedEndpoint(env) {

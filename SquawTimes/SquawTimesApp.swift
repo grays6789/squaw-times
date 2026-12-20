@@ -4,6 +4,7 @@ import UniformTypeIdentifiers
 
 @main
 struct SquawTimesApp: App {
+    @UIApplicationDelegateAdaptor(LiftNotificationDelegate.self) private var notificationDelegate
     @StateObject private var recorder = Recorder()
     @Environment(\.scenePhase) private var phase
 
@@ -12,7 +13,10 @@ struct SquawTimesApp: App {
             MainSurface(recorder: recorder)
                 .preferredColorScheme(.light)
                 .onChange(of: phase) { phase in
-                    if phase == .active { recorder.activeAgain() }
+                    if phase == .active {
+                        recorder.activeAgain()
+                        LiftAlerts.shared.restore()
+                    }
                 }
         }
     }

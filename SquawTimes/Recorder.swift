@@ -31,6 +31,13 @@ final class Recorder: NSObject, ObservableObject, CLLocationManagerDelegate {
     private let manager = CLLocationManager()
     private let store = TrackStore()
     private var detector = LiftDetector()
+    private let queueSharing = QueueSharing()
+
+    func setQueueSharing(_ host: String, enabled: Bool) {
+        if enabled && (wantsStart || running || (status == "paused" && today != nil)) { queueSharing.enable(host) }
+        else { queueSharing.clear() }
+    }
+
     private var wantsStart = false
     private var elevationAnchor: Double?
     private var filteredElevation: Double?
@@ -85,6 +92,7 @@ final class Recorder: NSObject, ObservableObject, CLLocationManagerDelegate {
         guard UIApplication.shared.applicationState == .active else { return }
         wantsStart = false
         guard !hasPermissionIssue else {
+            queueSharing.clear()
             status = "denied"
             note = "Enable While Using the App and Precise Location in iPhone Settings to record."
             showRecorder = true
@@ -126,6 +134,7 @@ final class Recorder: NSObject, ObservableObject, CLLocationManagerDelegate {
     }
 
     func pause() {
+        queueSharing.pause()
         closeSensor()
         guard var day = today else {
             status = "idle"; note = ""; sink?.stateChanged(); return
@@ -140,6 +149,7 @@ final class Recorder: NSObject, ObservableObject, CLLocationManagerDelegate {
     }
 
     func stop() {
+        queueSharing.clear()
         closeSensor()
         if var day = today {
             let date = Date()
@@ -210,6 +220,7 @@ final class Recorder: NSObject, ObservableObject, CLLocationManagerDelegate {
     }
 
     private func failSaving(_ error: Error) {
+        queueSharing.clear()
         closeSensor()
         today?.suspend(at: Date())
         status = "error"
@@ -221,6 +232,7 @@ final class Recorder: NSObject, ObservableObject, CLLocationManagerDelegate {
     func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
         if running && hasPermissionIssue {
             pause()
+            queueSharing.clear()
             status = "denied"
             note = "Recording paused. Location access changed."
             sink?.stateChanged()
@@ -237,6 +249,7 @@ final class Recorder: NSObject, ObservableObject, CLLocationManagerDelegate {
         guard running else { return }
         if (error as? CLError)?.code == .denied {
             pause()
+            queueSharing.clear()
             status = "denied"
             note = "Location access is unavailable."
         } else { note = "Waiting for a GPS signal" }
@@ -279,6 +292,7 @@ final class Recorder: NSObject, ObservableObject, CLLocationManagerDelegate {
                     elevationAnchor = avg
                 } else { elevationAnchor = max(avg, anchor) }
             }
+            queueSharing.receive(point, background: UIApplication.shared.applicationState == .background)
             if let name = detector.receive(point) { day.liftNames.append(name) }
             points.append(point)
             day.count = points.count

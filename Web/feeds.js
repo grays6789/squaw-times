@@ -1,7 +1,7 @@
 
 'use strict';
 // A ride is evidence of activity, never permission to board.
-const statusWords={open:'Open',closed:'Closed',hold:'On hold',scheduled:'Scheduled',delayed:'Delayed',unknown:'Unknown'};
+const statusWords={open:'Open',closed:'Closed',hold:'On hold',scheduled:'Scheduled',delayed:'Delayed',wind:'Windy conditions',partial:'Mid-station only',unknown:'Unconfirmed'};
 const normal=s=>String(s).toLowerCase().replace(/[^a-z0-9]/g,'');
 const liftIDs=Object.fromEntries(mountain.lifts.map(l=>[normal(l.name),l.id]));
 Object.assign(liftIDs,{
@@ -14,10 +14,13 @@ Object.assign(liftIDs,{
 });
 let remote={},resortPending=false,resortStarted=0,receivedAt=0,personalNotes=read('resort-notes',{}),ownRides={};
 let resortFailed=false,operationsWake=null,calendarDay=today();
-const opsKey='ops-cache-v4';
+const opsKey='ops-cache-v5';
+const canRide=r=>r?.status==='open'||r?.status==='partial';
+const sourceRank=r=>({Palisades:5,'Snowy Roads':4,Icecoast:3,'status.live':2,Liftie:1})[r?.origin]||0;
+const betterReport=(a,b)=>sourceRank(a)>sourceRank(b)||sourceRank(a)===sourceRank(b)&&a.time>=b.time;
 const stampMs=s=>{let v=Number(s)||Date.parse(s);return v<1e11?v*1000:v};
 const validStamp=(time,now=Date.now(),ttl=15)=>Number.isFinite(time)&&time<=now+30000&&now-time<ttl*60000&&SkiEngine.clock(time).date===SkiEngine.clock(now).date;
-const cleanStatus=s=>({open:'open',closed:'closed',hold:'hold',onhold:'hold',windhold:'hold',delay:'delayed',delayed:'delayed',scheduled:'scheduled',expected:'scheduled'})[normal(s)]||'unknown';
+const cleanStatus=s=>({open:'open',closed:'closed',hold:'hold',onhold:'hold',windhold:'hold',windyconditions:'wind',wind:'wind',opentomidstationonly:'partial',partial:'partial',delay:'delayed',delayed:'delayed',scheduled:'scheduled',expected:'scheduled'})[normal(s)]||'unknown';
 function parseStatus(data,now=Date.now()){
  const result={};
  for(const key of ['palisades','alpine']){
@@ -50,14 +53,14 @@ function reportFor(id){
  }
  if(state.day!==today())return null;
  const off=[board.resort?.[id],remote[id]].filter(r=>r&&validStamp(r.time));
- const live=off.sort((a,b)=>Number(b.origin==='Palisades')-Number(a.origin==='Palisades')||b.time-a.time)[0];
+ const live=off.sort((a,b)=>sourceRank(b)-sourceRank(a)||b.time-a.time)[0];
  const mine=personalNotes[id],note=validStamp(mine?.time)?mine:null;
  if(!note||live?.origin==='Palisades'&&live.minutes!=null)return live??null;
  if(!live)return note;
  if(live.status!=='open'||note.status!=='open')return live;
  return {...live,minutes:note.minutes,noteTime:note.time}
 }
-function isUnavailable(rec){return rec&&rec.status!=='open'&&rec.status!=='unknown'}
+function isUnavailable(rec){return !!rec&&!canRide(rec)}
 function measured(id){
  const r=community(id);
  if(isUnavailable(reportFor(id)))return null;
@@ -78,14 +81,14 @@ function reports(id){
 }
 function ownMeasurement(q){
  if(!q||sessionName!=='Recorded day'||sessionKey==='sample')return;
- for(const w of q.waits)if(w.accepted&&!w.partial&&validStamp(w.end))ownRides[w.liftId]=w
+ for(const w of q.waits)if(w.accepted&&w.verified&&!w.partial&&validStamp(w.end))ownRides[w.liftId]=w
 }
 
 function filterSaved(items,now){
  const clean={};
  for(const f of mountain.lifts){
    const x=items?.[f.id];
-   if(!validStamp(x?.time,now)||!['Liftie','Palisades','status.live'].includes(x.origin))continue;
+   if(!validStamp(x?.time,now)||!['Liftie','Palisades','status.live','Snowy Roads'].includes(x.origin))continue;
    const status=cleanStatus(x.status);
    if(status==='unknown')continue;
    const minutes=x.origin==='Palisades'&&status==='open'&&Number.isInteger(x.minutes)&&x.minutes>=0&&x.minutes<=180?x.minutes:null;
@@ -96,7 +99,7 @@ function filterSaved(items,now){
 function restoreOperations(now=Date.now()){
  const cache=read(opsKey,{}),clock=TahoeHours.windowAt(now);
  remote=clock.active?filterSaved(cache.items,now):{};
- runSheet=clock.active?cleanRuns(cache.runs?.rows,cache.runs?.time,now):null;
+ runSheet=clock.active?cleanRuns(cache.runs?.rows,cache.runs?.time,now,cache.runs?.origin):null;
  forecasts=clock.active?cache.forecasts||{}:{};
  if(Object.keys(remote).length&&validStamp(cache.checked,now,5)){
    receivedAt=resortStarted=cache.checked;resortFailed=!!cache.failed
@@ -108,10 +111,10 @@ function updateOperations(data,now=Date.now()){
  saveExtras(data,now);
  for(const [id,item] of Object.entries(fresh)){
    const last=saved[id];
-   if(!last||last.time<=item.time||item.origin==='Palisades'&&last.origin!=='Palisades')saved[id]=item
+   if(!last||betterReport(item,last))saved[id]=item
  }
  remote=saved;resortFailed=!Object.keys(fresh).length;receivedAt=now;
- write(opsKey,{checked:resortStarted||now,items:remote,runs:runSheet?{time:runSheet.time,rows:runSheet.rows}:null,forecasts,failed:resortFailed})
+ write(opsKey,{checked:resortStarted||now,items:remote,runs:runSheet?{time:runSheet.time,rows:runSheet.rows,origin:runSheet.origin}:null,forecasts,failed:resortFailed})
 }
 function rollDate(){
  const date=today();
@@ -158,6 +161,7 @@ async function syncResort(force=false){
    resortPending=false;
    updateOperations(data);
    if(!state.sample){
+     if(!offline)announceActivity();
      refreshInfo();
      if(typeof dialogName!=='undefined'&&dialogName==='runsReport'&&$('#pop').open)renderRuns(!!$('#runChips [data-act="runFilter:open"].pick'));
      if(force)toast(resortFailed?'No new status received. Check the Mountain Report.':'Lift status updated.')

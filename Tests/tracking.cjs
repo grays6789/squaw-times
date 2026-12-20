@@ -107,3 +107,88 @@ test('reverse gondola trips are private rides, never a second ski run or wait',(
   assert.equal(out.liftSec,120);
   assert.equal(out.hits.length,0);
 });
+
+test('live queue is provisional, expires on departure or pause, and never counts as an ascent',()=>{
+  const pts=ride({up:false}), e=new SkiEngine(f,pts);
+  const before=e.summary();
+  assert.equal(before.queue.liftId,'lift');
+  assert.equal(before.queue.partial,false);
+  assert.equal(before.queue.seconds,120);
+  assert.deepEqual(before.waits,[]);
+  assert.deepEqual(before.ascents,[]);
+  e.add({...pts.at(-1),speed:5,t:pts.at(-1).t+2000,lng:pos(10,0)[0]});
+  assert.equal(e.summary().queue,null);
+  const paused=new SkiEngine(f,pts);
+  assert.ok(paused.summary().queue);
+  paused.pause();
+  assert.equal(paused.summary().queue,null);
+  const stationary=pts.map(p=>({...p,lat:origin[1],speed:0}));
+  assert.equal(new SkiEngine(f,stationary).summary().queue,null);
+});
+
+test('uphill evidence arrives once, after sustained movement from a measured queue',()=>{
+  const e=new SkiEngine(f);
+  const pts=ride({pause:90});
+  const boarding=start+150000;
+  for(const p of pts) {
+    e.add(p);
+    if(p.t<boarding+30000)assert.equal(e.summary().ascents.length,0);
+  }
+  const q=e.summary();
+  assert.equal(q.queue,null);
+  assert.equal(q.ascents.length,1);
+  const [a]=q.ascents;
+  assert.equal(a.liftId,'lift');
+  assert.equal(a.boardedAt,boarding);
+  assert.equal(a.queueSec,120);
+  assert.ok(a.riseM>=12 && a.progressM>=85 && a.quality>=.75);
+  assert.equal(q.waits[0].verified,true);
+  assert.deepEqual(q,new SkiEngine(f,pts).summary());
+});
+
+test('incomplete waits, walk-ons, missing altitude, jumps, bad precision and flat trips cannot announce a lift',()=>{
+  const points=ride();
+  const traces=[
+    points.slice(29),ride({line:0}),
+    points.map(p=>({...p,alt:null})),
+    points.map(p=>({...p,alt:2200})),
+    points.map((p,i)=>({...p,alt:i===92?2290:2200})),
+    points.map(p=>({...p,accuracy:35})),
+    points.map(p=>({...p,speed:p.t>start+150000?0:p.speed})),
+    points.map((p,i)=>({...p,break:i===80})),
+    points.map((p,i)=>({...p,alt:2200-i*.5}))
+  ];
+  for(const trace of traces)assert.deepEqual(new SkiEngine(f,trace).summary().ascents,[]);
+});
+
+test('indistinguishable lift terminals and parallel paths stay ambiguous',()=>{
+  const near={...f.lifts[0],id:'other',path:[pos(4,0),pos(4,600,2400)]};
+  const overlapping={lifts:[...f.lifts,near],trails:[]};
+  assert.equal(new SkiEngine(overlapping,ride({up:false})).summary().queue,null);
+  assert.deepEqual(new SkiEngine(overlapping,ride()).summary().ascents,[]);
+});
+
+test('synthetic traces follow the actual Wa She Shu and Alpine station paths',()=>{
+  for(const id of ['l-wa-she-shu','l-summit-six','l-roundhouse','l-alpine-bowl','l-treeline-cirque']){
+    const {path}=mountain.lifts.find(l=>l.id===id);
+    const [x,y,z]=path[0], pts=[];
+    let meters=0;
+    const stations=path.map(([a,b,c],i)=>{
+      if(i)meters+=Math.hypot((a-path[i-1][0])*86200,(b-path[i-1][1])*111195);
+      return {a,b,c,meters};
+    });
+    for(const p of ride()) {
+      const d=(p.lat-origin[1])*111195;
+      if(d<0)pts.push({...p,lng:x,lat:y-d/111195,alt:z});
+      else {
+        const j=stations.findIndex((s,i)=>i>0&&s.meters>=d);
+        if(j<0)break;
+        const a=stations[j-1],b=stations[j],mix=(key)=>a[key]+(b[key]-a[key])*(d-a.meters)/(b.meters-a.meters);
+        pts.push({...p,lng:mix('a'),lat:mix('b'),alt:mix('c')});
+      }
+    }
+    const result=new SkiEngine(mountain,pts).summary();
+    assert.deepEqual(result.ascents.map(a=>a.liftId),[id],id);
+    assert.equal(result.ascents[0].queueSec,120);
+  }
+});

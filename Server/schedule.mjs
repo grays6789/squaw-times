@@ -1,6 +1,6 @@
 import "../Web/hours.js";
 import {send} from "./board.mjs";
-import {cleanIcecoast,cleanLiftie,cleanReport,hasIcecoast,icecoast,icecoastSources,licensedEndpoint,liftie,report} from "./resort.mjs";
+import {cleanSnowy,snowy,cleanIcecoast,cleanLiftie,cleanReport,hasIcecoast,icecoast,icecoastSources,licensedEndpoint,liftie,report} from "./resort.mjs";
 
 const official="palisadesReport";
 
@@ -20,11 +20,13 @@ async function refreshProvider(env,source,slot,now) {
   if (!row) return;
   let data;
   const previous=decode(row.payload);
-  if (source===official) {
-    const rows=await report(env,now);
-    if (!rows.length) return;
+  if (source==="snowy" || source===official) {
+    const primary=source==="snowy";
+    const rows=primary ? await snowy(now) : await report(env,now);
+    if (!rows.length) return false;
     // Keep a newer observation if an older response arrives for the same lift.
-    const recent=new Map(cleanReport(previous,now).map(r=>[r.id,r]));
+    const clean=primary ? cleanSnowy : cleanReport;
+    const recent=new Map(clean(previous,now).map(r=>[r.id,r]));
     data=rows.map(r=>recent.get(r.id)?.observedAt>r.observedAt ? recent.get(r.id) : r);
   } else if (icecoastSources.has(source)) {
     const rows=await icecoast(env,source,now);
@@ -44,10 +46,16 @@ async function refreshProvider(env,source,slot,now) {
 export async function refreshStatus(env,now=Date.now()) {
   const clock=globalThis.TahoeHours.windowAt(now);
   if (!clock.active || !env.DB) return;
-  const sources=["palisades","alpine"];
+  // Only the owner of the primary claim may start the fallback. A concurrent
+  // invocation that found a claimed slot must not assume the request failed.
+  const primary=refreshProvider(env,"snowy",clock.slot,now).then(result=>{
+    if (result===false) return Promise.all(["palisades","alpine"].map(side=>
+      refreshProvider(env,side,clock.slot,now)));
+  });
+  const sources=[];
   if (licensedEndpoint(env)) sources.push(official);
   if (hasIcecoast(env)) sources.push(...icecoastSources.keys());
-  await Promise.all(sources.map(source=>refreshProvider(env,source,clock.slot,now)));
+  await Promise.all([primary,...sources.map(source=>refreshProvider(env,source,clock.slot,now))]);
 }
 
 // This path is read-only for provider data. Opening the board, refreshing it
@@ -60,6 +68,8 @@ export async function addResortData(res,env,now,day) {
     const {results}=await env.DB.prepare(`
       SELECT provider,payload FROM ski_status_feed WHERE last_success>?
     `).bind(now-16*60000).all();
+    const primary=cleanSnowy(decode(results.find(r=>r.provider==="snowy")?.payload),now);
+    if (primary.length) data.snowyLifts=primary;
     for (const {provider,payload} of results) {
       const value=decode(payload);
       if (provider===official && licensedEndpoint(env)) {
@@ -68,7 +78,7 @@ export async function addResortData(res,env,now,day) {
       } else if (icecoastSources.has(provider) && hasIcecoast(env)) {
         const rows=cleanIcecoast(value,provider,now);
         if (rows.length) (data.icecoast??=[]).push(...rows);
-      } else if (provider==="palisades" || provider==="alpine") {
+      } else if (!primary.length && (provider==="palisades" || provider==="alpine")) {
         const mapped=cleanLiftie(value,now);
         if (mapped) data[provider]=mapped;
       }

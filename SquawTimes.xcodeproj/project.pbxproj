@@ -14,6 +14,8 @@
     AA0000000000000000000007 = {isa = PBXBuildFile; fileRef = AB0000000000000000000007; };
     AA0000000000000000000008 = {isa = PBXBuildFile; fileRef = AB0000000000000000000008; };
     AA0000000000000000000009 = {isa = PBXBuildFile; fileRef = AB000000000000000000000B; };
+    AA000000000000000000000A = {isa = PBXBuildFile; fileRef = AB000000000000000000000C; };
+    AA000000000000000000000B = {isa = PBXBuildFile; fileRef = AB000000000000000000000E; };
     /* End PBXBuildFile section */
 
     /* Begin PBXFileReference section */
@@ -28,6 +30,9 @@
     AB0000000000000000000009 = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
     AB000000000000000000000A = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = SquawTimes.app; sourceTree = BUILT_PRODUCTS_DIR; };
     AB000000000000000000000B = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoardCredentials.swift; sourceTree = "<group>"; };
+    AB000000000000000000000C = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiftAlerts.swift; sourceTree = "<group>"; };
+    AB000000000000000000000D = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = SquawTimes.entitlements; sourceTree = "<group>"; };
+    AB000000000000000000000E = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QueueSharing.swift; sourceTree = "<group>"; };
     /* End PBXFileReference section */
 
     /* Begin PBXFrameworksBuildPhase section */
@@ -53,6 +58,9 @@
             AB0000000000000000000004,
             AB0000000000000000000005,
             AB000000000000000000000B,
+            AB000000000000000000000C,
+            AB000000000000000000000E,
+            AB000000000000000000000D,
             AB0000000000000000000006,
             AB0000000000000000000007,
             AB0000000000000000000009,
@@ -84,7 +92,7 @@
             BuildIndependentTargetsInParallel = 1;
             LastSwiftUpdateCheck = 1600;
             LastUpgradeCheck = 1600;
-            TargetAttributes = { AE0000000000000000000001 = { CreatedOnToolsVersion = 16.0; ProvisioningStyle = Automatic; }; };
+            TargetAttributes = { AE0000000000000000000001 = { CreatedOnToolsVersion = 16.0; ProvisioningStyle = Automatic; SystemCapabilities = { com.apple.Push = {enabled = 1; }; }; }; };
         };
         buildConfigurationList = AF0000000000000000000001;
         compatibilityVersion = "Xcode 14.0";
@@ -112,7 +120,7 @@
     AC0000000000000000000002 = {
         isa = PBXSourcesBuildPhase;
         buildActionMask = 2147483647;
-        files = (AA0000000000000000000001, AA0000000000000000000002, AA0000000000000000000003, AA0000000000000000000004, AA0000000000000000000005, AA0000000000000000000009,);
+        files = (AA0000000000000000000001, AA0000000000000000000002, AA0000000000000000000003, AA0000000000000000000004, AA0000000000000000000005, AA0000000000000000000009, AA000000000000000000000A, AA000000000000000000000B,);
         runOnlyForDeploymentPostprocessing = 0;
     };
     /* End PBXSourcesBuildPhase section */
@@ -156,8 +164,9 @@
         buildSettings = {
             ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
             ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+            CODE_SIGN_ENTITLEMENTS = SquawTimes/SquawTimes.entitlements;
             CODE_SIGN_STYLE = Automatic;
-            CURRENT_PROJECT_VERSION = 3;
+            CURRENT_PROJECT_VERSION = 4;
             GENERATE_INFOPLIST_FILE = NO;
             INFOPLIST_FILE = SquawTimes/Info.plist;
             LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks",);
@@ -177,8 +186,9 @@
         buildSettings = {
             ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
             ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+            CODE_SIGN_ENTITLEMENTS = SquawTimes/SquawTimes.entitlements;
             CODE_SIGN_STYLE = Automatic;
-            CURRENT_PROJECT_VERSION = 3;
+            CURRENT_PROJECT_VERSION = 4;
             GENERATE_INFOPLIST_FILE = NO;
             INFOPLIST_FILE = SquawTimes/Info.plist;
             LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks",);

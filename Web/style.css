@@ -385,3 +385,14 @@ header .rec svg{color:#ed431e}
 .mapModes .ib.reportMap{min-width:41px;width:41px;height:36px;padding:0;border-left:1px solid #dbe4ea;border-radius:0}
 .mapModes .ib.reportMap svg{width:20px;height:20px}
 @media(max-width:365px){.mapModes .ib.reportMap{min-width:36px;width:36px}.mapModes button{min-width:46px}}
+.liftRow>.status.wind,.status.wind{background:#fff0d2;color:#824504}
+.liftRow>.status.partial,.status.partial{background:#def3f2;color:#075d58}
+.status.wind,.status.partial{border-radius:7px;padding:5px 8px;line-height:1.25;white-space:normal}
+.signalBox{margin:12px 0;padding:13px 14px;border-radius:10px;background:#e9f3fa;color:var(--navy);font-size:15px;line-height:1.4}
+.signalBox p,.popbody .signalBox p{margin:5px 0 0;font-size:14px;color:#365065}
+.liftHome .rowtext .rideSignal{display:block;margin-top:4px;font-size:12.5px;color:#126393;line-height:1.35}
+@media(max-width:375px){
+ .mountainBar{gap:6px}.mountainBar .ib{width:42px;height:44px}
+ .sideSwitch button{padding-inline:2px;font-size:14px}
+ .liftRow>.status.wind,.liftRow>.status.partial{max-width:102px;text-align:center}
+}

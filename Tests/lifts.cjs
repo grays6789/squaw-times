@@ -3,7 +3,7 @@ const winterNoon=Date.parse('2027-01-12T20:00:00Z');
 function app(bag={},now=winterNoon){
  const c=vm.createContext({window:{},location:{protocol:'file:'},localStorage:{getItem:k=>bag[k],setItem:(k,v)=>bag[k]=v},matchMedia:()=>({matches:true}),console});
  vm.runInContext('Date.now=()=>'+now,c);
- c.window=c;for(const file of ['data','icons','engine','hours','board','feeds','operations','panels','lifts']){
+ c.window=c;for(const file of ['data','icons','engine','hours','board','feeds','snowy','operations','activity','beta','panels','lifts']){
   vm.runInContext(fs.readFileSync(path.resolve(__dirname,'../Web/'+file+'.js'),'utf8'),c);
  }
  return src=>vm.runInContext(src,c);
@@ -267,4 +267,83 @@ test('A new app instance restores fresh lift, forecast and run data without rene
  assert.equal(expired("reportFor('l-kt-22')"),null);
  assert.equal(expired("forecastFor('l-kt-22',{status:'open',origin:'status.live'})"),null);
  assert.equal(expired('currentRuns()'),null);
+});
+
+function detailedReport(areas,overrides={}){
+ const iso=new Date(winterNoon-240000).toISOString();
+ return {snowy:{resorts:{palisades:{
+  destinationKey:'palisades',mtnPowderFetchedAt:iso,
+  lifts:{freshness:{state:'live',sourceStale:false,lastSuccessAt:iso,...overrides}},
+  mtnPowder:{MountainAreas:areas}
+ }}}}
+}
+const areas=[
+ {Name:'Palisades Peak',Lifts:[{Id:595,Status:'Windy Conditions',WaitTime:0},{Id:603,Status:'Wind Hold'}],
+  Trails:[{Name:'Rock Garden',Status:'Closed'}]},
+ {Name:'Summit Peak',Lifts:[{Id:996,Status:'Open'},{Id:986,Status:'Open'},{Id:988,Status:'Closed'}],
+  Trails:[{Name:'Rock Garden',Status:'Open'}]},
+ {Name:'Scott/Lakeview Peak',Lifts:[{Id:987,Status:'Open'},{Id:990,Status:'Open to Mid-Station Only'}],Trails:[]}
+];
+test('Wa She Shu wind is distinct from scheduled, open and wind hold. Alpine partial service survives conflicting caches',()=>{
+ const bag={}, run=app(bag);
+ receive(run,{...detailedReport(areas),alpine:{lifts:{timestamp:winterNoon,status:{Roundhouse:'closed'}}}});
+ assert.equal(run("reportFor('l-wa-she-shu').status"),'wind');
+ assert.equal(run("reportFor('l-siberia-express').status"),'hold');
+ assert.equal(run("reports('l-wa-she-shu')"),null);
+ assert.equal(run("reportFor('l-roundhouse').status"),'open');
+ assert.equal(run("reportFor('l-treeline-cirque').status"),'partial');
+ assert.match(run("liftList()"),/Windy conditions/);
+ assert.equal(run("currentRuns().rows.length"),1);
+ assert.equal(run("trailReport('t-rock-garden').status"),'closed');
+ const warm=app(bag,winterNoon+120000);
+ warm("restoreOperations();state.side='Alpine';state.sort='open'");
+ assert.equal(warm("reportFor('l-wa-she-shu').status"),'wind');
+ assert.equal(warm("currentRuns().rows.length"),1);
+ assert.equal(warm("trailReport('t-rock-garden-alpine').status"),'open');
+ assert.match(warm('liftList()'),/Mid-station only/);
+ assert.equal(warm("liftList().match(/data-lift=/g).length"),4);
+ assert.equal(warm("liftList().includes('Sun Kid')"),false);
+ receive(warm,{alpine:{lifts:{timestamp:winterNoon,status:{Roundhouse:'closed'}}}});
+ assert.equal(warm("reportFor('l-roundhouse').status"),'open');
+});
+test('Old and degraded resort reports never imply access',()=>{
+ for(const patch of [{sourceStale:true},{state:'stale'},{lastSuccessAt:'invalid'},{lastSuccessAt:new Date(winterNoon-901000).toISOString()}]){
+   const run=app();receive(run,detailedReport(areas,patch));
+   assert.equal(run('currentRuns()'),null);
+   assert.equal(run("reportFor('l-roundhouse')"),null);
+ }
+});
+test('One activity banner needs three riders after a non-open report, then expires without changing status',()=>{
+ const run=app();
+ receive(run,detailedReport(areas));
+ run(`offline=false;lastContact=Date.now();board.date=today();
+      let popups=[];globalThis.toast=m=>popups.push(m);
+      const signal={n:2,at:Date.now(),since:Date.now()-1000};
+      board.activity={'l-siberia-express':{queued:{n:4,minutes:8,age:2},uphill:signal}};
+      board.lifts['l-siberia-express']={n:7,minutes:4,age:0};
+      announceActivity()`);
+ assert.equal(run('popups.length'),0);
+ assert.equal(run("reports('l-siberia-express')"),null);
+ assert.equal(run("activeSignals('l-siberia-express').queued.minutes"),null);
+ run('board.unlocked=true;signal.n=3;signal.since=Date.now()-245000;announceActivity()');
+ assert.equal(run('popups.length'),0);
+ run('signal.since=Date.now()-10000;announceActivity();announceActivity()');
+ assert.equal(run('popups.length'),1);
+ assert.match(run("liftList()"),/Riders moving uphill/);
+ assert.equal(run("reportFor('l-siberia-express').status"),'hold');
+ assert.equal(run("activeSignals('l-siberia-express').queued.minutes"),8);
+ assert.equal(run("movement('l-siberia-express',Date.now()+241000)"),null);
+ run("remote['l-siberia-express'].status='open'");
+ assert.equal(run("movement('l-siberia-express')"),null);
+});
+test('Activity upload strips route positions and keeps timing only for a current high-confidence queue',()=>{
+ const run=app();
+ run(`const candidate={liftId:'l-wa-she-shu',start:Date.now()-60000,end:Date.now(),seconds:60,quality:.87,partial:false,lat:40,name:'location'};
+ const episode={...candidate,observedAt:Date.now(),boardedAt:Date.now()-30000,queueSec:60,riseM:28,progressM:120,durationSec:30};
+ const payload=motionPayload({queue:candidate,ascents:[episode]},Date.now(),false)`);
+ assert.equal(run("payload.queue.seconds"),60);
+ assert.equal(run("payload.ascents[0].progressM"),120);
+ assert.doesNotMatch(run('betaBody(payload)'),/lat|location|longitude|points/);
+ assert.equal(run("Object.keys(motionPayload({queue:{...candidate,partial:true}},Date.now(),false)).length"),0);
+ assert.equal(run("Object.keys(motionPayload({queue:candidate,ascents:[episode]},Date.now()+250000,false)).length"),0);
 });

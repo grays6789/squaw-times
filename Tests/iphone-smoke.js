@@ -15,9 +15,11 @@
     const data = event.detail || {};
     const mapped = parseStatus(data);
     received = {
-      primary: !!data.statusLive,
+      primary: !!data.snowy,
+      alpineMatches: Object.keys(mapped).filter(id => feat[id]?.side === 'Alpine').length,
+      waSheShu: mapped['l-wa-she-shu']?.status,
       liftMatches: Object.keys(mapped).length,
-      reportRows: data.statusLive?.lifts?.runs?.items?.length || 0,
+      reportRows: snowyReport(data, Date.now())?.runs.length || 0,
       forecastMatches: Object.keys(parseQueues(data.snowlist)).length
     };
   });

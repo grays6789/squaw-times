@@ -1,4 +1,5 @@
 import ids from "./ids.mjs";
+import {activityWrites,readActivity,validActivityBody} from "./activity.mjs";
 
 const trails = new Set(ids.trails);
 const aliases ={'t-sunnyside-palisades':'t-sunnyside','t-alpine-bowl-alpine':'t-alpine-bowl','t-alpine-bowl-alpine-21bfa':'t-alpine-bowl','t-howards-hollow-alpine':'t-howards-hollow','t-wolverine-alpine':'t-wolverine'};
@@ -46,6 +47,7 @@ async function readBody(request) {
     if(!body || typeof body!=="object" || Array.isArray(body)) return null;
     if(body.hits!==undefined && (!Array.isArray(body.hits) || body.hits.length>3000)) return null;
     if(body.waits!==undefined && (!Array.isArray(body.waits) || body.waits.length>128)) return null;
+    if (!validActivityBody(body)) return null;
     return body;
   } catch { return null; }
 }
@@ -131,7 +133,8 @@ async function readDay(db,request,now,today,key) {
       ...(manual?{manual}:{}),
     };
   }
-  return send({date,counts,lifts:board,unlocked:open});
+  const activity=date===today ? await readActivity(db,today,now,open) : {};
+  return send({date,counts,lifts:board,unlocked:open,...(Object.keys(activity).length?{activity}:{})});
 }
 
 async function contribute(db, body, key, now, day, hour) {
@@ -157,7 +160,7 @@ async function contribute(db, body, key, now, day, hour) {
     if (!["all","single","regular"].includes(lane)) continue;
     samples.push({lift:w.liftId,method,lane,boarded:Math.min(Math.round(w.end),now),seconds:Math.round(w.seconds)});
   }
-  const writes =[];
+  const writes=activityWrites(db,body,key,now,day,lifts,stamp);
   if(masks.size) {
     const entries=Array.from(masks,([spot,mask])=>[spot,mask]);
     writes.push(db.prepare(`

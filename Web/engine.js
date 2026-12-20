@@ -74,7 +74,7 @@
   }
   function buildIndex(mountain) {
     if (indexed.has(mountain)) return indexed.get(mountain);
-    const tiles = new Map(), area = new Set(), names = new Map();
+    const tiles = new Map(), area = new Set(), names = new Map(), stations = [];
     for (const kind of ['lifts', 'trails']) {
       for (const f of mountain[kind] || []) {
         if (f.id == null || !Array.isArray(f.path) || f.path.length < 2) continue;
@@ -103,6 +103,7 @@
             area.add(key);
           }
         }
+        if (kind === 'lifts' && route.length) stations.push(route);
         if (kind === 'lifts' && (f.type === 'gondola' || f.type === 'cable_car')) {
           // A gondola download is neither a downhill run nor a new uphill wait.
           route.download = { id: f.id, key: 'download:' + f.id, name: route.name,
@@ -112,7 +113,7 @@
     }
     const allowed = Array.isArray(mountain.cells) && mountain.cells.length ? new Set(mountain.cells) : null;
     if (!allowed) for (const ring of Object.values(mountain.boundaries || {})) addInterior(area, ring);
-    const idx = { names, tiles, area: allowed || area };
+    const idx = { names, tiles, area: allowed || area, stations };
     indexed.set(mountain, idx);
     return idx;
   }
@@ -166,6 +167,7 @@
       this.index = buildIndex(mountain);
       this.points = [];
       this.waits = [];
+      this.ascents = [];
       this._meta = [];
       this._pieces = [];
       this._dirty = 1;
@@ -177,7 +179,7 @@
       for (const p of points || []) this.add(p);
     }
     // A gap ends both line and ride inference, including across GPX segments.
-    pause() { this._cut = true; this._ride = null; }
+    pause() { this._cut = true; this._ride = null; this._snapshot = null; }
     add(raw) {
       const p = normalize(raw), i = this.points.length, prev = this._meta[i - 1];
       if (raw && (raw.break || raw.breakBefore)) this.pause();
@@ -246,6 +248,7 @@
           (m.t - ride.lastMove > 10000 && ride.best >= ride.length - 10))) return false;
       if (q.s > ride.best + 1.5) { ride.lastMove = m.t; ride.best = q.s; }
       m.type = 'lift'; m.liftId = ride.id; m.trailId = null;
+      this._checkAscent(i);
       return true;
     }
     _findRide(i) {
@@ -292,7 +295,77 @@
         hist[j].type = 'lift'; hist[j].liftId = route.id; hist[j].trailId = null;
       }
       this._ride = { id: route.id, key: route.key, length: route.length, best: best.pos.s, lastMove: m.t };
-      if (boarding.atBase && !route.descending) this._line(k, route, best.score);
+      if (boarding.atBase && !route.descending) {
+        this._ride.board = k;
+        this._ride.wait = this._line(k, route, best.score);
+        this._checkAscent(i);
+      }
+    }
+    // A plausible ride in a personal replay is not sufficient evidence for a
+    // shared report. Require a continuous, unambiguous trip from the loader
+    // with sustained rise. Shallow starts may take longer to establish this.
+    _checkAscent(i) {
+      const ride = this._ride, wait = ride.wait;
+      if (!wait?.accepted || wait.verified) return;
+      const hist = this._meta, k = ride.board, end = hist[i], base = hist[k];
+      const duration = (end.t - base.t) / 1000;
+      if (duration < 30 || duration > 180 || i - k < 6) return;
+      const pos = end.lifts.get(ride.key), start = base.lifts.get(ride.key);
+      const progress = pos.s - start.s;
+      if (progress < 85 || progress / duration < 1.8 || progress / duration > 11) return;
+
+      let cross = 0, accuracy = 0, speeds = 0, moving = 0, good = 0;
+      const low = [], high = [], middle = [];
+      // The route must separate from adjacent chairs. A shared terminal or
+      // crossing is fine, two essentially identical cables are ambiguous.
+      const competing = new Set();
+      for (const [id, q] of base.lifts)
+        if (id !== ride.key && !q.route.descending && q.s < 40) competing.add(id);
+      for (let j = k; j <= i; j++) {
+        const h = hist[j], q = h.lifts.get(ride.key);
+        if (!q || q.cross > 32 || h.acc > 25 || (j > k && h.dt > 12)) return;
+        for (const id of competing) {
+          const other = h.lifts.get(id);
+          if (!other || other.cross > q.cross + Math.max(12, 2 * h.acc)) competing.delete(id);
+        }
+        cross += q.cross;
+        accuracy += h.acc;
+        if (j > k && h.speed != null) {
+          speeds++;
+          if (h.speed >= 1.5 && h.speed <= 12.5) moving++;
+        }
+        // Use independent raw altitude fixes so a single spike cannot
+        // generate a run of correlated, smoothed samples above the threshold.
+        const alt = this.points[j].alt;
+        if (alt == null) continue;
+        good++;
+        const f = (h.t - base.t) / (end.t - base.t);
+        if (f <= .2) low.push(alt);
+        if (f >= .8) high.push(alt);
+        if (f >= .3 && f <= .7) middle.push(alt);
+      }
+      const count = i - k + 1;
+      if (competing.size || good < .75 * count || (speeds > 2 && moving < .7 * speeds) ||
+          cross / count > 14 || accuracy / count > 16 ||
+          low.length < 2 || high.length < 2 || middle.length < 2) return;
+      const median = a => a.sort((a,b) => a - b)[Math.floor(a.length / 2)];
+      // Conservative medians at both ends when there are only two samples.
+      const first = median(low), last = -median(high.map(x => -x)), mid = median(middle);
+      const rise = last - first;
+      if (rise < 12 || rise > progress * .95 || mid < first + 2 || mid > last - 2) return;
+      const quality = Math.min(wait.quality, Math.round((.99 - accuracy / count / 125
+        - cross / count / 105) * 100) / 100);
+      if (quality < .75) return;
+      // Replace the row rather than mutating an earlier published snapshot.
+      const verified = { ...wait, verified: true };
+      this.waits[this.waits.length - 1] = ride.wait = verified;
+      // A walk-on can measure a short wait. It is not proof of a queue
+      // beginning to move and never contributes to a reopening alert.
+      if (wait.seconds >= 15) this.ascents.push({
+        liftId: ride.id, boardedAt: base.t, observedAt: end.t, queueSec: wait.seconds,
+        riseM: Math.round(rise), progressM: Math.round(progress),
+        durationSec: Math.round(duration), quality
+      });
     }
     _boarding(i, j, route) {
       const hist = this._meta, id = route.key, lower = this._back(i, 105);
@@ -345,14 +418,16 @@
       }
       return { index: candidate, atBase: true };
     }
-    _line(k, route, pathError) {
+    // Use the same start rule while the rider is still waiting and when the
+    // exact chair is known. No provisional observation counts as a boarding.
+    _lineWindow(k, route) {
       const hist = this._meta, end = hist[k].t;
       if (k <= this._first) return;
       let j = k, totalAcc = 0, count = 0, clipped = false, lastFast = null;
       while (j > this._first) {
         const h = hist[j], p = hist[j - 1];
         if (h.type === 'lift' || h.type === 'wait') break;
-        if (end - p.t > 90 * 60000 || dist(p, route.base) > 155) { clipped = true; break; }
+        if (h.dt > 16 || end - p.t > 90 * 60000 || dist(p, route.base) > 155) { clipped = true; break; }
         const instantaneous = dist(h, p) / h.dt;
         const shuffling = h.speed != null
           ? h.speed <= 2.25 && instantaneous < Math.max(12, 4 * (h.acc + p.acc) / h.dt)
@@ -363,23 +438,65 @@
           // approach to the queue or a nearby lodge stop.
           if (h.dt > 4 || instantaneous > 5 || (h.speed != null && h.speed > 4.5)) break;
           if (lastFast === null) lastFast = j;
-          if (hist[lastFast].t - p.t > 4) { j = lastFast; break; }
+          if (hist[lastFast].t - p.t > 4000) { j = lastFast; break; }
         } else lastFast = null;
         totalAcc += h.acc; count++; j--;
       }
+      // A quick glide at the very start is the approach, not an in-line
+      // surge. Only bridge short bursts with slower fixes on both sides.
+      if (lastFast !== null) j = lastFast;
       const seconds = Math.max(0, Math.round((end - hist[j].t) / 1000));
       const partial = clipped || j === this._first || (j > this._first && hist[j].type === 'lift');
       const meanAcc = count ? totalAcc / count : hist[k].acc;
+      return { j, end, seconds, partial, meanAcc };
+    }
+    _queueCandidate() {
+      const hist = this._meta, i = hist.length - 1, h = hist[i];
+      if (!h || this._cut || this._ride || i - this._first < 4 || h.acc > 20 ||
+          h.dt > 16 || h.speed > 2.25 || h.type === 'lift' || h.type === 'wait') return null;
+      const recent = this._back(i, 8);
+      if (h.t - hist[this._first].t < 20000 || trend(hist, recent, i) > 2.25) return null;
+      // Average over several fixes to avoid flipping between nearby loaders.
+      const mean = (a,b) => {
+        let x = 0, y = 0;
+        for (let j = a; j <= b; j++) { x += hist[j].x; y += hist[j].y; }
+        return { x: x / (b - a + 1), y: y / (b - a + 1) };
+      };
+      const here = mean(recent, i);
+      let best = Infinity, second = Infinity, route;
+      for (const r of this.index.stations) {
+        const d = dist(here, r.base);
+        if (d < best) { second = best; best = d; route = r; }
+        else if (d < second) second = d;
+      }
+      if (!route || best > 85 || second - best < Math.max(10, 1.5 * h.acc)) return null;
+      const { j, end, seconds, partial, meanAcc } = this._lineWindow(i, route);
+      if (seconds < 20 || meanAcc > 17 || i - j < 4) return null;
+      let early = j;
+      while (early < recent && hist[early + 1].t - hist[j].t <= 8000) early++;
+      const before = mean(j, early), approach = dist(before, route.base) - best;
+      // People stationary at a lodge or crossing the plaza are ambiguous.
+      // A provisional line must progress towards the station at walking pace.
+      if (approach < Math.max(4, meanAcc) || dist(h, route.base) > best + Math.max(8, 2 * h.acc) ||
+          (h.z != null && hist[early].z != null && Math.abs(h.z - hist[early].z) > 14)) return null;
+      const quality = Math.round((.97 - meanAcc / 110 - best / 600) * 100) / 100;
+      return { liftId: route.id, name: route.name, start: hist[j].t, end, seconds, quality, partial };
+    }
+    _line(k, route, pathError) {
+      const hist = this._meta, window = this._lineWindow(k, route);
+      if (!window) return;
+      const { j, end, seconds, partial, meanAcc } = window;
       const quality = Math.round(clamp(.99 - meanAcc / 110 - pathError / 115
         - (partial ? .43 : 0) - (hist[k].dt > 16 ? .26 : 0), .06, .98) * 100) / 100;
       if (partial && seconds === 0) return;
       const observation = { liftId: route.id, name: route.name, start: hist[j].t, end,
-        seconds, quality, partial, accepted: !partial && quality >= .65, ...clock(end) };
+        seconds, quality, partial, accepted: !partial && quality >= .65, verified: false, ...clock(end) };
       this.waits.push(observation);
       this._dirty = Math.min(this._dirty, j + 1);
       for (let z = j + 1; z <= k; z++) {
         hist[z].type = 'wait'; hist[z].liftId = route.id; hist[z].trailId = null;
       }
+      return observation;
     }
     _piece(startIndex, endIndex) {
       const hist = this._meta, first = hist[startIndex], end = hist[endIndex], type = end.type;
@@ -463,6 +580,7 @@
       this._refresh();
       const pts = this.points;
       const out = { points: pts, segments: [], runs: [], waits: this.waits.slice(), hits: [],
+        queue: this._queueCandidate(), ascents: this.ascents.slice(),
         state: 'rest', distanceM: 0, verticalM: 0, avgMph: 0, maxMph: 0, skiSec: 0,
         liftSec: 0, waitSec: 0, restSec: 0, elapsedSec: 0, rejected: this.rejected,
         start: pts.length ? pts[0].t : null, end: pts.length ? pts[pts.length - 1].t : null };

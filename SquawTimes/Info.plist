@@ -18,7 +18,7 @@
     <array><string>UIInterfaceOrientationPortrait</string></array>
     <key>UIUserInterfaceStyle</key><string>Light</string>
     <key>NSLocationWhenInUseUsageDescription</key>
-    <string>Record runs, speed, elevation and lift waits on this iPhone while the screen is locked. Optional sharing sends lift waits or trail and area visits by hour. Pause or finish to stop GPS.</string>
+    <string>Record runs, speed, elevation and lift waits on this iPhone while the screen is locked. Optional sharing sends lift waits, queue and uphill activity, or trail and area visits by hour. Pause or finish to stop GPS.</string>
     <key>UIBackgroundModes</key>
     <array><string>location</string></array>
 </dict>

@@ -26,6 +26,7 @@ function dayInfo(){
   html=head(name,subtitle)+'<div class="pad">';
   if(live){
    html+=buttons(btn('pause',paused?'Resume':'Pause',paused?'play':'pause','secondary'),btn('end','End day','square','dark'));
+   if(q.queue&&!paused)html+=`<div class="signalBox"><strong>${esc(liftName(feat[q.queue.liftId]))} · ${dur(q.queue.seconds)}</strong><p>Possible queue · Your wait is confirmed after boarding.</p></div>`;
    if(geoError)html+='<p class="notice">'+esc(geoError)+'</p>';
    else if(!nativeApp&&!paused)html+='<p class="note">Keep this page visible and the screen awake to record GPS.</p>';
   }

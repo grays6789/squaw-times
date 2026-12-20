@@ -3,13 +3,27 @@ import {readFileSync} from 'node:fs'
 import {randomBytes,timingSafeEqual} from 'node:crypto'
 import worker from './worker.mjs'
 import ids from './ids.mjs'
+import {liftBounds} from './activity.mjs'
 Object.defineProperty(globalThis.crypto.subtle,'timingSafeEqual',{value:timingSafeEqual})
 const tokens=Array.from({length:4},()=>randomBytes(32).toString('hex'))
 import assert from 'node:assert/strict'
 
 const sql = new DatabaseSync(':memory:')
-sql.exec(readFileSync(new URL('./migrations/0001_ski.sql',import.meta.url),'utf8'))
-sql.exec(readFileSync(new URL('./migrations/0002_status.sql',import.meta.url),'utf8'))
+const migrate=file=>sql.exec(readFileSync(new URL('./migrations/'+file,import.meta.url),'utf8'));
+const existingCache=()=>sql.prepare("SELECT * FROM ski_status_feed ORDER BY provider").all();
+migrate("0001_ski.sql");
+migrate("0002_status.sql");
+sql.exec("INSERT INTO ski_status_feed VALUES ('alpine',23,99,'{}')");
+const legacyCache=existingCache();
+migrate("0003_icecoast.sql");
+assert.deepEqual(existingCache(),legacyCache);
+migrate("0004_activity.sql");
+migrate("0005_push.sql");
+sql.exec("INSERT INTO ski_status_feed VALUES ('icecoastAlpine',64,801,'[]')");
+const beforeUpgrade=existingCache();
+migrate("0006_snowy.sql");
+assert.deepEqual(existingCache(),beforeUpgrade);
+sql.exec("DELETE FROM ski_status_feed");
 const env={BETA_TOKENS:JSON.stringify(tokens), DB:{
   prepare(stmt){
     const q=sql.prepare(stmt); let params=[]
@@ -142,6 +156,7 @@ globalThis.fetch=async(url,opts)=>{
     return new Response('forbidden',{status:403});
   }
   if(testCase==='malformed')return new Response('<not-json>');
+  if(url===globalThis.Snowy.endpoint)return new Response('unavailable',{status:503});
   if(url===env.PALISADES_REPORT_URL){
     return Response.json({lifts:[
       {id:'l-kt-22',minutes:8,status:'open',observedAt:now,extra:'should not be stored'},
@@ -164,8 +179,9 @@ try{
   assert.equal(globalThis.TahoeHours.windowAt(now).active,true);
   assert.equal((await get(2)).palisades,undefined);
   await Promise.all([tick(),tick(),tick()]);
-  assert.equal(calls.length,3);
-  assert.equal(new Set(calls.map(c=>c.url)).size,3);
+  assert.equal(calls.length,4);
+  assert.equal(new Set(calls.map(c=>c.url)).size,4);
+  assert.equal(calls.filter(c=>c.url===globalThis.Snowy.endpoint).length,1);
   for (const {url,opts} of calls){
     assert.equal(opts.method,'GET');assert.equal(opts.credentials,'omit');
     assert.equal(opts.redirect,'error');assert.equal(opts.body,undefined);
@@ -183,46 +199,40 @@ try{
   const historic=await call('GET',3,null,'?date=2026-12-19');
   assert.equal(historic.alpine,undefined);assert.equal(historic.palisadesReport,undefined);
   await Promise.all([get(1),get(2),get(3),get(4)]);
-  assert.equal(calls.length,3);
+  assert.equal(calls.length,4);
   now+=5*60000;
   providerFailure=true;
   await tick();await tick();
-  assert.equal(calls.length,6);
+  assert.equal(calls.length,8);
   live=await get(2);
   assert.equal(live.palisades.lifts.timestamp,am);
   assert.equal(live.palisadesReport[0].observedAt,am);
   now+=5*60000;
   providerFailure=false;testCase='malformed';
-  await tick();assert.equal(calls.length,9);
+  await tick();assert.equal(calls.length,12);
   assert.equal((await get(2)).alpine.lifts.timestamp,am);
   now+=5*60000;
-  await tick();assert.equal(calls.length,12);
+  await tick();assert.equal(calls.length,16);
   live=await get(2);
   assert.equal(live.palisadesReport,undefined);assert.equal(live.palisades,undefined);assert.equal(live.alpine,undefined);
   assert.equal(sql.prepare('SELECT COUNT(*) AS n FROM ski_status_feed WHERE payload IS NOT NULL').get().n,3);
   now+=5*60000;
-  await tick(am);assert.equal(calls.length,12);
-  testCase='fresh';await tick();assert.equal(calls.length,15);
+  await tick(am);assert.equal(calls.length,16);
+  testCase='fresh';await tick();assert.equal(calls.length,20);
   assert.equal((await get(1)).palisades.lifts.timestamp,now);
   delete env.PALISADES_REPORT_URL;
   assert.equal((await get(1)).palisadesReport,undefined);
   now=Date.parse('2026-12-20T15:55:00-08:00');await tick();
-  assert.equal(calls.length,17);
+  assert.equal(calls.length,23);
   now=Date.parse('2026-12-20T16:05:00-08:00');await tick();
-  assert.equal(calls.length,17);assert.equal((await get(1)).palisades,undefined);
-  now=Date.parse('2027-01-06T05:55:00-08:00');await tick();assert.equal(calls.length,17);
-  now+=5*60000;await tick();assert.equal(calls.length,19);
+  assert.equal(calls.length,23);assert.equal((await get(1)).palisades,undefined);
+  now=Date.parse('2027-01-06T05:55:00-08:00');await tick();assert.equal(calls.length,23);
+  now+=5*60000;await tick();assert.equal(calls.length,26);
   assert.equal((await get(1)).palisades.lifts.timestamp,now);
-  now=Date.parse('2027-07-15T10:00:00-07:00');await tick();assert.equal(calls.length,19);
+  now=Date.parse('2027-07-15T10:00:00-07:00');await tick();assert.equal(calls.length,26);
   console.log('PASS: five-minute Pacific schedule, pre-opening, deduplication, source isolation, independent checks, failure recovery, expiry, historical requests and closed season');
 }finally{globalThis.fetch=realFetch;}
 
-// Upgrade a populated, pre-Icecoast installation to prove the slot claims and
-// payloads survive. No status provider is contacted by this test.
-const existingCache=()=>sql.prepare("SELECT * FROM ski_status_feed ORDER BY provider").all();
-const beforeUpgrade=existingCache();
-sql.exec(readFileSync(new URL('./migrations/0003_icecoast.sql',import.meta.url),'utf8'));
-assert.deepEqual(existingCache(),beforeUpgrade);
 const olympic="36469ceb-3e8e-48e0-b56f-217a373e84bc";
 const alpine="ab08d398-97be-454e-8f66-7624b83050d9";
 const thirdPartyKey="icecoast_sk_"+randomBytes(32).toString("hex");
@@ -262,7 +272,7 @@ try {
   env.PALISADES_REPORT_URL="https://adapter.invalid/allowed";
   assert.equal((await get(1)).icecoast,undefined);
   await Promise.all([tick(),tick(),tick()]);
-  assert.equal(apiRequests.length,5);
+  assert.equal(apiRequests.length,6);
   const keyed=apiRequests.filter(c=>c.opts.headers["X-API-Key"]);
   assert.deepEqual(keyed.map(c=>c.url).sort(),[olympic,alpine].map(id=>
     "https://api.icecoast.us/api/v1/lifts?mountain="+id+"&limit=50").sort());
@@ -291,7 +301,7 @@ try {
     assert.equal(JSON.stringify(current).includes(secret),false);
   }
   assert.equal((await call("GET",1,null,"?date=2027-01-06")).icecoast,undefined);
-  assert.equal(apiRequests.length,5);
+  assert.equal(apiRequests.length,6);
   now+=300000; mode="changed"; await tick();
   const changed=(await get(2)).icecoast;
   assert.equal(changed.find(x=>x.name==="KT-22").observedAt,now-300000);
@@ -312,3 +322,191 @@ try {
   globalThis.fetch=realFetch;
   delete env.ICECOAST_API_KEY;
 }
+
+// Test the whole Worker path with real SQL and four independent tester keys.
+// A queue is evidence of waiting, never evidence of a lift opening.
+const geometry=JSON.parse(readFileSync(new URL('../Web/mountain.json',import.meta.url),'utf8'));
+assert.deepEqual(liftBounds,Object.fromEntries(geometry.lifts.filter(l=>l.type!=='magic_carpet')
+  .map(l=>[l.id,[l.lengthM,Math.round(l.path.at(-1)[2]-l.path[0][2])]])));
+now=baseTime;
+const wa='l-wa-she-shu', summit='l-summit-six';
+const queued=(seconds,extra={})=>({liftId:wa,start:now-seconds*1000,end:now,seconds,partial:false,quality:0.8,...extra});
+const ascent=(at,extra={})=>({liftId:wa,boardedAt:at-40000,observedAt:at,queueSec:180,
+  durationSec:40,riseM:27,progressM:140,quality:0.88,...extra});
+const activity=async (person=4)=>(await get(person)).activity||{};
+const countActive=()=>sql.prepare('SELECT count(*) n FROM ski_activity').get().n;
+const noVote=body=>call('POST',1,body,'',422);
+await call('POST',1,{queue:[]},'',400);
+await call('POST',1,{ascents:Array(9).fill(ascent(now))},'',400);
+for(const change of [{liftId:'l-nonexistent'},{method:'manual'},{quality:0.64},{quality:'0.8'},
+  {partial:true},{start:now-900000},{end:now+10},{lat:39,lng:-120},{seconds:600}]){
+  await noVote({queue:queued(300,change)});
+}
+await noVote({queue:queued(19)});
+await noVote({queue:queued(5401)});
+await noVote({queue:queued(300,{start:now-390000,end:now-90000})});
+for(const change of [{method:'manual'},{partial:true},{lat:39,lng:-120},{quality:0.74},{liftId:'l-boone'},
+  {queueSec:14},{queueSec:5401},{riseM:11},{riseM:450},{progressM:84},{progressM:550},{durationSec:50},
+  {liftId:summit,riseM:31,progressM:'160'},{liftId:'l-first-venture',progressM:210},
+  {liftId:'l-belmont',riseM:78},{durationSec:29,boardedAt:now-29000},{durationSec:181,boardedAt:now-181000},
+  {durationSec:180,boardedAt:now-180000,progressM:180}]) {
+  await noVote({ascents:[ascent(now,change)]});
+}
+await noVote({ascents:[ascent(now+2000),ascent(now-240000)]});
+assert.equal(countActive(),0);
+await post(1,{queue:queued(100)});
+await post(2,{queue:queued(179)});
+await post(3,{queue:queued(360,{liftId:summit})});
+assert.deepEqual(await activity(),{}); // two people plus a different lift
+now+=1000;
+await post(3,{queue:queued(360)});
+await post(3,{queue:queued(360),person:'pretending to be another contributor'});
+assert.equal(countActive(),3);
+assert.deepEqual(await activity(),{[wa]:{queued:{n:3,minutes:null,age:0}}});
+await post(1,{waits:[wait(8)]});
+assert.deepEqual(await activity(1),{[wa]:{queued:{n:3,minutes:2,age:0}}});
+await post(4,{queue:queued(240)});
+now+=7000;
+assert.deepEqual(await activity(1),{[wa]:{queued:{n:4,minutes:3,age:7}}});
+await post(4,{queue:null});
+assert.equal(countActive(),3);
+now+=82000; // two oldest observations just reached 90 seconds
+assert.deepEqual(await activity(1),{});
+assert.equal(countActive(),1);
+now+=1000;
+assert.deepEqual(await activity(),{});
+assert.equal(countActive(),0);
+
+const oldQueue=queued(180,{start:now-225000,end:now-45000});
+for(let p=1;p<=3;p++) await post(p,{queue:oldQueue,waits:[wait(4,'manual')]});
+assert.equal((await activity(1))[wa].uphill,undefined);
+const proofTime=now;
+const proof=ascent(proofTime);
+await post(1,{ascents:[proof,proof]});
+await post(1,{ascents:[proof]});
+await post(1,{queue:oldQueue});
+await post(1,{queue:null}); // a delayed clear cannot erase an ascent
+assert.deepEqual(await activity(),{});
+await post(2,{ascents:[ascent(now-1000)]});
+await post(3,{ascents:[ascent(now-2000,{liftId:summit})]});
+assert.deepEqual(await activity(),{});
+now+=1000;
+await post(3,{ascents:[ascent(now)]});
+assert.equal(countActive(),3);
+assert.deepEqual(await activity(),{[wa]:{uphill:{n:3,at:now,since:proofTime-1000}}});
+assert.deepEqual((await get(1)).lifts[lift].manual.minutes,4);
+assert.equal((await call('GET',1,null,'?date=2026-12-19')).activity,undefined);
+assert.deepEqual(sql.prepare('PRAGMA table_info(ski_activity)').all().map(r=>r.name),
+  ['day','person','lift','kind','observed','seconds']);
+for(const row of sql.prepare('SELECT * FROM ski_activity').all()) {
+  assert.ok(!tokens.includes(row.person));
+  assert.equal(row.kind,'uphill');
+  assert.equal(row.seconds,0);
+}
+await call('DELETE',2);
+assert.equal(countActive(),2);
+assert.deepEqual(await activity(),{});
+await post(4,{ascents:[ascent(now)]});
+assert.deepEqual(await activity(),{[wa]:{uphill:{n:3,at:now,since:proofTime}}});
+now=proofTime+239999;
+await post(1,{ascents:[proof]}); // late replay must not extend original time
+assert.equal((await activity())[wa].uphill.n,3);
+now+=1;
+assert.deepEqual(await activity(),{});
+assert.equal(countActive(),2);
+now+=1000;
+await get();
+assert.equal(countActive(),0);
+await post(1,{queue:queued(120)});
+now+=86400000;
+await get();
+assert.equal(countActive(),0);
+console.log('PASS: GPS activity validation, three distinct riders, lift isolation, partial waits, lower bounds, clear, replay, deletion, expiry, rollover and geometry limits');
+
+// Synthetic Snowy Roads and Liftie responses. No live request is issued.
+now=Date.parse("2027-01-08T09:00:00-08:00");
+const providerURLs=[];
+delete env.PALISADES_REPORT_URL;
+delete env.PALISADES_REPORT_TOKEN;
+const primaryURL="https://snowyroads.app/api/v2/resort?destination=palisades";
+let sourceMode="unavailable";
+globalThis.fetch=async(url,opts)=>{
+  providerURLs.push(url);
+  if (url!==primaryURL) {
+    if (!/^https:\/\/liftie\.info\/api\/resort\/(alpine|palisades)$/.test(url)) throw Error("unexpected provider");
+    const name=url.endsWith('/alpine')?"Summit Express":"Wa She Shu";
+    return Response.json({lifts:{timestamp:now,status:{[name]:"open"}}});
+  }
+  if (opts.headers.Authorization || opts.headers["X-API-Key"] || opts.credentials!=="omit") throw Error("credentials must remain private");
+  if (sourceMode==="unavailable") return new Response(null,{status:503});
+  if (sourceMode==="empty") return Response.json({resorts:{}});
+  const time=new Date(now-(sourceMode==="old"?900000:sourceMode==="older"?600000:60000)).toISOString();
+  const freshness={state:"live",sourceStale:sourceMode==="stale",lastSuccessAt:time};
+  const MountainAreas=[
+    {Name:"Palisades Peak",Lifts:[
+      {Id:595,Status:sourceMode==="older"?"Open":"Windy Conditions",WaitTime:0},
+      {Id:589,Status:"Closed"},{Id:-1,Status:"Open"}],Trails:[]},
+    {Name:"Summit Peak",Lifts:[
+      {Id:988,Status:"On Hold"},{Id:990,Status:"Open To Mid Station Only"},
+      {Id:996,Status:"Open"},{Id:989,Status:"Unrecognized"}],Trails:[]}
+  ];
+  return Response.json({resorts:{palisades:{destinationKey:"palisades",lifts:{freshness},
+    mtnPowderFetchedAt:time,mtnPowder:{MountainAreas,Report:"other content"}}}});
+};
+try {
+  await Promise.all([tick(),tick(),tick()]);
+  assert.equal(providerURLs.length,3);
+  assert.equal((await get()).alpine.lifts.status["Summit Express"],"open");
+  const backupNames=["https://liftie.info/api/resort/alpine","https://liftie.info/api/resort/palisades"];
+  assert.deepEqual(providerURLs.slice(1).sort(),backupNames);
+  now+=300000;
+  sourceMode="fresh";
+  await Promise.all([tick(),tick(),tick()]);
+  assert.deepEqual(providerURLs.slice(3),[primaryURL]);
+  const expected=[
+    [wa,"wind"],["l-kt-22","closed"],[summit,"hold"],["l-treeline-cirque","partial"],
+    ["l-roundhouse","open"],["l-alpine-bowl","unknown"]
+  ].map(([id,status])=>({id,status,observedAt:now-60000}));
+  const active=await get();
+  assert.deepEqual(active.snowyLifts,expected);
+  assert.equal(active.palisades,undefined);
+  assert.equal(active.alpine,undefined);
+  const cache=JSON.parse(existingCache().find(r=>r.provider==="snowy").payload);
+  assert.deepEqual(cache,expected);
+  assert.equal((await call('GET',1,null,'?date=2027-01-07')).snowyLifts,undefined);
+  assert.equal(providerURLs.length,4);
+
+  // An older successful response may not move a lift back to an old status.
+  now+=300000;
+  sourceMode="older";
+  await tick();
+  assert.deepEqual((await get()).snowyLifts,expected);
+  assert.equal(providerURLs.length,5);
+  now+=300000;
+  sourceMode="stale";
+  await tick();
+  assert.equal(providerURLs.length,8);
+  assert.deepEqual((await get()).snowyLifts,expected);
+  assert.equal((await get()).alpine,undefined);
+  now+=300000;
+  sourceMode="old";
+  await tick();
+  assert.equal(providerURLs.length,11);
+  const backup=await get();
+  assert.equal(backup.snowyLifts,undefined);
+  assert.equal(backup.alpine.lifts.timestamp,now);
+  assert.equal(backup.palisades.lifts.timestamp,now);
+  now+=300000;
+  sourceMode="empty";
+  await tick();
+  assert.equal(providerURLs.length,14);
+  assert.equal((await get()).snowyLifts,undefined);
+  console.log("PASS: Snowy Roads migration and slot claims, Alpine and Wa She Shu, fresh IDs, partial and wind states, fallback precedence, old reports and timestamp expiry");
+} finally {
+  globalThis.fetch=realFetch;
+}
+
+// Isolate the simulated Apple endpoint from the board test clock and network.
+const {execFileSync}=await import('node:child_process');
+const {fileURLToPath}=await import('node:url');
+execFileSync(process.execPath,[fileURLToPath(new URL('./push-test.mjs',import.meta.url))],{stdio:'inherit'});

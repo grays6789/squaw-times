@@ -66,10 +66,10 @@ function downloadGPX(){
 }
 function inMap(p){return p[0]>=-120.321&&p[0]<-120.21&&p[1]>=39.126&&p[1]<39.225}
 function readySession(){
- stopPlay();engine=new SkiEngine(mountain);sessionKey='record-'+Date.now();sessionName='Recorded day';state.track=engine.summary();state.focus=null;state.cursor=null;state.sel=null;state.fix=null;lastPush=lastSummary=lastSaveAt=0;geoError='';mode='recording';state.open=true;state.expanded=false;state.tab='day';source(false);
+ stopPlay();queueShared=false;engine=new SkiEngine(mountain);sessionKey='record-'+Date.now();sessionName='Recorded day';state.track=engine.summary();state.focus=null;state.cursor=null;state.sel=null;state.fix=null;lastPush=lastSummary=lastSaveAt=0;geoError='';mode='recording';state.open=true;state.expanded=false;state.tab='day';source(false);
 }
 function startGPS(){
- shareWaits=!!$('#agreeWait')?.checked;shareHits=!!$('#agreeVisits')?.checked;hideModal();readySession();render(true);if(nativeApp)nativeApp.start();else beginWatch()
+ shareWaits=!!$('#agreeWait')?.checked;shareHits=!!$('#agreeVisits')?.checked;hideModal();readySession();render(true);if(nativeApp){nativeApp.start();setBackgroundSharing(shareWaits)}else beginWatch()
 }
 function beginWatch(){
  if(!navigator.geolocation)return trouble('This browser does not support GPS.');
@@ -84,15 +84,16 @@ function receive(point){
 }
 function snapshot(){
  if(!engine)return;const previousWaits=state.track?.waits?.length||0;lastSummary=Date.now();state.track=engine.summary();if(typeof ownMeasurement==='function')ownMeasurement(state.track);
- if(Date.now()-lastSaveAt>15000)saveRecord(false);if(Date.now()-lastPush>=30000)submitTrack(state.track,false);
+ if(Date.now()-lastSaveAt>15000)saveRecord(false);if(Date.now()-lastPush>=30000||state.track.ascents.at(-1)?.observedAt>lastPush)submitTrack(state.track,false);
  if(state.tab==='day'||state.tab==='lifts'&&state.track.waits.length!==previousWaits||state.sel?.startsWith('l-')&&state.track.waits.length!==previousWaits)refreshInfo();else atlas.refresh()
 }
 async function submitTrack(q,force){
- if(!q||sessionKey==='sample'||!(shareWaits||shareHits)||offline)return;const sid=sessionKey;if(pending){if(!force)return;await pending;if(sid!==sessionKey||!shareWaits&&!shareHits)return;}
- const hits=shareHits?q.hits.filter(h=>h.date===today()&&(force||q.state!=='ski')):[],waits=shareWaits?q.waits.filter(w=>w.accepted&&w.date===today()).map(({liftId,end,seconds,quality})=>({liftId,end,seconds,quality,method:'gps',lane:'all'})):[];
- if(!hits.length&&!waits.length)return;
+ if(!q||sessionName!=='Recorded day'||!sessionKey?.startsWith('record-')||!(shareWaits||shareHits)||offline)return;const sid=sessionKey;if(pending){if(!force)return;await pending;if(sid!==sessionKey||!shareWaits&&!shareHits)return;}
+ const hits=shareHits?q.hits.filter(h=>h.date===today()&&(force||q.state!=='ski')):[],waits=shareWaits?q.waits.filter(w=>w.accepted&&w.verified&&w.date===today()).slice(-128).map(({liftId,end,seconds,quality})=>({liftId,end,seconds,quality,method:'gps',lane:'all'})):[];
+ const activity=shareWaits?motionPayload(q,Date.now(),force||mode!=='recording'):{};
+ if(!hits.length&&!waits.length&&!Object.keys(activity).length)return;
  let done;pending=new Promise(resolve=>done=resolve);lastPush=Date.now();
- try{await sendApi('POST',{hits,waits});if(!state.sample)sync()}catch(e){toast('Saved locally. '+e.message)}finally{pending=false;done()}
+ try{await sendApi('POST',{hits,waits,...activity});if(sessionKey===sid&&shareWaits)queueShared=!!activity.queue;if(!state.sample)sync()}catch(e){toast('Saved locally. '+e.message)}finally{pending=false;done()}
 }
 function pauseGPS(){if(!engine)return;
  if(mode==='recording'){mode='paused';engine.pause();if(nativeApp)nativeApp.pause();else if(watchId!==null)navigator.geolocation.clearWatch(watchId);watchId=null;snapshot()}
@@ -103,6 +104,7 @@ async function endGPS(stopNative=true){
  if(!engine)return;hideModal();clearTimeout(gpsTimer);
  if(watchId!==null)navigator.geolocation.clearWatch(watchId);watchId=null;mode='idle';
  const q=engine.summary(),finishedKey=sessionKey;if(typeof ownMeasurement==='function')ownMeasurement(q);engine=null;state.track=q.points.length?q:null;state.tab='day';state.open=true;state.sel=null;state.fix=null;
+ if(nativeApp)setBackgroundSharing(false);
  if(stopNative&&nativeApp)nativeApp.stop();
  render(true);if(q.points.length){const geo=q.points.filter(p=>inMap([p.lng,p.lat])).map(p=>[p.lng,p.lat]);if(geo.length)atlas.fit(geo);else atlas.home();localCount(q);const saved=await saveRecord(true);if(saved)toast('Day saved on this device.');if(sessionKey===finishedKey)await submitTrack(q,true);if(offline)sync()}else toast('No GPS fixes to save.');
  if(!engine)shareWaits=shareHits=false;
@@ -136,7 +138,7 @@ function playDay(){
 
 function summaryPayload(q){
  if(!q||sessionKey==='sample'||offline)return {hits:[],waits:[]};
- let hits=q.hits.filter(h=>h.date===today()),waits=q.waits.filter(w=>w.accepted&&w.date===today()&&w.end<=Date.now()).map(({liftId,end,seconds,quality})=>({liftId,end,seconds,quality,method:'gps',lane:'all'}));
+ let hits=q.hits.filter(h=>h.date===today()),waits=q.waits.filter(w=>w.accepted&&w.verified&&w.date===today()&&w.end<=Date.now()).map(({liftId,end,seconds,quality})=>({liftId,end,seconds,quality,method:'gps',lane:'all'}));
  return {hits,waits}
 }
 function contributionPreview(){

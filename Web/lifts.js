@@ -2,25 +2,31 @@
 'use strict';
 const external=(href,title)=>`<a href="${href}" target="_blank" rel="noopener noreferrer">${title}</a>`;
 const liftieLink=()=>external('https://liftie.info/?resorts=palisades,alpine','Liftie');
+const snowyLink=()=>external('https://snowyroads.app/palisades','Snowy Roads');
 const statusLink=()=>external('https://status.live/ski/palisades','status.live');
 const mtLink=()=>external('https://www.palisadestahoe.com/mountain-information/lift-and-grooming-status','Palisades Tahoe');
 const snowLink=()=>external('https://snowlist.org/palisades-tahoe','Snowlist');
 const iceLink=()=>external('https://icecoast.us/developers','Icecoast');
-const sourceLinks=o=>o==='status.live'?`${statusLink()} · ${mtLink()}`:o==='Liftie'?liftieLink():o==='Icecoast'?iceLink():o==='Palisades'?mtLink():o==='My note'?'My note':'';
+const sourceLinks=o=>o==='Snowy Roads'?`${snowyLink()} · ${mtLink()}`:o==='status.live'?`${statusLink()} · ${mtLink()}`:o==='Liftie'?liftieLink():o==='Icecoast'?iceLink():o==='Palisades'?mtLink():o==='My note'?'My note':'';
 const measuredName=x=>x?.own?'My wait':x?.manualOnly?'Timer':'Squaw Times';
 const labelAgo=n=>n?`${n}m ago`:'Just now';
 const statusHtml=r=>r?`<span class="status ${r.status}">${esc(statusWords[r.status])}</span>`:'';
 const sourceName=(v,r)=>v?.forecast?'Forecast':v?.resort?r?.origin==='My note'||r?.noteTime?'My note':'Palisades':measuredName(v);
 const freshReport=rows=>rows.map(x=>x.r).filter(x=>x&&x.origin!=='My note'&&x.origin!=='Sample').sort((a,b)=>b.time-a.time)[0];
-const liftOrder={open:0,hold:1,delayed:2,scheduled:3,closed:4,unknown:5};
+const liftOrder={open:0,partial:0,wind:1,hold:1,delayed:2,scheduled:3,closed:4,unknown:5};
 function liftList(){
  const sample=state.sample,clock=TahoeHours.windowAt(),archived=!sample&&state.day!==today();
  const rows=getVisible().map(f=>({f,r:reportFor(f.id),value:reports(f.id),saved:state.fav.includes(f.id)}));
  const currentReport=freshReport(rows),runs=currentRuns();
+ // Keep map-only carpets searchable without adding phantom chairs to the resort's totals.
+ if(currentReport?.origin==='Snowy Roads'){
+   const official=new Set(Object.values(Snowy.ids));
+   for(let i=rows.length-1;i>=0;i--)if(!official.has(rows[i].f.id)&&!rows[i].r&&!rows[i].saved)rows.splice(i,1)
+ }
  const anyLive=!!currentReport,known=sample||anyLive;
  const forecast=rows.some(x=>x.value?.forecast);
  const stateRank=x=>liftOrder[x.r?.status]??5;
- const items=rows.filter(({saved,r})=>state.sort==='saved'?saved:state.sort==='open'?r?.status==='open':state.sort==='hold'?['hold','delayed'].includes(r?.status):true);
+ const items=rows.filter(({saved,r})=>state.sort==='saved'?saved:state.sort==='open'?canRide(r):state.sort==='hold'?['hold','delayed'].includes(r?.status):true);
  if(state.sort==='az')items.sort((a,b)=>liftName(a.f).localeCompare(liftName(b.f)));
  else if(state.sort==='short')items.sort((a,b)=>(a.value?.minutes??999)-(b.value?.minutes??999)||stateRank(a)-stateRank(b));
  else items.sort((a,b)=>stateRank(a)-stateRank(b));
@@ -29,13 +35,14 @@ function liftList(){
  !clock.active?'Typical hours · Pacific time':resortPending||!receivedAt?'Checking the mountain…':'No live report · Typical hours';
  const row=({f,r,value,saved})=>{
   const hours=TahoeHours.schedule(f.id,clock),name=liftName(f);
+  const signal=activityLabel(f.id);
   const tag=r?statusHtml(r):known?'<span class="status unknown">No report</span>':'';
   const minutes=value?.minutes??value?.band?.split(' ')[0];
   const estimate=value?.forecast||value?.resort;
   const reading=value?`<span class="reading"><b class="bigwait">${estimate?'~':''}${esc(minutes)}<i>min</i></b><small>${sourceName(value,r)}</small></span>`:'';
   return `<div class="liftItem ${r?.status||'unknown'} ${value?'hasTime':''}">
     <button type="button" data-act="pick:${f.id}" class="liftRow" data-lift="${f.id}">
-      <span class="rowtext"><strong>${esc(name)}</strong>${value?tag:''}</span>
+      <span class="rowtext"><strong>${esc(name)}</strong>${value?tag:''}${signal?`<small class="rideSignal">${esc(signal)}</small>`:''}</span>
       ${reading||tag||`<span class="hours">${hours||'—'}</span>`}
     </button>
     ${iconBtn('star:'+f.id,'star',(saved?'Unsave ':'Save ')+esc(name),saved?'starred':'saveLift')}
@@ -46,7 +53,7 @@ function liftList(){
  const choices=[['popular','All'],['open','Open'],['hold','On hold'],['saved','Saved']];
  const filters=choices.map(([k,n])=>{
   const active=state.sort===k||k==='popular'&&['az','short'].includes(state.sort);
-  const count=k==='open'?rows.filter(x=>x.r?.status==='open').length:k==='hold'?rows.filter(x=>['hold','delayed'].includes(x.r?.status)).length:0;
+  const count=k==='open'?rows.filter(x=>canRide(x.r)).length:k==='hold'?rows.filter(x=>['hold','delayed'].includes(x.r?.status)).length:0;
   return `<button type="button" aria-pressed="${active}" data-act="sort:${k}">${n}${known&&count?` <span>${count}</span>`:''}</button>`
  }).join('');
  const sides=['Palisades','Alpine'].map(side=>`<button type="button" data-act="side:${side}" aria-pressed="${state.side===side}">${side}</button>`).join('');
@@ -54,6 +61,7 @@ function liftList(){
  return `<div class="liftHome">
   <div class="homeBar">
    <div class="mountainBar"><h1>Lifts</h1><div class="sideSwitch" role="group" aria-label="Mountain">${sides}</div>
+    ${iconBtn('alerts',mountain.lifts.some(l=>movement(l.id))?'bell-ring':'bell','Lift alerts')}
     ${iconBtn('search','search','Search lifts and runs')}</div>
    <div class="boardFilter" role="group" aria-label="Filter lifts">${filters}${iconBtn('filters','sliders-horizontal','Sort lifts',state.sort==='short'||state.sort==='az'?'sorting':'')}</div>
   </div>
@@ -74,7 +82,7 @@ function runBrowser(){
  const sheet=currentRuns();
  if(!sheet)return toast('No current run report. Check the resort for access.');
  const n=sheet.rows.filter(x=>x.status==='open').length;
- popup('runsReport','Run report',`<div class="reportNote" id="reportSummary"><strong>${n} of ${sheet.rows.length} open</strong> · Both mountains<br>${sourceLinks('status.live')} · ${timeStr(sheet.time)} PT</div>
+ popup('runsReport','Run report',`<div class="reportNote" id="reportSummary"><strong>${n} of ${sheet.rows.length} open</strong> · ${state.side}<br>${sourceLinks(sheet.origin)} · ${timeStr(sheet.time)} PT</div>
    <label class="find">${ico('search')}<input type="search" id="reportQuery" placeholder="Find a run" aria-label="Filter run reports"></label>
    <div class="chips" id="runChips"></div><div id="reportResults"></div>`);
  renderRuns(false)
@@ -84,12 +92,12 @@ function renderRuns(openOnly){
  if(!list)return;
  const summary=$('#reportSummary');
  if(!sheet){summary.textContent='Report unavailable';list.textContent='The report expired. Close to refresh.';return}
- summary.innerHTML=`<strong>${sheet.rows.filter(x=>x.status==='open').length} of ${sheet.rows.length} open</strong> · Both mountains<br>${sourceLinks('status.live')} · <span style="white-space:nowrap">${timeStr(sheet.time)} PT</span>`;
+ summary.innerHTML=`<strong>${sheet.rows.filter(x=>x.status==='open').length} of ${sheet.rows.length} open</strong> · ${state.side}<br>${sourceLinks(sheet.origin)} · <span style="white-space:nowrap">${timeStr(sheet.time)} PT</span>`;
  const query=normal($('#reportQuery').value);
  $('#runChips').innerHTML=btn('runFilter:all','All runs','',openOnly?'':'pick')+btn('runFilter:open','Open only','',openOnly?'pick':'');
  const rows=sheet.rows.filter(x=>(!openOnly||x.status==='open')&&normal(x.name).includes(query)).sort((x,y)=>x.name.localeCompare(y.name));
  list.innerHTML=rows.map(x=>{
-   const id=runByName.get(normal(x.name)),link=id&&sheet.byId[id];
+   const id=runByName.get(runKey(x.side,x.name)),link=id&&sheet.byId[id];
    const contents=`<span>${esc(x.name)}${link?`<small>${feat[id].side} · Show on map</small>`:''}</span>${statusHtml(x)}`;
    return link?`<button class="dayRow" data-act="pick:${id}">${contents}</button>`:`<div class="dayRow">${contents}</div>`
  }).join('')||'<p>No matching runs.</p>'
@@ -105,7 +113,9 @@ function liftInfo(r){
   <h1>${esc(liftName(r))}</h1><div class="subline liftstate">${statusHtml(b)||'No live report'} · ${r.side} · ${toFeet(r.verticalM)} ft rise</div>${!demo&&TahoeHours.schedule(id,TahoeHours.windowAt())?'<div class="subline">Typical hours '+TahoeHours.schedule(id,TahoeHours.windowAt())+' PT</div>':''}
  </div>
  <div class="pad liftDetail">
- ${off?'<div class="reportNote">Waits are hidden while this lift is '+esc(statusWords[b.status].toLowerCase())+'.</div>':`<div class="compareBoard">
+ ${signalDetail(id)}
+ ${b?.status==='partial'?'<div class="reportNote">Open to mid-station only. The upper section is not reported open.</div>':''}
+ ${off?'<div class="reportNote">'+(b.status==='wind'?'The resort reports windy conditions. Public access is unconfirmed.':'No wait estimate for this status.')+'</div>':`<div class="compareBoard">
 
    <div class="${a?'myMain':''}"><strong>${title}</strong><b style="color:${waitHue(a?.minutes)}">${a?waitText(a):'—'}</b><small>${message}</small></div>
    <div><strong>${forecast?'Forecast':reportOrigin==='My note'?'My note':'Palisades'}</strong><b>${forecast?'~'+forecast.minutes+' min':b?.minutes!=null?'~'+b.minutes+' min':'—'}</b><small>${forecast?snowLink()+' · '+timeStr(forecast.time):b?.minutes!=null?reportOrigin+' · '+(demo?'Estimate':timeStr(b.noteTime||b.time)):'No estimate'}</small></div>
@@ -125,7 +135,8 @@ function dataSources(){
  popup('sources','Lift reports',`<p>Typical hours are a guide. Only a current report can confirm a lift’s status. Check the resort for closures and holds.</p>${officialLink()}
  <h3>Automatic updates</h3>
  <p>While Today is active, we check every five minutes from ${TahoeHours.time(clock.open-180)} to ${TahoeHours.time(clock.close)} PT during winter, starting three hours before the first scheduled public lift. The app checks again when you return.</p>
- <p>${last?'Last check at '+last+'. ':''}Lift status via ${statusLink()} from ${mtLink()}, ${liftieLink()} or a connected provider. Reports expire after 15 minutes.</p>
+ <p>${last?'Last check at '+last+'. ':''}Lift status via ${snowyLink()} from ${mtLink()}, ${liftieLink()} or a connected provider. Snowy Roads typically updates every ten minutes. Reports expire after 15 minutes. Windy conditions and wind holds have separate labels.</p>
+ ${btn('alerts','Lift alerts','bell','secondary wide')}
  <h3>Forecasts</h3><p>${snowLink()} models line lengths. Forecasts are rounded to whole minutes and shown only on lifts reported open. They are separate from Ikon and measured waits. ${weatherCredit()}.</p>
  <h3>Palisades</h3><p>${Object.values(board.resort||remote).some(r=>r.origin==='Palisades'&&validStamp(r.time))?'Estimates come from the resort feed.':'No current resort wait feed. Tap a lift to log an estimate you see in Ikon or at the mountain. It’s labeled “My note” and stays on this device.'}</p>
  <h3>Squaw Times</h3><p>We show the median of completed waits from at least three different skiers in 15 minutes. At least one must be from the last five minutes. GPS and timers are counted separately. We show GPS first, then timers.</p>
@@ -174,7 +185,7 @@ function toggleSection(z){
 function liftSection(z,items,row){
  if(!items.length)return '';
  const isUp=z==='upper',open=!foldedSections[sectionKey(z)],title=isUp?'Upper Mountain':'Lower Mountain';
- const n=items.length,confirmed=items.filter(x=>x.r?.status==='open').length;
+ const n=items.length,confirmed=items.filter(x=>canRide(x.r)).length;
  const count=items.some(x=>x.r)&&!['open','hold'].includes(state.sort)?`${confirmed} of ${n} open`:`${n} ${n===1?'lift':'lifts'}`;
  return `<section class="liftZone">
  <h2><button type="button" class="zoneToggle" aria-expanded="${open}" aria-controls="zone-${z}" data-act="section:${z}">

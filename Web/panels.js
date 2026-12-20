@@ -38,7 +38,7 @@ function trailInfo(r){
  let pts=r.path,d=0,ys=pts.map(p=>p[2]),max=Math.max(...ys),min=Math.min(...ys);
  let xy=pts.map((p,i)=>{if(i)d+=distance(p,pts[i-1]);return[d,p[2]]});
  let shape=xy.map(([u,v])=>(u/(d||1)*296).toFixed(1)+','+(3+(max-v)/(max-min||1)*56).toFixed(1)).join(' ');
- return `<div class="railhead"><div class="spread"><span class="back">${diff(r)}${grades[r.level]} · ${r.side}</span>${iconBtn('back','x','Close')}</div><h1>${esc(r.name)}</h1>${trailReport(r.id)?`<div class="subline">${statusHtml(trailReport(r.id))} · ${sourceLinks('status.live')} · ${timeStr(trailReport(r.id).time)} PT</div>`:''}</div>
+ return `<div class="railhead"><div class="spread"><span class="back">${diff(r)}${grades[r.level]} · ${r.side}</span>${iconBtn('back','x','Close')}</div><h1>${esc(r.name)}</h1>${trailReport(r.id)?`<div class="subline">${statusHtml(trailReport(r.id))} · ${sourceLinks(trailReport(r.id).origin)} · ${timeStr(trailReport(r.id).time)} PT</div>`:''}</div>
  <div class="pad"><div class="stats">${stat(miles(r.lengthM),'Distance','mi')}${stat(toFeet(r.verticalM),'Vertical','ft')}</div>
  <div class="profile"><svg viewBox="0 0 296 65" preserveAspectRatio="none" width="100%" height="64"><polygon fill="#e5edf2" points="0,65 ${shape} 296,65"/><polyline fill="none" stroke="#2a5067" stroke-width="2" points="${shape}"/></svg><div class="spread muted"><span>${toFeet(ys[0])} ft</span><span>${toFeet(ys.at(-1))} ft</span></div></div>
  <div class="line">Tracked skiers · ${state.sample?'Sample':state.day===today()?'Today':labelDate(state.day)}<b>${numOrDash(atTime(r.id,-1))}</b></div>

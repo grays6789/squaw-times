@@ -1,6 +1,6 @@
 
 function fitOperating(){
- const pts=getVisible().filter(l=>reportFor(l.id)?.status==='open').flatMap(l=>l.path);
+ const pts=getVisible().filter(l=>canRide(reportFor(l.id))).flatMap(l=>l.path);
  if(pts.length)atlas.fit(pts,.32);else atlas.home()
 }
 async function act(action){
@@ -14,6 +14,9 @@ async function act(action){
   case 'section':return toggleSection(v);
   case 'runsReport':return runBrowser();
   case 'runFilter':return renderRuns(v==='open');
+  case 'alerts':return alertsPanel();
+  case 'alertDemo':return sampleAlert();
+  case 'pushToggle':return togglePush();
   case 'sources':return dataSources();
   case 'note':return noteModal(v);
   case 'saveNote':case 'eraseNote':return setNote(v,k==='eraseNote');
@@ -56,7 +59,7 @@ async function act(action){
   case 'contribute':return contributionPreview();
   case 'shareReport':return shareSummary();
   case 'withdraw':return popup('remove','Withdraw reports?',`<p>Remove all your contributions for today and stop sharing. Your private recordings stay on this device.</p>${btn('yesWithdraw','Withdraw reports','trash-2','dark wide')}`);
-  case 'yesWithdraw':shareHits=shareWaits=false;if(timer){timer.share=false;write('timer',timer)}hideModal();try{if(pending)await pending;await sendApi('DELETE');await sync();toast('Today’s shared reports removed.')}catch(e){toast('Could not confirm deletion. '+e.message)}return;
+  case 'yesWithdraw':shareHits=shareWaits=false;setBackgroundSharing(false);queueShared=false;if(timer){timer.share=false;write('timer',timer)}hideModal();try{if(pending)await pending;await sendApi('DELETE');await sync();toast('Today’s shared reports removed.')}catch(e){toast('Could not confirm deletion. '+e.message)}return;
   case 'compare':return compare(v);
   case 'timer':return timerModal(v);
   case 'begin':timer={start:Date.now(),liftId:v,lane:$('#lane').value,share:!!$('#manualShare')?.checked};write('timer',timer);hideModal();render();return toast('Timing the line. Tap the clock when you board.');
@@ -94,14 +97,23 @@ $('#ski').addEventListener('change',async e=>{
  if(el.id==='officialStatus')$('#estimate').disabled=el.value!=='open';
  if(el.id==='compareB')compare($('#compares').dataset.ids.split(',')[0],el.value);
  if(el.id.startsWith('layer-')){state.layers[el.id.slice(6)]=el.checked;write('layers',state.layers);refreshInfo()}
- if(el.id==='toggleWait')shareWaits=el.checked;if(el.id==='toggleHits')shareHits=el.checked;
+ if(el.id==='alertSwitch')write('activityAlerts',el.checked);
+ if(el.id==='toggleWait'){
+  shareWaits=el.checked;setBackgroundSharing(shareWaits);
+  if(!shareWaits&&queueShared&&!offline){
+   queueShared=false;
+   if(pending)await pending;
+   if(!shareWaits&&!offline)try{await sendApi('POST',{queue:null})}catch{toast('Last queue report expires in 90 seconds.')}
+  }
+ }
+ if(el.id==='toggleHits')shareHits=el.checked;
 });
 document.addEventListener('keydown',e=>{if(e.key==='/'&&!$('#pop').open){e.preventDefault();search()}if(e.key==='Enter'&&e.target.id==='query')$('#results button')?.click();if(e.key==='Escape'&&!$('#pop').open&&state.tab!=='lifts')act('back')});
 let handle=$('.handle');handle.onpointerdown=e=>{dragY=e.clientY;handle.setPointerCapture(e.pointerId)};handle.onpointerup=e=>{const offset=e.clientY-dragY;if(Math.abs(offset)>18){handle.onclick=ev=>ev.stopPropagation();setTimeout(()=>handle.onclick=null,200);if(offset>0&&!state.expanded)return go('map');state.expanded=offset<0;render()}};
 restoreOperations();
-render(true);atlas.start();initNative();initGroup();sync();scheduleOperations();
+render(true);atlas.start();initNative();initAlerts();initGroup();sync();scheduleOperations();
 setInterval(clockTick,1000);
-setInterval(()=>{if(!document.hidden){rollDate();if(!state.sample&&state.day===today())sync()}},60000);
+setInterval(()=>{if(!document.hidden){rollDate();if(!state.sample&&state.day===today())sync()}},30000);
 document.addEventListener('visibilitychange',()=>{
  if(document.hidden){clearTimeout(operationsWake);if(engine)saveRecord(false)}
  else{rollDate();scheduleOperations();if(!state.sample){render();sync()}}

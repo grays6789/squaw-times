@@ -52,8 +52,18 @@ function betaCleanBoard(raw,date){
   const gps=report(row),manual=report(row?.manual);
   if(gps||manual)lifts[id]={...(gps||{n:0,minutes:null,age:null,band:'',lanes:{}}),...(manual?{manual}:{})};
  }
- const resort=raw.palisades||raw.alpine||Array.isArray(raw.icecoast)||Array.isArray(raw.palisadesReport)?parseStatus(raw):{};
- return {date,counts,lifts,unlocked:raw.unlocked,resort};
+ const resort=Array.isArray(raw.snowyLifts)||raw.palisades||raw.alpine||Array.isArray(raw.icecoast)||Array.isArray(raw.palisadesReport)?parseStatus(raw):{};
+ const activity={};
+ for(const [id,row] of Object.entries(betaObject(raw.activity)?raw.activity:{})){
+   if(!betaLiftIDs.has(id))continue;
+   const q=row?.queued,u=row?.uphill,v={};
+   if(betaInteger(q?.n,3,64)&&betaInteger(q.age,0,89))
+    v.queued={n:q.n,age:q.age,minutes:raw.unlocked&&betaInteger(q.minutes,0,90)?q.minutes:null};
+   if(betaInteger(u?.n,3,64)&&betaInteger(u.at,Date.now()-240000,Date.now()+5000))
+    if(betaInteger(u.since,Date.now()-240000,u.at))v.uphill={n:u.n,at:u.at,since:u.since};
+   if(v.queued||v.uphill)activity[id]=v
+ }
+ return {date,counts,lifts,unlocked:raw.unlocked,resort,activity};
 }
 // Only accepted observation fields can leave the device, even if an imported
 // recording contains extra attributes.
@@ -72,8 +82,24 @@ function betaBody(input){
   if(item.method==='gps')item.quality=w.quality;
   waits.push(item);
  }
- if(!hits.length&&!waits.length)throw new Error('No valid reports for today in Tahoe.');
- return JSON.stringify({hits,waits});
+ const body={hits,waits};
+ if(input?.queue===null)body.queue=null;
+ else if(betaLiftIDs.has(input?.queue?.liftId)){
+   const {liftId,start,end,seconds,quality,partial}=input.queue;
+   if(partial===false&&[start,end,seconds,quality].every(Number.isFinite))body.queue={liftId,start,end,seconds,quality,partial}
+ }
+ if(Array.isArray(input?.ascents)){
+   const rows=[];
+   for(const a of input.ascents.slice(-8)){
+     if(!betaLiftIDs.has(a?.liftId))continue;
+     const {liftId,boardedAt,observedAt,riseM,progressM,durationSec,queueSec,quality}=a;
+     if([boardedAt,observedAt,riseM,progressM,durationSec,queueSec,quality].every(Number.isFinite))
+       rows.push({liftId,boardedAt,observedAt,riseM,progressM,durationSec,queueSec,quality})
+   }
+   if(rows.length)body.ascents=rows
+ }
+ if(!hits.length&&!waits.length&&body.queue===undefined&&!body.ascents)throw new Error('No valid reports for today in Tahoe.');
+ return JSON.stringify(body);
 }
 async function betaRequest(host,token,method,payload,date=today()){
  const domain=betaHost(host);
@@ -124,7 +150,7 @@ async function initGroup(){
  try{
   const token=await betaKey(host);
   if(ticket!==beta.revision)return;
-  beta.token=token;offline=false;
+  beta.token=token;offline=false;nativeApp.getLiftAlerts?.(host);
   if(!state.sample)source(false,state.day);
   render();
  }catch{if(ticket===beta.revision)toast('Group access paused. Reconnect from Privacy.')}
@@ -162,6 +188,7 @@ function groupModal(){
 }
 function betaStopSharing(){
  shareHits=shareWaits=false;
+ if(typeof setBackgroundSharing==='function'){setBackgroundSharing(false);queueShared=false;pushBusy=pushEnabled=false;pushMessage=''}
  if(timer?.share){timer.share=false;write('timer',timer)}
 }
 async function pairGroup(){
@@ -181,7 +208,7 @@ async function pairGroup(){
   if(ticket!==beta.revision){nativeApp.removeBoardToken(host);return}
   if(!write('betaHost',host)){nativeApp.removeBoardToken(host);throw new Error('Could not save this group address on your phone.')}
   if(beta.host&&beta.host!==host)nativeApp.removeBoardToken(beta.host);
-  betaStopSharing();beta.host=host;beta.token=token;offline=false;field.value='';
+  betaStopSharing();beta.host=host;beta.token=token;offline=false;nativeApp.getLiftAlerts?.(host);field.value='';
   if(dialogName==='group')hideModal();
   source(false);render();toast('Group connected. Your recordings stay private unless you share them.');
  }catch(e){

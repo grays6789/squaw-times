@@ -63,7 +63,8 @@ async function sync(){
  try{
  const next=offline?countsFromDevice():await sendApi('GET');
  if(n!==requestNo||state.sample)return;
- if(!offline&&next.date===today()&&board.date===next.date){let resumed=state.fav.filter(id=>!board.lifts[id]?.n&&next.lifts[id]?.n);if(resumed.length)toast(resumed.map(id=>feat[id]?.name).join(', ')+': uphill rides detected. Check the official report for access.')}board=next;loadError='';lastContact=Date.now();
+ board=next;loadError='';lastContact=Date.now();
+ if(!offline)announceActivity();
  }catch(e){
  if(n!==requestNo||state.sample)return;
  loadError=e.message;board={counts:{},lifts:{}};

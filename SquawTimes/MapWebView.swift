@@ -14,7 +14,7 @@ private final class LiftEndpointDelegate: NSObject, URLSessionTaskDelegate {
 }
 
 private enum LiftFeed: String, Sendable {
-    case statusLive = "https://status.live/api/v1/ski/resorts/palisades"
+    case snowy = "https://snowyroads.app/api/v2/resort?destination=palisades"
     case snowlist = "https://snowlist.org/api/resorts/palisades-tahoe/queues"
     case palisades = "https://liftie.info/api/resort/palisades"
     case alpine = "https://liftie.info/api/resort/alpine"
@@ -23,6 +23,7 @@ private enum LiftFeed: String, Sendable {
         guard let url = URL(string: rawValue) else { return nil }
         var request = URLRequest(url: url)
         request.httpMethod = "GET"
+        request.cachePolicy = .reloadIgnoringLocalCacheData
         request.httpShouldHandleCookies = false
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         request.setValue("SquawTimes-iOS/1.0 (+https://github.com/grays6789/squaw-times)", forHTTPHeaderField: "User-Agent")
@@ -39,7 +40,7 @@ private enum LiftFeed: String, Sendable {
                 data.append(byte)
             }
             switch self {
-            case .statusLive: return StatusLiveReport.filtered(data)
+            case .snowy: return MountainReport.filtered(data)
             case .snowlist: return SnowlistReport.filtered(data)
             case .palisades, .alpine: return data
             }
@@ -99,38 +100,33 @@ private struct SnowlistReport: Codable {
 
 /// Decode and re-encode only these fields. The full response also includes unrelated
 /// sections such as webcams and weather, which never cross into the web view.
-private struct StatusLiveReport: Codable {
-    struct Resort: Codable { let id: String }
-    struct Lift: Codable { let name: String; let status: String }
-    struct Run: Codable {
-        let name: String
-        let status: String
-        let level: String?
-        let groomed: String?
+private struct MountainReport: Codable {
+    struct Lift: Codable { let Id: Int; let Status: String }
+    struct Trail: Codable { let Name: String; let Status: String }
+    struct Area: Codable { let Name: String; let Lifts: [Lift]; let Trails: [Trail] }
+    struct Powder: Codable { let MountainAreas: [Area] }
+    struct Freshness: Codable { let state: String; let lastSuccessAt: String; let sourceStale: Bool }
+    struct Lifts: Codable { let freshness: Freshness }
+    struct Resort: Codable {
+        let destinationKey: String
+        let mtnPowderFetchedAt: String
+        let mtnPowder: Powder
+        let lifts: Lifts
     }
-    struct Runs: Codable { let items: [Run] }
-    struct Lifts: Codable {
-        let state: String
-        let as_of: String
-        let age_s: Double
-        let stale: Bool
-        let items: [Lift]
-        let runs: Runs?
-    }
-    let resort: Resort
-    let lifts: Lifts
+    struct Resorts: Codable { let palisades: Resort }
+    let resorts: Resorts
 
     static func filtered(_ data: Data, now: Date = Date()) -> Data? {
-        guard let report = try? JSONDecoder().decode(Self.self, from: data),
-              report.resort.id == "palisades" else { return nil }
-        let lifts = report.lifts
-        let statuses: Set<String> = ["open", "closed", "hold", "scheduled", "delayed"]
-        guard lifts.state == "reported", !lifts.stale, (0.0..<900.0).contains(lifts.age_s),
-              lifts.items.contains(where: { !$0.name.isEmpty && statuses.contains($0.status) })
+        guard let report = try? JSONDecoder().decode(Self.self, from: data) else { return nil }
+        let source = report.resorts.palisades
+        let state = source.lifts.freshness
+        let areas = source.mtnPowder.MountainAreas
+        guard source.destinationKey == "palisades", state.state == "live", !state.sourceStale,
+              freshObservation(state.lastSuccessAt, now: now),
+              freshObservation(source.mtnPowderFetchedAt, now: now),
+              areas.count <= 50, areas.contains(where: { !$0.Lifts.isEmpty }),
+              areas.allSatisfy({ $0.Lifts.count <= 100 && $0.Trails.count <= 500 })
         else { return nil }
-
-        // Check the actual observation as well as the feed's age at generation.
-        guard freshObservation(lifts.as_of, now: now) else { return nil }
         return try? JSONEncoder().encode(report)
     }
 }
@@ -156,6 +152,10 @@ struct MapWebView: UIViewRepresentable {
         view.isOpaque = true
         view.backgroundColor = .white
         context.coordinator.web = view
+        LiftAlerts.shared.report = { [weak coordinator = context.coordinator] host, enabled, ok, message in
+            coordinator?.alertResult(host, enabled: enabled, ok: ok, message: message)
+        }
+        LiftAlerts.shared.restore()
         recorder.sink = context.coordinator
         view.loadFileURL(index, allowingReadAccessTo: index.deletingLastPathComponent())
         return view
@@ -168,6 +168,7 @@ struct MapWebView: UIViewRepresentable {
         view.navigationDelegate = nil
         view.uiDelegate = nil
         coordinator.recorder.sink = nil
+        coordinator.recorder.setQueueSharing("", enabled: false)
         coordinator.cancelLifts()
     }
 
@@ -207,6 +208,9 @@ struct MapWebView: UIViewRepresentable {
             saveBoardToken: (host, token) => send('saveBoardToken', {host, token}),
             openBoardToken: host => send('openBoardToken', {host}),
             removeBoardToken: host => send('removeBoardToken', {host}),
+            setQueueSharing: (host, enabled) => send('setQueueSharing', {host, enabled}),
+            getLiftAlerts: host => send('getLiftAlerts', {host}),
+            setLiftAlerts: (host, enabled) => send('setLiftAlerts', {host, enabled}),
             start: () => send('start'),
             pause: () => send('pause'),
             resume: () => send('resume'),
@@ -235,7 +239,17 @@ struct MapWebView: UIViewRepresentable {
                   let body = message.body as? [String: Any], let action = body["action"] as? String else { return }
             switch action {
             case "lifts": requestLifts()
-            case "saveBoardToken", "openBoardToken", "removeBoardToken":
+            case "setQueueSharing":
+                recorder.setQueueSharing(body["host"] as? String ?? "", enabled: body["enabled"] as? Bool == true)
+            case "getLiftAlerts", "setLiftAlerts", "removeBoardToken":
+                guard let host = body["host"] as? String, BoardCredentials.accepts(host) else { return }
+                if action == "removeBoardToken" {
+                    recorder.setQueueSharing("", enabled: false)
+                    LiftAlerts.shared.disconnect(host)
+                }
+                else if action == "getLiftAlerts" { LiftAlerts.shared.status(host) }
+                else if let enabled = body["enabled"] as? Bool { LiftAlerts.shared.set(host, enabled: enabled) }
+            case "saveBoardToken", "openBoardToken":
                 let host = body["host"] as? String ?? ""
                 let token = body["token"] as? String ?? ""
                 handleCredential(action: action, host: host, token: token)
@@ -254,12 +268,13 @@ struct MapWebView: UIViewRepresentable {
             }
         }
 
+        func alertResult(_ host: String, enabled: Bool, ok: Bool, message: String) {
+            guard isLocalMap(web?.url) else { return }
+            emit("squaw-alerts", detail: ["host": host, "enabled": enabled, "ok": ok, "message": message])
+        }
+
         private func handleCredential(action: String, host: String, token: String) {
             BoardCredentials.queue.async { [weak self] in
-                if action == "removeBoardToken" {
-                    BoardCredentials.remove(host)
-                    return
-                }
                 let result = action == "saveBoardToken"
                     ? BoardCredentials.save(token, host: host)
                     : BoardCredentials.open(host)
@@ -277,7 +292,7 @@ struct MapWebView: UIViewRepresentable {
             let id = UUID()
             lookupID = id
             let start = DispatchTime.now()
-            fetch(.statusLive, id: id)
+            fetch(.snowy, id: id)
             fetch(.snowlist, id: id)
             DispatchQueue.main.asyncAfter(deadline: start + 5) { [weak self] in
                 guard let self, self.lookupID == id,
@@ -296,7 +311,7 @@ struct MapWebView: UIViewRepresentable {
         private func beginLiftie(_ id: UUID) {
             // Removing the primary task also discards late replies and prevents
             // the deadline and an early network error from starting two retries.
-            guard lookupID == id, let primary = lookups.removeValue(forKey: .statusLive) else { return }
+            guard lookupID == id, let primary = lookups.removeValue(forKey: .snowy) else { return }
             primary.cancel()
             fetch(.palisades, id: id)
             fetch(.alpine, id: id)
@@ -315,9 +330,9 @@ struct MapWebView: UIViewRepresentable {
             guard lookupID == id, lookups[feed] != nil else { return }
             let report = payload.flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: Any]
             switch feed {
-            case .statusLive:
+            case .snowy:
                 guard let report else { beginLiftie(id); return }
-                replies["statusLive"] = report
+                replies["snowy"] = report
             case .snowlist:
                 if let report { replies["snowlist"] = report }
             case .palisades, .alpine:
@@ -330,7 +345,7 @@ struct MapWebView: UIViewRepresentable {
         private func finishLifts(_ id: UUID) {
             guard lookupID == id else { return }
             var reports = replies
-            if reports["statusLive"] == nil {
+            if reports["snowy"] == nil {
                 reports["palisades"] = replies["palisades"] ?? NSNull()
                 reports["alpine"] = replies["alpine"] ?? NSNull()
             }
@@ -354,6 +369,7 @@ struct MapWebView: UIViewRepresentable {
             fixesAvailable()
         }
         func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+            recorder.setQueueSharing("", enabled: false)
             cancelLifts()
             ready = false
             hasListeners = false
@@ -400,7 +416,7 @@ struct MapWebView: UIViewRepresentable {
         func imported(name: String, text: String) { emit("squaw-gpx", detail: ["name": name, "text": text]) }
 
         private func emit(_ name: String, detail: [String: Any]) {
-            guard ready || name == "squaw-lifts" || name == "squaw-token", let web else { return }
+            guard ready || name == "squaw-lifts" || name == "squaw-token" || name == "squaw-alerts", let web else { return }
             web.callAsyncJavaScript(
                 "window.dispatchEvent(new CustomEvent(eventName, {detail}));",
                 arguments: ["eventName": name, "detail": detail], in: nil, in: .page, completionHandler: nil

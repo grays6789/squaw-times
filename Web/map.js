@@ -47,13 +47,13 @@ const atlas=(()=>{
  function tint(id){let n=atTime(id);if(!n)return '#8a9cad';let mul=state.hour<0?1:.28;return colors[[60,125,220,360,550,Infinity].findIndex(a=>a*mul>n)]}
  const sPts=f=>f.path.map(pt=>xy(...pt));
  const onlyOpen=()=>state.tab==='map'&&state.mapMode==='open';
- const showLift=l=>!onlyOpen()||reportFor(l.id)?.status==='open';
+ const showLift=l=>!onlyOpen()||l.side===state.side&&canRide(reportFor(l.id));
  function visible(f){return state.layers[f.level]!==false&&!onlyOpen()&&!(state.tab==='map'&&state.mapMode==='lifts')}
  const drawLifts=()=>state.layers.lifts&&!(state.tab==='map'&&state.mapMode==='runs');
  function liftPin(l){
    const active=state.sel===l.id,t=reports(l.id),name=liftName(l).replace(' Express','').replace('Base to Base · Palisades','B2B · Palisades').replace('Base to Base · Alpine','B2B · Alpine');
    const status=reportFor(l.id);
-   const label=isUnavailable(status)?statusWords[status.status]:t?.minutes!=null?`${t.forecast||t.resort?'~':''}${t.minutes}m`:t?.band?.split(' ')[0]||(status?.status==='open'?'Open':'');
+   const label=status?.status==='partial'?'Mid only':isUnavailable(status)?statusWords[status.status]:t?.minutes!=null?`${t.forecast||t.resort?'~':''}${t.minutes}m`:t?.band?.split(' ')[0]||(status?.status==='open'?'Open':'');
    const pts=sPts(l);const size=small()?12:13;
    let font=`700 ${size}px Body`;g.font=font;
    let tw=Math.ceil(g.measureText(name).width)+17, a=label?tw+Math.ceil(g.measureText(label).width)+11:tw,b=small()?28:29;
@@ -101,7 +101,7 @@ const atlas=(()=>{
     const pts=sPts(l),on=state.sel===l.id;g.globalAlpha=.9;
     if(l.type==='magic_carpet'&&z<.32&&!onlyOpen())continue;
     const operating=traffic||replay?null:reportFor(l.id);
-    const shade=operating?.status==='open'?'#005e49':operating?.status==='hold'?'#98600d':operating?.status==='closed'?'#687684':'#141d28';
+    const shade=canRide(operating)?'#005e49':operating?.status==='hold'?'#98600d':operating?.status==='closed'?'#687684':'#141d28';
     stroke(pts,'#fff',3.9,[],.8);stroke(pts,on?'#f43d1f':shade,on?3:1.7,operating?.status==='closed'?[4,3]:[],traffic?.55:1);
     const n=Math.floor((l.lengthM||0)*z/28);for(let j=1;j<n;j++){let [x,y]=at(pts,j/n);if(x<0||x>w||y<0||y>h)continue;
      let p=at(pts,j/n+.012);g.save();g.translate(x,y);g.rotate(Math.atan2(p[1]-y,p[0]-x));stroke([[0,-3.1],[0,3.1]],shade,1.6);g.restore()}
