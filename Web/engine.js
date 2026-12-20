@@ -1,0 +1,556 @@
+/* Squaw Times · private ski-day processor.
+   Coordinates are [longitude, latitude] in WGS84. Times are Unix ms. Distances
+   and sensor speeds are SI. Only the explicitly named mph fields use miles.
+   This module performs no network, storage or location-service operations. */
+(function (root) {
+  'use strict';
+  const MX = 86200, MY = 111195, CELL = 150, MAX_GAP = 45, MPH = 2.23693629;
+  const X = lng => (lng + 120.4) * MX;
+  const Y = lat => (lat - 39.1) * MY;
+  const cellXY = (x, y) => Math.floor(x / CELL) + '_' + Math.floor(y / CELL);
+  const cell = (lng, lat) => cellXY(X(lng), Y(lat));
+  const center = id => {
+    const [x, y] = String(id).split('_').map(Number);
+    return [(x + .5) * CELL / MX - 120.4, (y + .5) * CELL / MY + 39.1];
+  };
+  const tahoe = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles',
+    year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23' });
+  const hourCache = new Map();
+  function clock(t) {
+    const key = Math.floor(Number(t) / 3600000);
+    if (!hourCache.has(key)) {
+      if (hourCache.size > 512) hourCache.clear();
+      const o = {};
+      for (const p of tahoe.formatToParts(new Date(Number(t)))) o[p.type] = p.value;
+      hourCache.set(key, Object.freeze({ date: o.year + '-' + o.month + '-' + o.day, hour: Number(o.hour) % 24 }));
+    }
+    return hourCache.get(key);
+  }
+  const number = v => v == null || v === '' || !Number.isFinite(+v) ? null : +v;
+  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  const dist = (a, b) => Math.hypot(b.x - a.x, b.y - a.y);
+  function normalize(raw) {
+    if (!raw) return null;
+    const v = raw.coords || raw, lng = number(v.lng ?? v.lon ?? v.longitude),
+      lat = number(v.lat ?? v.latitude), a = number(v.accuracy ?? v.horizontalAccuracy),
+      alt = number(v.alt ?? v.altitude ?? v.ele), speed = number(v.speed),
+      tv = raw.t ?? raw.timestamp ?? raw.time;
+    let t = number(tv);
+    if (t == null && typeof tv === 'string') t = number(Date.parse(tv));
+    if (t != null && t >= 1e9 && t < 1e10) t *= 1000;
+    if (lng == null || lat == null || t == null || Math.abs(lng) > 180 || Math.abs(lat) > 90 ||
+        Math.abs(t) > 8.64e15 || (a != null && (a > 65 || a < 0))) return null;
+    const p = { lng, lat, t: Math.round(t), alt: alt != null && alt > -500 && alt < 10000 ? alt : null,
+      accuracy: a, speed: speed != null && speed >= 0 && speed < 52 ? speed : null };
+    if (raw.break || raw.breakBefore) p.break = true;
+    return p;
+  }
+
+  // Build a local metric segment index once per mountain. Every candidate is
+  // scored against the actual polyline, never just its two endpoints.
+  const indexed = new WeakMap();
+  const empty = Object.freeze({ lifts: [], trails: [] });
+  // Include the interiors of bowls and glades even away from a trail's
+  // centreline. Rasterize at the same 150 m resolution as day counts.
+  function addInterior(area, ring) {
+    if (!Array.isArray(ring) || ring.length < 3) return;
+    const edges = ring.map(p => [X(p[0]) / CELL, Y(p[1]) / CELL]);
+    const ys = edges.map(p => p[1]);
+    const lo = Math.floor(Math.min(...ys)), hi = Math.ceil(Math.max(...ys));
+    if (!Number.isFinite(lo + hi) || hi - lo > 300) return;
+    for (let row = lo; row < hi; ++row) {
+      const y = row + .5, cuts = [];
+      for (let i = 0, j = edges.length - 1; i < edges.length; j = i++) {
+        const [ax, ay] = edges[j], [bx, by] = edges[i];
+        if ((ay > y) !== (by > y)) cuts.push(ax + (y - ay) * (bx - ax) / (by - ay));
+      }
+      cuts.sort((a,b) => a - b);
+      for (let k = 1; k < cuts.length; k += 2) {
+        if (cuts[k] - cuts[k - 1] > 300) continue;
+        for (let col = Math.ceil(cuts[k - 1] - .5); col + .5 < cuts[k]; col++)
+          area.add(col + '_' + row);
+      }
+    }
+  }
+  function buildIndex(mountain) {
+    if (indexed.has(mountain)) return indexed.get(mountain);
+    const tiles = new Map(), area = new Set(), names = new Map();
+    for (const kind of ['lifts', 'trails']) {
+      for (const f of mountain[kind] || []) {
+        if (f.id == null || !Array.isArray(f.path) || f.path.length < 2) continue;
+        const coords = f.path.filter(p => p && Number.isFinite(+p[0]) && Number.isFinite(+p[1]))
+          .map(p => ({ x: X(p[0]), y: Y(p[1]), z: number(p[2]) }));
+        if (coords.length < 2) continue;
+        const route = { id: f.id, key: f.id, name: f.name || String(f.id), base: coords[0],
+          top: coords[coords.length - 1], length: 0 };
+        names.set(f.id, route.name);
+        for (let j = 1; j < coords.length; j++) {
+          const a = coords[j - 1], b = coords[j], d = dist(a, b);
+          if (!(d > .05) || d > 25000) continue;
+          const line = { a, b, dx: (b.x - a.x) / d, dy: (b.y - a.y) / d,
+            len: d, offset: route.length, route };
+          route.length += d;
+          const minI = Math.floor((Math.min(a.x, b.x) - 65) / CELL);
+          const maxI = Math.floor((Math.max(a.x, b.x) + 65) / CELL);
+          const minJ = Math.floor((Math.min(a.y, b.y) - 65) / CELL);
+          const maxJ = Math.floor((Math.max(a.y, b.y) + 65) / CELL);
+          for (let i = minI; i <= maxI; i++) for (let k = minJ; k <= maxJ; k++) {
+            const mid = { x: (i + .5) * CELL, y: (k + .5) * CELL };
+            if (project(line, mid).cross > 175) continue;
+            const key = i + '_' + k;
+            if (!tiles.has(key)) tiles.set(key, { lifts: [], trails: [] });
+            tiles.get(key)[kind].push(line);
+            area.add(key);
+          }
+        }
+        if (kind === 'lifts' && (f.type === 'gondola' || f.type === 'cable_car')) {
+          // A gondola download is neither a downhill run nor a new uphill wait.
+          route.download = { id: f.id, key: 'download:' + f.id, name: route.name,
+            base: route.top, top: route.base, length: route.length, descending: true };
+        }
+      }
+    }
+    const allowed = Array.isArray(mountain.cells) && mountain.cells.length ? new Set(mountain.cells) : null;
+    if (!allowed) for (const ring of Object.values(mountain.boundaries || {})) addInterior(area, ring);
+    const idx = { names, tiles, area: allowed || area };
+    indexed.set(mountain, idx);
+    return idx;
+  }
+  function project(l, p) {
+    const x = p.x - l.a.x, y = p.y - l.a.y;
+    const q = clamp(x * l.dx + y * l.dy, 0, l.len);
+    return { route: l.route, s: l.offset + q,
+      cross: Math.sqrt((x - l.dx * q) ** 2 + (y - l.dy * q) ** 2) };
+  }
+  function matchTrails(lines, p, history, lastId) {
+    const dx = p.x - history.x, dy = p.y - history.y, d = Math.hypot(dx, dy);
+    let bestScore = Infinity, bestId = null;
+    for (const l of lines) {
+      const q = project(l, p);
+      if (q.cross > 41 || q.cross > bestScore + 8) continue;
+      const bearing = d > 4 ? Math.abs((dx * l.dx + dy * l.dy) / d) : 1;
+      const score = q.cross + (1 - bearing) * 31 - (lastId === l.route.id ? 7 : 0);
+      if (score < bestScore && score <= 44) { bestScore = score; bestId = l.route.id; }
+    }
+    return bestId;
+  }
+  function matchLifts(lines, p) {
+    const found = new Map();
+    for (const l of lines) {
+      const q = project(l, p), prev = found.get(l.route.id);
+      if (q.cross <= 54 && (!prev || q.cross < prev.cross)) {
+        found.set(l.route.id, q);
+        const r = l.route.download;
+        if (r) found.set(r.key, { route: r, s: r.length - q.s, cross: q.cross });
+      }
+    }
+    return found;
+  }
+  // Files exported without a speed sensor can jump around by several metres
+  // even while standing still. Estimate velocity from a local line fit.
+  function trend(hist, start, end) {
+    const a = hist[start];
+    let t = 0, tt = 0, x = 0, y = 0, xt = 0, yt = 0;
+    for (let k = start; k <= end; ++k) {
+      const h = hist[k], s = (h.t - a.t) / 1000;
+      t += s; tt += s * s;
+      x += h.x - a.x; y += h.y - a.y;
+      xt += (h.x - a.x) * s; yt += (h.y - a.y) * s;
+    }
+    const n = end - start + 1;
+    return Math.hypot(n * xt - x * t, n * yt - y * t) / Math.max(.01, n * tt - t * t);
+  }
+
+  class SkiEngine {
+    constructor(mountain = {}, points = []) {
+      this.index = buildIndex(mountain);
+      this.points = [];
+      this.waits = [];
+      this._meta = [];
+      this._pieces = [];
+      this._dirty = 1;
+      this._cut = false;
+      this._first = 0;
+      this._ride = null;
+      this._snapshot = null;
+      this.rejected = 0;
+      for (const p of points || []) this.add(p);
+    }
+    // A gap ends both line and ride inference, including across GPX segments.
+    pause() { this._cut = true; this._ride = null; }
+    add(raw) {
+      const p = normalize(raw), i = this.points.length, prev = this._meta[i - 1];
+      if (raw && (raw.break || raw.breakBefore)) this.pause();
+      if (!p || (prev && p.t <= prev.t)) { this.rejected++; this._snapshot = null; return null; }
+      const m = { x: X(p.lng), y: Y(p.lat), t: p.t, z: p.alt, acc: p.accuracy ?? 6,
+        speed: p.speed, motion: 0, dt: 0, horiz: 0, type: 'rest', liftId: null, trailId: null };
+      const dt = prev ? (m.t - prev.t) / 1000 : 0;
+      const gap = this._cut || !i || dt > MAX_GAP;
+      if (!gap && (dt < .42 || dist(m, prev) > dt * 52 + Math.min(23, m.acc + prev.acc))) {
+        this.rejected++; this._snapshot = null;
+        return null;
+      }
+      if (gap) {
+        this._first = i;
+        this._ride = null;
+        this._cut = false;
+        if (i) p.break = true;
+      }
+      this._snapshot = null;
+      this.points.push(p);
+      this._meta.push(m);
+      const chunk = this.index.tiles.get(cellXY(m.x, m.y)) || empty;
+      m.lifts = matchLifts(chunk.lifts, m);
+      if (gap) return p;
+      m.dt = dt;
+      const anchor = this._back(i, 5), a = this._meta[anchor], span = (m.t - a.t) / 1000;
+      const chord = dist(prev, m), motion = dist(m, a) / span, step = chord / dt;
+      const device = m.speed != null && m.speed <= Math.max(7, motion * 2.5 + 2) ? m.speed : null;
+      const fitStart = device === null ? this._back(i, clamp(m.acc * 1.15, 10, 21)) : anchor;
+      const fitSpan = (m.t - this._meta[fitStart].t) / 1000;
+      const fit = device == null ? trend(this._meta, fitStart, i) : device;
+      const filtered = device == null ? fit : .85 * device + .15 * motion;
+      const floor = device == null ? Math.max(2.1, m.acc * 2.15 / fitSpan) : 2.1;
+      // A single phone jitter sample cannot create a ski run or a speed record.
+      m.motion = motion; m.fit = fit;
+      m.mph = clamp(filtered, 0, 47) * MPH;
+      m.horiz = dt * (device != null ? .12 * Math.min(step, device + 4) + .88 * device
+        : .35 * Math.min(step, fit + 2) + .65 * fit);
+      if (prev.z != null && p.alt != null) {
+        const delta = clamp(p.alt - prev.z, -Math.max(7, dt * 23), Math.max(7, dt * 23));
+        m.z = prev.z + delta * (1 - Math.exp(-dt / 2.7));
+      }
+      const moving = (filtered >= floor || (prev.type === 'ski' && filtered >= .78 * floor))
+        && (step > .85 || (device != null && device > 2));
+      if (moving) {
+        m.type = 'ski';
+        m.trailId = matchTrails(chunk.trails, m, a, prev.trailId);
+      }
+      if (this._ride && this._advanceRide(i)) return p;
+      this._ride = null;
+      if (m.lifts.size) this._findRide(i);
+      return p;
+    }
+    _back(i, sec) {
+      const limit = this._meta[i].t - sec * 1000;
+      while (i > this._first && this._meta[i].t > limit) i--;
+      return i;
+    }
+    _advanceRide(i) {
+      const ride = this._ride, m = this._meta[i], q = m.lifts.get(ride.key);
+      const tolerance = Math.min(22, m.acc * 1.6);
+      if (!q || q.s < ride.best - 22 - tolerance || q.s - ride.best > m.dt * 15 + tolerance) return false;
+      if (ride.best >= ride.length - 5 && q.s <= ride.best + 1.1 &&
+          (m.speed == null || m.speed < 1.1 || q.cross > 6)) return false;
+      if (ride.best > ride.length - 26 && (q.cross > 17 || q.s < ride.best - 8 ||
+          (m.t - ride.lastMove > 10000 && ride.best >= ride.length - 10))) return false;
+      if (q.s > ride.best + 1.5) { ride.lastMove = m.t; ride.best = q.s; }
+      m.type = 'lift'; m.liftId = ride.id; m.trailId = null;
+      return true;
+    }
+    _findRide(i) {
+      const hist = this._meta, m = hist[i], first = this._back(i, 30);
+      if (first >= i - 1 || m.t - hist[first].t < 28000) return;
+      let best = null;
+      for (const pos of m.lifts.values()) {
+        const id = pos.route.key;
+        if (pos.cross > 35 || pos.s < 23) continue;
+        let j = first, q;
+        while (j < i && !(q = hist[j].lifts.get(id))) j++;
+        if (!q || m.t - hist[j].t < 21500) continue;
+        const advance = pos.s - q.s, seconds = (m.t - hist[j].t) / 1000;
+        if (advance < Math.min(44, Math.max(23, pos.route.length * .28)) ||
+            advance / seconds > 11.7 || advance / seconds < .78) continue;
+        let error = 0, count = 0, backward = 0, last = q.s, invalid = false;
+        for (let k = j; k <= i; k++) {
+          const h = hist[k], projection = h.lifts.get(id);
+          if (!projection || h.type === 'lift' || h.type === 'wait') { invalid = true; break; }
+          backward = Math.max(backward, last - projection.s);
+          last = Math.max(last, projection.s);
+          error += projection.cross;
+          count++;
+        }
+        if (invalid || count < 3 || error / count > 27 || backward > 17) continue;
+        const z = hist[j].z;
+        if (pos.route.descending) {
+          if (q.s > 205 || error / count > 14 || advance / seconds < 1.8 ||
+            (m.z != null && z != null && m.z > z + 10)) continue;
+        } else if (m.z != null && z != null && m.z < z - 10) continue;
+        // At a busy base, adjacent chairs diverge. Prefer the path followed
+        // consistently over the last half minute to the nearest terminal.
+        const score = error / count + backward * .25 + pos.cross * .33;
+        if (!best || score < best.score) best = { pos, j, score };
+      }
+      if (!best) return;
+      const route = best.pos.route;
+      const boarding = this._boarding(i, best.j, route);
+      const k = boarding.index;
+      if (route.descending && (!boarding.atBase || m.t - hist[k].t < 44000)) return;
+      if (m.t - hist[k].t < (route.length < 115 ? 14500 : 27000)) return;
+      this._dirty = Math.min(k + 1, this._dirty);
+      for (let j = k + 1; j <= i; j++) {
+        hist[j].type = 'lift'; hist[j].liftId = route.id; hist[j].trailId = null;
+      }
+      this._ride = { id: route.id, key: route.key, length: route.length, best: best.pos.s, lastMove: m.t };
+      if (boarding.atBase && !route.descending) this._line(k, route, best.score);
+    }
+    _boarding(i, j, route) {
+      const hist = this._meta, id = route.key, lower = this._back(i, 105);
+      let start = j, closest = Infinity, candidate = -1, last = hist[i].lifts.get(id).s;
+      // Find the last credible crossing of the surveyed loading point.
+      for (let k = i - 1; k >= lower; k--) {
+        const h = hist[k], q = h.lifts.get(id);
+        if (!q || h.type === 'lift' || h.type === 'wait' || q.s > last + 19) break;
+        last = Math.min(last, q.s);
+        const d = dist(h, route.base);
+        if (d < 40 && q.s <= 30 && d < closest - (candidate === -1 ? 0 : 1.75)) {
+          closest = d; candidate = k;
+        }
+        if (d < 2.5) break;
+        if (k < start && q.s > 15) start = k;
+      }
+      if (candidate < 0) return { index: start, atBase: false };
+      if (hist[candidate].speed == null) {
+        // Sparse recordings can wander over the base symbol several times
+        // before boarding. Estimate the start of a sustained ascent using
+        // along-cable progress, independent of nearby points in the queue.
+        let onset = candidate;
+        for (let k = i - 1; k >= lower; k--) {
+          const h = hist[k], pos = h.lifts.get(id);
+          if (!pos || h.type === 'wait' || h.type === 'lift') break;
+          if (pos.s > 20) continue;
+          let later = k + 1;
+          while (later < i && hist[later].t - h.t < 10000) later++;
+          const future = hist[later].lifts.get(id);
+          if (!future) break;
+          if (future.s - pos.s < 1.35 * (hist[later].t - h.t) / 1000) {
+            if (dist(hist[k + 1], route.base) < 25) onset = k + 1;
+            break;
+          }
+        }
+        if (hist[onset].t - hist[candidate].t >= 10000) candidate = onset;
+      }
+      // If the chair starts a few metres from its map symbol, correct an
+      // early crossing using the last nearly stationary fix at the terminal.
+      for (let k = candidate + 1; k < i; k++) {
+        const h = hist[k], q = h.lifts.get(id);
+        if (!q || q.s > 23 || dist(h, route.base) > 29) break;
+        if ((h.speed != null && h.speed < .85) || (h.motion < .65 && h.dt > 0 && h.horiz < 2)) candidate = k;
+      }
+      for (let k = candidate; hist[candidate].speed > 1.2 && k > lower &&
+          hist[candidate].t - hist[k].t < 12000; --k) {
+        const h = hist[k - 1];
+        if (h.type === 'wait' || h.type === 'lift' || dist(h, route.base) > 24) break;
+        if (h.speed != null && h.speed <= 1.2) { candidate = k - 1; break; }
+      }
+      return { index: candidate, atBase: true };
+    }
+    _line(k, route, pathError) {
+      const hist = this._meta, end = hist[k].t;
+      if (k <= this._first) return;
+      let j = k, totalAcc = 0, count = 0, clipped = false, lastFast = null;
+      while (j > this._first) {
+        const h = hist[j], p = hist[j - 1];
+        if (h.type === 'lift' || h.type === 'wait') break;
+        if (end - p.t > 90 * 60000 || dist(p, route.base) > 155) { clipped = true; break; }
+        const instantaneous = dist(h, p) / h.dt;
+        const shuffling = h.speed != null
+          ? h.speed <= 2.25 && instantaneous < Math.max(12, 4 * (h.acc + p.acc) / h.dt)
+          : (instantaneous <= 2.25 || h.fit < Math.max(2.3, h.acc * .29)
+            || trend(hist, this._back(j, 22), j) < 1.85);
+        if (!shuffling) {
+          // Tolerate a brief passing surge within a line, not a sustained
+          // approach to the queue or a nearby lodge stop.
+          if (h.dt > 4 || instantaneous > 5 || (h.speed != null && h.speed > 4.5)) break;
+          if (lastFast === null) lastFast = j;
+          if (hist[lastFast].t - p.t > 4) { j = lastFast; break; }
+        } else lastFast = null;
+        totalAcc += h.acc; count++; j--;
+      }
+      const seconds = Math.max(0, Math.round((end - hist[j].t) / 1000));
+      const partial = clipped || j === this._first || (j > this._first && hist[j].type === 'lift');
+      const meanAcc = count ? totalAcc / count : hist[k].acc;
+      const quality = Math.round(clamp(.99 - meanAcc / 110 - pathError / 115
+        - (partial ? .43 : 0) - (hist[k].dt > 16 ? .26 : 0), .06, .98) * 100) / 100;
+      if (partial && seconds === 0) return;
+      const observation = { liftId: route.id, name: route.name, start: hist[j].t, end,
+        seconds, quality, partial, accepted: !partial && quality >= .65, ...clock(end) };
+      this.waits.push(observation);
+      this._dirty = Math.min(this._dirty, j + 1);
+      for (let z = j + 1; z <= k; z++) {
+        hist[z].type = 'wait'; hist[z].liftId = route.id; hist[z].trailId = null;
+      }
+    }
+    _piece(startIndex, endIndex) {
+      const hist = this._meta, first = hist[startIndex], end = hist[endIndex], type = end.type;
+      const seg = { type, start: first.t, end: end.t, startIndex, endIndex,
+        durationSec: (end.t - first.t) / 1000, distanceM: 0, verticalM: 0,
+        avgMph: 0, maxMph: 0, liftId: end.liftId, trailIds: [], name: '' };
+      let high = first.z, low = first.z, climb = first.z;
+      const support = new Map(), events = new Map();
+      for (let i = startIndex + 1; i <= endIndex; i++) {
+        const h = hist[i], prev = hist[i - 1];
+        if (type === 'lift') seg.distanceM += dist(h, prev);
+        if (type === 'ski') {
+          seg.distanceM += h.horiz;
+          seg.maxMph = Math.max(seg.maxMph, h.mph);
+          if (h.trailId != null) support.set(h.trailId, (support.get(h.trailId) || 0) + h.horiz);
+          if (h.z != null) {
+            if (high == null) high = low = h.z;
+            if (h.z > high || h.z > low + 11) {
+              if (high - low > 5) seg.verticalM += high - low;
+              high = low = h.z;
+            }
+            low = Math.min(h.z, low);
+          }
+        }
+      }
+      if (type === 'lift' && climb != null && end.z != null) seg.verticalM = Math.max(0, end.z - climb);
+      if (type === 'ski') {
+        if (high != null && low != null && high - low >= 3) seg.verticalM += high - low;
+        for (const [id, meters] of support) if (meters >= 26) seg.trailIds.push(id);
+        if ((seg.distanceM >= 25 && seg.durationSec >= 4) || seg.distanceM >= 55) {
+          for (let i = startIndex + 1; i <= endIndex; i++) {
+            const a = hist[i - 1], b = hist[i];
+            const sampleCount = Math.max(1, Math.ceil(dist(a,b) / 38));
+            for (let n = i === startIndex + 1 ? 0 : 1; n <= sampleCount; n++) {
+              const r = n / sampleCount, t = a.t + (b.t - a.t) * r;
+              const key = cellXY(a.x + (b.x - a.x) * r, a.y + (b.y - a.y) * r);
+              const at = Math.floor(t / 3600000), id = key + '/' + at;
+              if (this.index.area.has(key) && !events.has(id))
+                events.set(id, { cellId: key, ...clock(t) });
+              if (b.trailId != null && seg.trailIds.includes(b.trailId)) {
+                const k = 't:' + b.trailId + '/' + at;
+                if (!events.has(k)) events.set(k, { trailId: b.trailId, ...clock(t) });
+              }
+            }
+          }
+        } else if (endIndex < this.points.length - 1) {
+          seg.type = 'rest'; seg.trailIds = [];
+          seg.distanceM = seg.verticalM = seg.maxMph = 0;
+        }
+      }
+      seg.avgMph = seg.durationSec ? seg.distanceM / seg.durationSec * MPH : 0;
+      const names = seg.trailIds.map(id => this.index.names.get(id)).filter(Boolean);
+      seg.name = this.index.names.get(seg.liftId) || names.join(' / ') ||
+        (seg.type === 'ski' ? 'Unnamed run' : seg.type === 'wait' ? 'Lift line' :
+          seg.type === 'lift' ? 'Lift ride' : 'Break');
+      return { seg, events };
+    }
+    // Only rebuild the live tail. A confirmed boarding retroactively changes
+    // a short portion of that tail from idle fixes to a measured queue.
+    _refresh() {
+      const hist = this._meta, parts = this._pieces, n = this.points.length;
+      let i = Math.max(1, this._dirty);
+      if (i >= n) return;
+      while (parts.length && parts[parts.length - 1].seg.endIndex >= i - 1) {
+        const prev = parts.pop();
+        i = Math.min(i, prev.seg.startIndex + 1);
+        if (i === prev.seg.startIndex + 1) break;
+      }
+      for (; i < n;) {
+        if (!hist[i].dt) { i++; continue; }
+        let j = i;
+        while (j + 1 < n && hist[j + 1].dt && hist[j + 1].type === hist[i].type &&
+          hist[j + 1].liftId === hist[i].liftId) j++;
+        parts.push(this._piece(i - 1, j));
+        i = j + 1;
+      }
+      this._dirty = n;
+    }
+    summary() {
+      if (this._snapshot) return this._snapshot;
+      this._refresh();
+      const pts = this.points;
+      const out = { points: pts, segments: [], runs: [], waits: this.waits.slice(), hits: [],
+        state: 'rest', distanceM: 0, verticalM: 0, avgMph: 0, maxMph: 0, skiSec: 0,
+        liftSec: 0, waitSec: 0, restSec: 0, elapsedSec: 0, rejected: this.rejected,
+        start: pts.length ? pts[0].t : null, end: pts.length ? pts[pts.length - 1].t : null };
+      const unique = new Map();
+      let current = null, lastIndex = -1;
+      for (const part of this._pieces) {
+        const s = part.seg;
+        out.segments.push(s);
+        out[s.type + 'Sec'] += s.durationSec;
+        out.elapsedSec += s.durationSec;
+        if (s.startIndex !== lastIndex) current = null;
+        lastIndex = s.endIndex;
+        if (s.type === 'ski') {
+          out.distanceM += s.distanceM;
+          out.verticalM += s.verticalM;
+          out.maxMph = Math.max(out.maxMph, s.maxMph);
+          for (const [id, hit] of part.events) unique.set(id, hit);
+          if (current && s.start - current.end < 180000) {
+            current.endIndex = s.endIndex;
+            current.end = s.end;
+            current.distanceM += s.distanceM;
+            current.verticalM += s.verticalM;
+            current.durationSec += s.durationSec;
+            current.maxMph = Math.max(current.maxMph, s.maxMph);
+            current.avgMph = current.distanceM / current.durationSec * MPH;
+            current.trailIds = [...new Set([...current.trailIds, ...s.trailIds])];
+            current.name = current.trailIds.map(id => this.index.names.get(id)).join(' / ') || 'Unnamed run';
+          } else {
+            current = { ...s, trailIds: s.trailIds.slice() };
+            out.runs.push(current);
+          }
+        } else if (s.type !== 'rest' || s.durationSec >= 180) current = null;
+      }
+      out.runs = out.runs.filter(r => (r.distanceM >= 25 && r.durationSec >= 4) || r.distanceM >= 55);
+      out.avgMph = out.skiSec > 0 ? out.distanceM / out.skiSec * MPH : 0;
+      out.hits = [...unique.values()];
+      if (lastIndex === pts.length - 1 && lastIndex >= 0) out.state = out.segments[out.segments.length - 1].type;
+      this._snapshot = out;
+      return out;
+    }
+    static fromGPX(text) {
+      if (typeof text !== 'string' || !text.trim()) throw Error('Choose a GPX track file.');
+      if (text.length > 36000000) throw Error('Choose a GPX file smaller than 36 MB.');
+      if (/<!DOCTYPE|<!ENTITY/i.test(text)) throw Error('GPX files with document declarations are unsupported.');
+      if (!root.DOMParser) throw Error('A browser XML parser is required.');
+      const doc = new root.DOMParser().parseFromString(text, 'application/xml');
+      if (doc.documentElement.localName !== 'gpx' || doc.getElementsByTagName('parsererror').length)
+        throw Error('This file is not a valid GPX track.');
+      const points = [];
+      const read = (node, key) => node.getElementsByTagNameNS('*', key)[0]?.textContent?.trim();
+      const list = doc.getElementsByTagNameNS('*', 'trkpt');
+      const nodes = list.length ? list : doc.getElementsByTagNameNS('*', 'rtept');
+      if (nodes.length > 160000) throw Error('This track contains too many GPS fixes. Choose one ski day.');
+      let group = null, split = false;
+      for (const node of nodes) {
+        if (node.parentNode !== group) { split = true; group = node.parentNode; }
+        const p = normalize({ lng: node.getAttribute('lon'), lat: node.getAttribute('lat'),
+          alt: read(node,'ele'), t: Date.parse(read(node,'time') || ''), speed: number(read(node,'speed')),
+          accuracy: number(read(node,'accuracy')), break: points.length > 0 && split });
+        if (!p || (points.length && p.t <= points[points.length - 1].t)) continue;
+        split = false;
+        points.push(p);
+      }
+      if (points.length < 2) throw Error('Use a GPX track with coordinates and timestamps for at least two points.');
+      return points;
+    }
+    static toGPX(points) {
+      const body = ['<?xml version="1.0" encoding="UTF-8"?>',
+        '<gpx version="1.1" creator="Squaw Times" xmlns="http://www.topografix.com/GPX/1/1" xmlns:st="urn:squaw-times:v1">',
+        '<trk><name>Ski day</name><trkseg>'];
+      let prev = null;
+      for (const raw of points || []) {
+        const p = normalize(raw);
+        if (!p) continue;
+        if (prev && (p.break || p.t - prev.t > MAX_GAP * 1000)) body.push('</trkseg><trkseg>');
+        const ext = (p.accuracy == null ? '' : '<st:accuracy>' + p.accuracy + '</st:accuracy>') +
+          (p.speed == null ? '' : '<st:speed>' + p.speed + '</st:speed>');
+        body.push('<trkpt lat="' + p.lat + '" lon="' + p.lng + '">' +
+          (p.alt == null ? '' : '<ele>' + p.alt + '</ele>') + '<time>' + new Date(p.t).toISOString() + '</time>' +
+          (ext ? '<extensions>' + ext + '</extensions>' : '') + '</trkpt>');
+        prev = p;
+      }
+      body.push('</trkseg></trk></gpx>');
+      return body.join('\n');
+    }
+  }
+  SkiEngine.cell = cell;
+  SkiEngine.center = center;
+  SkiEngine.clock = clock;
+  root.SkiEngine = SkiEngine;
+})(typeof window === 'undefined' ? globalThis : window);

@@ -1,0 +1,23 @@
+Terrain credit
+U.S. Geological Survey, 3D Elevation Program (3DEP)
+https://www.usgs.gov/3d-elevation-program
+USGS 1 meter DEM, CA Sierra Nevada B22
+Source rasters downloaded from The National Map on December 20, 2026.
+
+USGS 1 Meter 10 x73y434 CA_SierraNevada_B22
+https://www.sciencebase.gov/catalog/item/683db1c2d4be0234870fc6ae
+https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/1m/Projects/CA_SierraNevada_B22/TIFF/USGS_1M_10_x73y434_CA_SierraNevada_B22.tif
+
+USGS 1 Meter 10 x73y435 CA_SierraNevada_B22
+https://www.sciencebase.gov/catalog/item/683db1c2d4be0234870fc6ac
+https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/1m/Projects/CA_SierraNevada_B22/TIFF/USGS_1M_10_x73y435_CA_SierraNevada_B22.tif
+
+USGS 1 Meter 10 x74y434 CA_SierraNevada_B22
+https://www.sciencebase.gov/catalog/item/683db1b2d4be0234870fc696
+https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/1m/Projects/CA_SierraNevada_B22/TIFF/USGS_1M_10_x74y434_CA_SierraNevada_B22.tif
+
+USGS 1 Meter 10 x74y435 CA_SierraNevada_B22
+https://www.sciencebase.gov/catalog/item/683db1b2d4be0234870fc694
+https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/1m/Projects/CA_SierraNevada_B22/TIFF/USGS_1M_10_x74y435_CA_SierraNevada_B22.tif
+ 
+The hillshade uses 2 m overview cells from 1 m bare-earth elevation rasters. The surface was transformed into a 3600 × 4000 longitude/latitude raster, illuminated from the northwest and overlaid with smoothed contours in 50 ft intervals. Heavy contours occur every 250 ft. The height lookup table uses 270 × 300 averaged cells in meters, stored north to south, west to east as little-endian unsigned 16-bit integers. Map bounds (W, S, E, N) are -120.325, 39.126, -120.21, 39.225. The rendering and lookup grid are derived products independent of USGS. Elevation is approximate, and the map does not indicate terrain conditions or safe routes.

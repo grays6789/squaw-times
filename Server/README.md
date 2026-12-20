@@ -1,0 +1,46 @@
+# Private beta server
+
+This optional Cloudflare Worker lets a small group of iPhones contribute to the same board. It runs independently of the private web preview. You control the Cloudflare account, database and invitations. No server is provisioned by the source package. The recorder works without this service.
+
+## Verify locally
+
+Use Node.js 24 or newer. From this directory run `node test.mjs`. The tests create a temporary in-memory SQLite database from the supplied migration, adapt the Worker database interface and check bearer authentication, app-origin preflight requests, privacy, daily and hourly counts, median waits, deduplication, opt-out and day rollover. Test credentials exist only in memory. This is a local integration test. Check the deployed service with consenting testers before relying on any field data.
+
+## Deploy the service
+
+1. Open a terminal in this directory and sign in with `npx wrangler@4 login`.
+2. Run `npx wrangler@4 d1 create squaw-times-beta`. If the CLI asks to edit the configuration automatically, decline to avoid adding a second binding. Copy the returned database UUID into the existing `database_id` field in `wrangler.jsonc`. Keep the binding name `DB`.
+3. Apply the schema with `npx wrangler@4 d1 migrations apply squaw-times-beta --remote`.
+4. Run `npx wrangler@4 deploy`. Record the HTTPS workers.dev origin. The board denies access until the next step.
+5. On a private machine, run `node tokens.mjs 5` to create five independent tester tokens. Change the number to the size of your group, up to 64. Keep the entire one-line JSON array in a password manager. Run `npx wrangler@4 secret put BETA_TOKENS` and paste the complete array into the hidden prompt. Keep the array out of the app, code repository, URLs and screenshots.
+6. Give each tester the Worker origin and **only their own 64-character token**, without quotes or brackets, through a private channel. Use a separate token per skier. A shared token makes the whole group count as one person. After connecting, test an opt-in contribution, an independent second device, and a third distinct participant before expecting counts to appear.
+
+To revoke a token, remove it from the array in the password manager, then put the updated array into the same Worker secret. For a replacement, use a fresh token. If possible, let the tester erase today's contribution first. Old tokens cannot access the service after revocation. To pause all access, remove the Worker secret.
+
+## Client contract
+
+Send requests to `https://<worker>.<account>.workers.dev/api/board`. Include the `Authorization` header with `Bearer ` followed by the tester's token on every GET, POST and DELETE. Use `credentials: "omit"`. The bundled WKWebView's file origin sends `Origin: null`. CORS allows the preflight without credentials. Every data request needs a valid token. The Worker ignores cookies and client-provided account IDs.
+
+- `GET` accepts an optional `?date=YYYY-MM-DD` in Tahoe time. The response contains `date`, `counts`, `lifts` and `unlocked`. Each location has a whole-day `total` and separate `hours`. A missing value means insufficient data. The special key `all` represents all recorded ski activity across the mountain.
+- `POST` accepts JSON with `hits` and/or `waits` for today. The maximum payload is 256 KiB, 3,000 hits or 128 waits. Each hit includes `date`, `hour` and either `trailId` or `cellId`. Each wait includes `liftId`, `end` in epoch milliseconds, `seconds`, `method` (gps or manual), `lane` (all, single or regular), plus `quality` of at least 0.65 for GPS. Keep raw tracks and coordinates on the phone. One valid completed wait unlocks detailed estimates for the day.
+- `DELETE` removes this tester's contributions for today. It cannot remove their share of previous aggregate counts.
+
+## What the counts measure
+
+Each invitation counts once per run or 150 m cell per day, and once in each hour visited. Repeated laps do not inflate either count. A threshold of three distinct contributors applies to each reported value, including each hour. Wait medians use the latest observation per tester and lift from the last 15 minutes. At least three testers and one report within five minutes are required. GPS and manual estimates are separate.
+
+The service retains a pseudonymous day key, location IDs and hours, and the latest boarding and wait duration per lift and method during the day. On the first authenticated request after Tahoe midnight, it saves previous days' qualifying aggregate counts and clears those days' individual records. If the service becomes idle, cleanup waits until the next request. Make a request the following day or delete the beta database after testing. Database backups may follow the hosting provider's own retention policy.
+
+This is a cooperative beta. A token verifies access to the group, not a physical ski visit. Results describe participating testers, not all resort guests. Neither rider telemetry nor a wait estimate establishes lift or trail access.
+
+[Cloudflare D1 migrations](https://developers.cloudflare.com/d1/reference/migrations/) · [Worker secrets](https://developers.cloudflare.com/workers/configuration/secrets/)
+
+## Optional Palisades report
+
+No first-party credentials or live wait estimates are provided. When authorized by the resort, configure your own HTTPS adapter with the Worker secret PALISADES_REPORT_URL. Use PALISADES_REPORT_TOKEN if the adapter needs a bearer credential. Neither value belongs in Xcode or in Git. The adapter must return JSON in the following shape.
+
+```json
+{"lifts":[{"id":"l-kt-22","status":"open","minutes":12,"observedAt":1769018400000}]}
+```
+
+Use the stable lift IDs in Web/mountain.json. The example is intentionally stale. Return observedAt as UTC epoch milliseconds, the original time of observation. Status can be open, closed, hold, scheduled or delayed. Omit minutes when there is no estimate. The Worker reads only these fields and suppresses stale reports, estimates for unavailable lifts and invalid minute values. Test locally with synthetic fixtures before connecting a feed. Liftie and locally entered notes remain separate. Group reports never go to the resort.

@@ -1,0 +1,205 @@
+'use strict';
+// Only the server host is kept in preferences. The native bridge stores the
+// invitation in this iPhone's Keychain. It is never placed in a URL or markup.
+const beta={host:'',token:'',busy:false,revision:0};
+const betaToken=value=>typeof value==='string'&&/^[a-f0-9]{64}$/.test(value);
+function betaHost(value){
+ if(typeof value!=='string'||value.length>200)return '';
+ const host=value.trim().toLowerCase().replace(/^https:\/\//,'').replace(/(?:\/api\/board)?\/?$/,'');
+ const parts=host.split('.');
+ return parts.length===4&&parts[2]==='workers'&&parts[3]==='dev'&&
+  parts.slice(0,2).every(s=>/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(s)) ? host : '';
+}
+function betaDate(d){
+ return typeof d==='string'&&/^\d{4}-\d\d-\d\d$/.test(d)&&Number.isFinite(Date.parse(d))&&new Date(d).toISOString().slice(0,10)===d;
+}
+function betaCell(id){
+ if(typeof id!=='string'||!/^\d{2,3}_\d{2}$/.test(id))return false;
+ const [x,y]=id.split('_').map(Number);
+ return x>=51&&x<=112&&y>=20&&y<=88&&id===x+'_'+y;
+}
+const betaRunIDs=new Set(mountain.trails.map(t=>t.id)),betaLiftIDs=new Set(mountain.lifts.map(t=>t.id));
+const betaInteger=(n,lo,hi)=>Number.isSafeInteger(n)&&n>=lo&&n<=hi;
+const betaObject=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
+const betaInvalid=()=>new Error('This server returned an invalid ski board.');
+function betaCleanBoard(raw,date){
+ if(!betaObject(raw)||raw.date!==date||!betaDate(raw.date)||typeof raw.unlocked!=='boolean'||
+    !betaObject(raw.counts)||!betaObject(raw.lifts))throw betaInvalid();
+ const counts={},lifts={};
+ for(const [key,rec] of Object.entries(raw.counts)){
+  if(!(key==='all'||betaRunIDs.has(key)||betaCell(key))||!betaInteger(rec?.total,3,64)||!betaObject(rec.hours))continue;
+  const hours={};
+  for(let h=0;h<24;h++)if(betaInteger(rec.hours[h],3,rec.total))hours[h]=rec.hours[h];
+  counts[key]={total:rec.total,hours};
+ }
+ function metric(m){
+  if(!betaObject(m)||!betaInteger(m.n,3,64)||!betaInteger(m.age,0,5))return null;
+  const band=['0–4 min','5–9 min','10–19 min','20+ min'].find(x=>x===m.band);
+  if(!band||raw.unlocked&&!betaInteger(m.minutes,0,180))return null;
+  return {n:m.n,age:m.age,minutes:raw.unlocked?m.minutes:null,band};
+ }
+ function report(row){
+  const valid=metric(row);if(!valid)return null;
+  valid.lanes={};
+  for(const name of ['single','regular']){
+   const lane=metric(row.lanes?.[name]);
+   if(lane&&lane.n<=valid.n)valid.lanes[name]=lane;
+  }
+  return valid;
+ }
+ for(const [id,row] of Object.entries(raw.lifts)){
+  if(!betaLiftIDs.has(id))continue;
+  const gps=report(row),manual=report(row?.manual);
+  if(gps||manual)lifts[id]={...(gps||{n:0,minutes:null,age:null,band:'',lanes:{}}),...(manual?{manual}:{})};
+ }
+ const resort=Array.isArray(raw.palisadesReport)?parseStatus({palisadesReport:raw.palisadesReport.slice(0,100)}):{};
+ return {date,counts,lifts,unlocked:raw.unlocked,resort};
+}
+// Only accepted observation fields can leave the device, even if an imported
+// recording contains extra attributes.
+function betaBody(input){
+ const hits=[],waits=[];
+ for(const h of input?.hits||[]){
+  if(h?.date!==today()||!betaInteger(h.hour,0,23))continue;
+  const tag=betaRunIDs.has(h.trailId)?{trailId:h.trailId}:betaCell(h.cellId)?{cellId:h.cellId}:null;
+  if(tag)hits.push({...tag,date:h.date,hour:h.hour});
+ }
+ for(const w of input?.waits||[]){
+  if(!w||!betaLiftIDs.has(w.liftId)||!['manual','gps'].includes(w.method)||!Number.isFinite(w.end)||
+     !Number.isFinite(w.seconds)||w.seconds<0||w.seconds>10800||w.partial||w.accepted===false)continue;
+  if(w.method==='gps'&&!(Number.isFinite(w.quality)&&w.quality>=0.65&&w.quality<=1))continue;
+  const item={liftId:w.liftId,lane:['regular','single'].includes(w.lane)?w.lane:'all',method:w.method,end:Math.round(w.end),seconds:Math.round(w.seconds)};
+  if(item.method==='gps')item.quality=w.quality;
+  waits.push(item);
+ }
+ if(!hits.length&&!waits.length)throw new Error('No valid reports for today in Tahoe.');
+ return JSON.stringify({hits,waits});
+}
+async function betaRequest(host,token,method,payload,date=today()){
+ const domain=betaHost(host);
+ if(!nativeApp||!domain||!betaToken(token)||!['GET','POST','DELETE'].includes(method)||!betaDate(date))throw new Error('Connect to your ski group first.');
+ const path='https://'+domain+'/api/board?date='+date;
+ const headers={Authorization:'Bearer '+token};
+ const body=method==='POST'?betaBody(payload):undefined;
+ if(body)headers['Content-Type']='application/json';
+ const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),15000);
+ let res,text;
+ try{
+  try{
+   res=await fetch(path,{headers,method,body,signal:controller.signal,redirect:'error',mode:'cors',credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer'});
+   if(res.ok&&Number(res.headers.get('Content-Length'))<=1024*1024)text=await res.text();
+  }catch{throw new Error('Cannot reach your ski group. Check your connection and server address.')}
+  if(!res.ok){
+   if(res.status===401||res.status===403)throw new Error('The group rejected this invitation. Check the server and token.');
+   if(res.status===422)throw new Error('Only today’s valid Tahoe reports can be shared.');
+   throw new Error('The group board is temporarily unavailable.');
+  }
+  if(!text||text.length>1024*1024)throw betaInvalid();
+  let raw;try{raw=JSON.parse(text)}catch{throw betaInvalid()}
+  if(method==='GET')return betaCleanBoard(raw,date);
+  if(raw?.ok!==true||typeof raw.unlocked!=='boolean')throw betaInvalid();
+  return {ok:true,unlocked:raw.unlocked};
+ }finally{clearTimeout(timeout)}
+}
+function betaKey(host,token){
+ return new Promise((resolve,reject)=>{
+  const cleanup=()=>{clearTimeout(timerId);window.removeEventListener('squaw-token',receive)};
+  const fail=()=>{cleanup();reject(new Error('Could not access this iPhone’s Keychain. Unlock the phone and retry.'))};
+  const receive=e=>{
+   if(e.detail?.host!==host)return;
+   if(!betaToken(e.detail.token)||(token&&token!==e.detail.token))return fail();
+   cleanup();resolve(e.detail.token);
+  };
+  const timerId=setTimeout(fail,6500);
+  window.addEventListener('squaw-token',receive);
+  try{if(token)nativeApp.saveBoardToken(host,token);else nativeApp.openBoardToken(host)}catch{fail()}
+ });
+}
+async function initGroup(){
+ if(!nativeApp||beta.busy||beta.token)return;
+ const host=betaHost(read('betaHost',''));
+ if(!host)return;
+ const ticket=++beta.revision;
+ beta.host=host;beta.busy=true;
+ try{
+  const token=await betaKey(host);
+  if(ticket!==beta.revision)return;
+  beta.token=token;offline=false;
+  if(!state.sample)source(false,state.day);
+  render();
+ }catch{if(ticket===beta.revision)toast('Group access paused. Reconnect from Privacy.')}
+ finally{
+  if(ticket===beta.revision){
+   beta.busy=false;
+   if(dialogName==='group')groupModal();
+  }
+ }
+}
+function groupModal(){
+ if(!nativeApp)return;
+ if(beta.busy)return popup('group','Ski group','<p role="status">Checking group access…</p>');
+ if(beta.token){
+  return popup('group','Your ski group',`
+  <div class="notice" style="overflow-wrap:anywhere">${esc(beta.host)}</div>
+  <p>Visit Today for group reports. Sharing is optional. Your GPS track stays on the phone.</p>
+  ${btn('live','View today’s board','calendar-days','dark wide')}
+  <p>Disconnecting forgets the invitation on this phone. To erase today’s shared reports, withdraw them before disconnecting.</p>
+  ${btn('withdraw','Withdraw today’s reports','trash-2','secondary wide')}
+  ${btn('disconnectGroup','Disconnect group','','secondary wide')}`);
+ }
+ const field='style="min-width:0;width:100%;max-width:100%;font:inherit;font-size:16px;min-height:45px;padding:9px 11px;border-radius:8px;border:1px solid #c5ced7;background:#fcfdfe;color:var(--ink)" autocorrect="off" autocapitalize="none" spellcheck="false"';
+ popup('group','Join a ski group',`
+  <p>Use the server address and personal token from your group organizer. Only connect to a server you trust.</p>
+  <label class="field">Group server<input id="betaHost" type="url" inputmode="url" autocomplete="off" ${field} value="${esc(beta.host)}" placeholder="group.account.workers.dev" maxlength="200"></label>
+  <label class="field">Personal token<input id="betaToken" type="password" autocomplete="off" ${field} placeholder="64-character invitation" maxlength="128"></label>
+  <p id="betaFeedback" role="status" aria-live="polite"></p>
+  ${btn('pairGroup','Connect group','lock-keyhole','dark wide')}
+  ${beta.host?btn('disconnectGroup','Forget saved group','','secondary wide'):''}
+  <p>Your token is saved in this iPhone’s Keychain. Joining does not share your rides or history.</p>`);
+ const tokenField=$('#betaToken');
+ $('#pop').addEventListener('close',()=>{tokenField.value=''},{once:true});
+ tokenField.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();pairGroup()}};
+}
+function betaStopSharing(){
+ shareHits=shareWaits=false;
+ if(timer?.share){timer.share=false;write('timer',timer)}
+}
+async function pairGroup(){
+ if(!nativeApp||beta.busy||beta.token||dialogName!=='group')return;
+ const host=betaHost($('#betaHost')?.value),field=$('#betaToken'),feedback=$('#betaFeedback'),button=$('[data-act="pairGroup"]');
+ if(!field||!feedback||!button)return;
+ const token=field.value.trim();
+ if(!host){feedback.textContent='Enter the exact HTTPS server address ending in .workers.dev.';return}
+ if(!betaToken(token)){feedback.textContent='Paste your 64-character token without quotes.';return}
+ const ticket=++beta.revision;
+ beta.busy=true;button.disabled=true;field.disabled=true;$('#betaHost').disabled=true;
+ feedback.textContent='Checking invitation…';
+ try{
+  await betaRequest(host,token,'GET');
+  if(ticket!==beta.revision||dialogName!=='group'||!field.isConnected)return;
+  await betaKey(host,token);
+  if(ticket!==beta.revision){nativeApp.removeBoardToken(host);return}
+  if(!write('betaHost',host)){nativeApp.removeBoardToken(host);throw new Error('Could not save this group address on your phone.')}
+  if(beta.host&&beta.host!==host)nativeApp.removeBoardToken(beta.host);
+  betaStopSharing();beta.host=host;beta.token=token;offline=false;field.value='';
+  if(dialogName==='group')hideModal();
+  source(false);render();toast('Group connected. Your recordings stay private unless you share them.');
+ }catch(e){
+  if(ticket===beta.revision&&field.isConnected)feedback.textContent=e.message;
+ }finally{
+  if(ticket===beta.revision){
+   beta.busy=false;button.disabled=false;field.disabled=false;
+   if(field.isConnected&&$('#betaHost'))$('#betaHost').disabled=false;
+   if(dialogName==='group'&&!field.isConnected)groupModal();
+  }
+ }
+}
+function disconnectGroup(){
+ if(!nativeApp)return;
+ const host=beta.host;
+ beta.revision++;beta.busy=false;betaStopSharing();
+ beta.host='';beta.token='';offline=true;
+ write('betaHost','');
+ if(host)nativeApp.removeBoardToken(host);
+ hideModal();source(false);render();toast('Disconnected. You’re viewing this phone’s visits.');
+}

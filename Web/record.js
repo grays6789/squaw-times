@@ -1,0 +1,151 @@
+
+'use strict';
+let engine=null,mode='idle',watchId=null,replayer=null,dbPromise=null,shareWaits=false,shareHits=false,sessionName='',sessionKey=null,lastPush=0,pending=false,lastSaveAt=0,savedRecords=[],demoDay,geoError='',lastSummary=0,gpsTimer;
+function isTracking(){return mode!=='idle'}
+const toFeet=n=>num(Math.round((n||0)*3.28084)), miles=n=>(n/1609.34).toFixed(2), mins=n=>Math.round(n/60),dur=n=>[Math.floor(n/3600),Math.floor(n%3600/60),Math.floor(n%60)].map(c=>String(c).padStart(2,'0')).join(':');
+function dbEntry(method,key,value){
+ if(!dbPromise)dbPromise=new Promise((ok,fail)=>{
+   const req=indexedDB.open('st-days',1);req.onupgradeneeded=()=>req.result.createObjectStore('log');req.onsuccess=()=>ok(req.result);req.onerror=()=>fail(req.error)
+ });
+ return dbPromise.then(db=>new Promise((ok,fail)=>{
+  let tx=db.transaction('log',method==='get'?'readonly':'readwrite'),store=tx.objectStore('log'),q=method==='put'?store.put(value,key):store[method](key);
+  tx.oncomplete=()=>ok(q.result);tx.onerror=()=>fail(tx.error)
+ }))
+}
+async function saveRecord(complete){
+ const q=state.track;if(!q?.points.length||!sessionKey||sessionKey==='sample')return false;
+ const rec={id:sessionKey,title:sessionName,t:q.start,vert:toFeet(q.verticalM),runs:q.runs.length,complete};
+ try{
+ await dbEntry('put',rec.id,q.points);
+ let days=read('days',[]).filter(d=>d.id!==rec.id);days.unshift(rec);if(!write('days',days))throw Error('Cannot save index');lastSaveAt=Date.now();return true;
+ }catch{toast('Could not save to this device. Export your GPX before leaving.')}
+}
+function localCount(q){
+ if(!q?.hits?.length||sessionKey==='sample')return;
+ const own=read('own',{});for(let h of q.hits){
+   let bucket=own[h.date]??={};
+   for(let id of ['all',canonical(h.trailId||h.cellId)]){
+     let hours=bucket[id]??=[];if(!hours.includes(h.hour))hours.push(h.hour);
+   }
+ }write('own',own)
+}
+function navigateTrack(q,key,title){
+ stopPlay();sessionName=title;sessionKey=key;state.track=q;state.focus=null;state.cursor=null;state.sel=null;state.tab='day';state.open=true;
+ render();const inside=q.points.filter(p=>inMap([p.lng,p.lat])).map(p=>[p.lng,p.lat]);if(inside.length)atlas.fit(inside,.5);else atlas.home()
+}
+async function viewTrack(key){
+ if(isTracking())return toast('Finish your active day first.');
+ hideModal();
+ try{
+ if(key==='sample'){
+ demoDay??=new SkiEngine(mountain,samplePoints(mountain)).summary();
+ source(true);navigateTrack(demoDay,'sample','Sample day');
+ }else{
+  const p=await dbEntry('get',key);if(!p?.length)throw Error('Day unavailable.');
+  const q=new SkiEngine(mountain,p).summary();source(false,SkiEngine.clock(q.start).date);navigateTrack(q,key,read('days',[]).find(d=>d.id===key)?.title||'Saved day');
+ }
+ }catch(e){toast(e.message)}
+}
+async function importTrack(data){
+ if(isTracking())return toast('Finish your active day first.');
+ try{
+ const pts=SkiEngine.fromGPX(data);
+ if(!pts.some(p=>inMap([p.lng,p.lat])))throw Error('The file does not intersect the Tahoe map.');
+ const q=new SkiEngine(mountain,pts).summary();
+ if(q.points.length<2)throw Error('Not enough usable GPS fixes.');
+ hideModal();source(false,SkiEngine.clock(q.start).date>today()?today():SkiEngine.clock(q.start).date);navigateTrack(q,'import-'+Date.now(),'Imported GPX');if(await saveRecord(true))toast('Saved privately on this device.');
+ }catch(e){toast('Import failed. '+e.message)}
+}
+function downloadGPX(){
+ if(!state.track?.points?.length)return;
+ const payload=SkiEngine.toGPX(state.track.points),filename=`Squaw-Times-${sessionKey==='sample'?'sample-':''}${SkiEngine.clock(state.track.start).date}.gpx`;
+ if(nativeApp)return nativeApp.share(filename,payload);
+ const url=URL.createObjectURL(new Blob([payload],{type:'application/gpx+xml'})),a=document.createElement('a');a.href=url;a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000)
+}
+function inMap(p){return p[0]>=-120.321&&p[0]<-120.21&&p[1]>=39.126&&p[1]<39.225}
+function readySession(){
+ stopPlay();engine=new SkiEngine(mountain);sessionKey='record-'+Date.now();sessionName='Recorded day';state.track=engine.summary();state.focus=null;state.cursor=null;state.sel=null;state.fix=null;lastPush=lastSummary=lastSaveAt=0;geoError='';mode='recording';state.open=true;state.expanded=false;state.tab='day';source(false);
+}
+function startGPS(){
+ shareWaits=!!$('#agreeWait')?.checked;shareHits=!!$('#agreeVisits')?.checked;hideModal();readySession();render(true);if(nativeApp)nativeApp.start();else beginWatch()
+}
+function beginWatch(){
+ if(!navigator.geolocation)return trouble('This browser does not support GPS.');
+ watchId=navigator.geolocation.watchPosition(receive,e=>trouble(e.code===1?'Location denied. Allow precise location or import a GPX file.':'Waiting for a GPS fix. Check location access.'),{enableHighAccuracy:true,maximumAge:1000,timeout:18000})
+}
+function trouble(msg){geoError=msg;toast(msg);if(engine&&!engine.points.length){if(watchId!==null)navigator.geolocation.clearWatch(watchId);watchId=null;mode='idle';engine=null;state.track=null}render()}
+function receive(point){
+ if(!engine||(mode!=='recording'&&!(nativeApp&&mode==='paused'&&point?.recovered)))return;
+ const result=engine.add(point);if(!result)return;
+ geoError='';state.fix=[result.lng,result.lat];if(engine.points.length===1){if(inMap(state.fix))atlas.center(state.fix);else toast('Outside the resort map. Only private GPS stats are available.')}
+ if(Date.now()-lastSummary<900){clearTimeout(gpsTimer);gpsTimer=setTimeout(snapshot,950)}else snapshot()
+}
+function snapshot(){
+ if(!engine)return;lastSummary=Date.now();state.track=engine.summary();if(typeof ownMeasurement==='function')ownMeasurement(state.track);
+ if(Date.now()-lastSaveAt>15000)saveRecord(false);if(Date.now()-lastPush>=30000)submitTrack(state.track,false);
+ if(state.tab==='day'||state.tab==='lifts'||state.sel?.startsWith('l-'))refreshInfo();else atlas.refresh()
+}
+async function submitTrack(q,force){
+ if(!q||sessionKey==='sample'||!(shareWaits||shareHits)||offline)return;const sid=sessionKey;if(pending){if(!force)return;await pending;if(sid!==sessionKey||!shareWaits&&!shareHits)return;}
+ const hits=shareHits?q.hits.filter(h=>h.date===today()&&(force||q.state!=='ski')):[],waits=shareWaits?q.waits.filter(w=>w.accepted&&w.date===today()).map(({liftId,end,seconds,quality})=>({liftId,end,seconds,quality,method:'gps',lane:'all'})):[];
+ if(!hits.length&&!waits.length)return;
+ let done;pending=new Promise(resolve=>done=resolve);lastPush=Date.now();
+ try{await sendApi('POST',{hits,waits});if(!state.sample)sync()}catch(e){toast('Saved locally. '+e.message)}finally{pending=false;done()}
+}
+function pauseGPS(){if(!engine)return;
+ if(mode==='recording'){mode='paused';engine.pause();if(nativeApp)nativeApp.pause();else if(watchId!==null)navigator.geolocation.clearWatch(watchId);watchId=null;snapshot()}
+ else{mode='recording';if(nativeApp)nativeApp.resume();else beginWatch()}
+ render()
+}
+async function endGPS(stopNative=true){
+ if(!engine)return;hideModal();clearTimeout(gpsTimer);
+ if(watchId!==null)navigator.geolocation.clearWatch(watchId);watchId=null;mode='idle';
+ const q=engine.summary(),finishedKey=sessionKey;if(typeof ownMeasurement==='function')ownMeasurement(q);engine=null;state.track=q.points.length?q:null;state.tab='day';state.open=true;state.sel=null;state.fix=null;
+ if(stopNative&&nativeApp)nativeApp.stop();
+ render(true);if(q.points.length){const geo=q.points.filter(p=>inMap([p.lng,p.lat])).map(p=>[p.lng,p.lat]);if(geo.length)atlas.fit(geo);else atlas.home();localCount(q);const saved=await saveRecord(true);if(saved)toast('Day saved on this device.');if(sessionKey===finishedKey)await submitTrack(q,true);if(offline)sync()}else toast('No GPS fixes to save.');
+ if(!engine)shareWaits=shareHits=false;
+}
+function initNative(){
+ if(!nativeApp)return;
+ addEventListener('squaw-gps',e=>receive(e.detail));
+ addEventListener('squaw-gpx',e=>importTrack(e.detail.text));
+ addEventListener('squaw-state',e=>{
+  let {status,message}=e.detail;
+  if(status==='recording'||status==='paused'){if(!engine)readySession();if(e.detail.session)sessionKey='record-'+e.detail.session;mode=status;render()}
+  else if(status==='denied'||status==='error')trouble(message||'Location unavailable.');
+  else if(status==='idle'&&engine)endGPS(false)
+ });
+ nativeApp.latest()
+}
+function stopPlay(){clearInterval(replayer);replayer=null}
+function runFocus(i){
+ stopPlay();let q=state.track,r=q?.runs[i];if(!q)return;
+ state.focus=r?[r.startIndex,r.endIndex]:null;state.cursor=null;
+ refreshInfo();atlas.fit((r?q.points.slice(r.startIndex,r.endIndex+1):q.points).map(p=>[p.lng,p.lat]),.85)
+}
+function playDay(){
+ if(replayer){stopPlay();return refreshInfo()}
+ let q=state.track;if(!q)return;
+ let [a,b]=state.focus||[0,q.points.length-1],step=Math.max(1,Math.ceil((b-a)/400));
+ if(state.cursor==null||state.cursor>=b)state.cursor=a;
+ replayer=setInterval(()=>{state.cursor=Math.min(b,(state.cursor??a)+step);if($('#position'))$('#position').value=state.cursor;if($('#readout'))$('#readout').textContent=timeStr(q.points[state.cursor].t);atlas.refresh();if(state.cursor>=b){stopPlay();refreshInfo()}},44);refreshInfo()
+}
+
+
+function summaryPayload(q){
+ if(!q||sessionKey==='sample'||offline)return {hits:[],waits:[]};
+ let hits=q.hits.filter(h=>h.date===today()),waits=q.waits.filter(w=>w.accepted&&w.date===today()&&w.end<=Date.now()).map(({liftId,end,seconds,quality})=>({liftId,end,seconds,quality,method:'gps',lane:'all'}));
+ return {hits,waits}
+}
+function contributionPreview(){
+ let {hits,waits}=summaryPayload(state.track);
+ if(!hits.length&&!waits.length)return toast('No current-day data to share.');
+ popup('share','Contribute to Today',`<p>Only share your own actual skiing. The original GPS file stays on this device. The board uses a daily account code to avoid counting repeat laps.</p>${waits.length?check('shareW',`${waits.length} lift waits with boarding times`):''}${hits.length?check('shareH',`${hits.length} trail and 150 m area visits by hour`):''}<p>Today’s reports can be withdrawn in Privacy. After rollover only anonymous counts remain.</p>${btn('shareReport','Share selected data','share-2','dark wide')}<p id="feedback" role="status"></p>`)
+}
+async function shareSummary(){
+ let {hits,waits}=summaryPayload(state.track);
+ if(!$('#shareW')?.checked)waits=[];
+ if(!$('#shareH')?.checked)hits=[];
+ if(!hits.length&&!waits.length){$('#feedback').textContent='Choose which observations to share.';return}
+ try{await sendApi('POST',{hits,waits});hideModal();source(false);render();toast('Shared with today’s board.')}catch(e){if($('#feedback'))$('#feedback').textContent=e.message}
+}

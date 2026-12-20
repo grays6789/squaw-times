@@ -1,0 +1,322 @@
+import Foundation
+import SwiftUI
+import WebKit
+import UIKit
+
+/// Keep Liftie's public status endpoints independent of the web view and its cookies.
+private final class LiftEndpointDelegate: NSObject, URLSessionTaskDelegate {
+    func urlSession(_ session: URLSession, task: URLSessionTask,
+                    willPerformHTTPRedirection response: HTTPURLResponse,
+                    newRequest request: URLRequest,
+                    completionHandler: @escaping @Sendable (URLRequest?) -> Void) {
+        completionHandler(nil)
+    }
+}
+
+struct MapWebView: UIViewRepresentable {
+    let recorder: Recorder
+    let index: URL
+
+    func makeCoordinator() -> Coordinator { Coordinator(recorder: recorder) }
+
+    func makeUIView(context: Context) -> WKWebView {
+        let options = WKWebViewConfiguration()
+        let userContent = options.userContentController
+        userContent.addUserScript(WKUserScript(source: Coordinator.script,
+                                              injectionTime: .atDocumentStart,
+                                              forMainFrameOnly: true))
+        userContent.add(context.coordinator, name: "squaw")
+        let view = WKWebView(frame: .zero, configuration: options)
+        view.navigationDelegate = context.coordinator
+        view.uiDelegate = context.coordinator
+        view.scrollView.bounces = false
+        view.scrollView.contentInsetAdjustmentBehavior = .never
+        view.isOpaque = true
+        view.backgroundColor = .white
+        context.coordinator.web = view
+        recorder.sink = context.coordinator
+        view.loadFileURL(index, allowingReadAccessTo: index.deletingLastPathComponent())
+        return view
+    }
+
+    func updateUIView(_ view: WKWebView, context: Context) {}
+
+    static func dismantleUIView(_ view: WKWebView, coordinator: Coordinator) {
+        view.configuration.userContentController.removeScriptMessageHandler(forName: "squaw")
+        view.navigationDelegate = nil
+        view.uiDelegate = nil
+        coordinator.recorder.sink = nil
+        coordinator.cancelLifts()
+    }
+
+    final class Coordinator: NSObject, WKScriptMessageHandler, WKNavigationDelegate, WKUIDelegate, RecorderSink {
+        weak var web: WKWebView?
+        let recorder: Recorder
+        private var ready = false
+        private var hasListeners = false
+        private var sessionID: UUID?
+        private var cursor = 0
+        private var flushing = false
+        private var lookupID: UUID?
+        private var lookups: [URLSessionDataTask] = []
+        private var replies: [String: Any] = [:]
+        private static let liftSession: URLSession = {
+            let config = URLSessionConfiguration.ephemeral
+            config.httpShouldSetCookies = false
+            config.httpCookieAcceptPolicy = .never
+            config.httpCookieStorage = nil
+            config.urlCredentialStorage = nil
+            config.urlCache = nil
+            config.requestCachePolicy = .reloadIgnoringLocalCacheData
+            config.waitsForConnectivity = false
+            config.timeoutIntervalForRequest = 8
+            config.timeoutIntervalForResource = 10
+            return URLSession(configuration: config, delegate: LiftEndpointDelegate(), delegateQueue: nil)
+        }()
+
+        init(recorder: Recorder) { self.recorder = recorder }
+
+        static let script = """
+        (() => {
+          const send = (action, extras = {}) =>
+            window.webkit.messageHandlers.squaw.postMessage({action, ...extras});
+          const api = Object.freeze({
+            lifts: () => send('lifts'),
+            saveBoardToken: (host, token) => send('saveBoardToken', {host, token}),
+            openBoardToken: host => send('openBoardToken', {host}),
+            removeBoardToken: host => send('removeBoardToken', {host}),
+            start: () => send('start'),
+            pause: () => send('pause'),
+            resume: () => send('resume'),
+            stop: () => send('stop'),
+            latest: () => send('latest'),
+            exportGPX: () => send('exportGPX'),
+            openRecorder: () => send('openRecorder'),
+            importGPX: () => send('importGPX'),
+            share: (name,text) => send('share', {name:String(name), text:String(text)})
+          });
+          Object.defineProperty(window,'SquawNative',{value:api});
+        })();
+        """
+
+        private func isLocalMap(_ url: URL?) -> Bool {
+            guard let url, url.isFileURL,
+                  let index = Bundle.main.url(forResource: "index", withExtension: "html", subdirectory: "Web") else {
+                return false
+            }
+            return url.resolvingSymlinksInPath().path == index.resolvingSymlinksInPath().path
+        }
+
+        func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+            guard message.frameInfo.isMainFrame, message.webView === web,
+                  isLocalMap(message.frameInfo.request.url ?? web?.url),
+                  let body = message.body as? [String: Any], let action = body["action"] as? String else { return }
+            switch action {
+            case "lifts": requestLifts()
+            case "saveBoardToken", "openBoardToken", "removeBoardToken":
+                let host = body["host"] as? String ?? ""
+                let token = body["token"] as? String ?? ""
+                handleCredential(action: action, host: host, token: token)
+            case "start", "resume": hasListeners = true; recorder.start()
+            case "pause": recorder.pause()
+            case "stop": recorder.stop()
+            case "latest": hasListeners = true; stateChanged(); fixesAvailable()
+            case "exportGPX": recorder.export(nil)
+            case "openRecorder": recorder.showRecorder = true
+            case "share":
+                if let name = body["name"] as? String, let text = body["text"] as? String {
+                    recorder.shareFile(name: name, text: text)
+                }
+            case "importGPX": recorder.showImport = true
+            default: break
+            }
+        }
+
+        private func handleCredential(action: String, host: String, token: String) {
+            BoardCredentials.queue.async { [weak self] in
+                if action == "removeBoardToken" {
+                    BoardCredentials.remove(host)
+                    return
+                }
+                let result = action == "saveBoardToken"
+                    ? BoardCredentials.save(token, host: host)
+                    : BoardCredentials.open(host)
+                DispatchQueue.main.async { [weak self] in
+                    guard let self, self.isLocalMap(self.web?.url) else { return }
+                    self.emit("squaw-token", detail: ["host": host, "token": result])
+                }
+            }
+        }
+
+        // The caller supplies no URLs, headers or payload. Both GETs share one deadline.
+        private func requestLifts() {
+            guard lookupID == nil else { return }
+            let id = UUID()
+            lookupID = id
+            let endpoints = [
+                ("palisades", "https://liftie.info/api/resort/palisades"),
+                ("alpine", "https://liftie.info/api/resort/alpine")
+            ]
+            for (side, endpoint) in endpoints {
+                guard let url = URL(string: endpoint) else { replies[side] = NSNull(); continue }
+                var request = URLRequest(url: url)
+                request.httpMethod = "GET"
+                request.httpShouldHandleCookies = false
+                request.setValue("application/json", forHTTPHeaderField: "Accept")
+                request.setValue("SquawTimes-iOS/1.0 (+https://github.com/grays6789/squaw-times)", forHTTPHeaderField: "User-Agent")
+                let task = Self.liftSession.dataTask(with: request) { [weak self] data, response, error in
+                    let success = error == nil && (response as? HTTPURLResponse)?.statusCode == 200
+                    DispatchQueue.main.async { [weak self] in
+                        guard let self, self.lookupID == id else { return }
+                        if success, let data, data.count <= 512 * 1024,
+                           let value = try? JSONSerialization.jsonObject(with: data),
+                           let report = value as? [String: Any] {
+                            self.replies[side] = report
+                        } else {
+                            self.replies[side] = NSNull()
+                        }
+                        if self.replies.count == 2 { self.finishLifts(id) }
+                    }
+                }
+                lookups.append(task)
+                task.resume()
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 10) { [weak self] in
+                self?.finishLifts(id)
+            }
+        }
+
+        private func finishLifts(_ id: UUID) {
+            guard lookupID == id else { return }
+            let reports: [String: Any] = [
+                "palisades": replies["palisades"] ?? NSNull(),
+                "alpine": replies["alpine"] ?? NSNull()
+            ]
+            cancelLifts()
+            emit("squaw-lifts", detail: reports)
+        }
+
+        func cancelLifts() {
+            lookupID = nil
+            lookups.forEach { $0.cancel() }
+            lookups.removeAll()
+            replies.removeAll()
+        }
+
+        func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+            ready = true
+            cursor = 0
+            sessionID = nil
+            flushing = false
+            stateChanged()
+            fixesAvailable()
+        }
+        func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+            cancelLifts()
+            ready = false
+            hasListeners = false
+            webView.reload()
+        }
+        func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+            recorder.showRecorder = true
+        }
+        func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!,
+                     withError error: Error) { recorder.showRecorder = true }
+
+        func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
+                     decisionHandler: @escaping @MainActor @Sendable (WKNavigationActionPolicy) -> Void) {
+            guard let url = action.request.url else { decisionHandler(.cancel); return }
+            if url.isFileURL, let home = Bundle.main.resourceURL?.appendingPathComponent("Web"),
+               url.resolvingSymlinksInPath().path.hasPrefix(home.resolvingSymlinksInPath().path + "/") {
+                if action.navigationType == .linkActivated && url.lastPathComponent == "mountain.json" {
+                    decisionHandler(.cancel)
+                    do {
+                        let text = try String(contentsOf: url, encoding: .utf8)
+                        recorder.shareFile(name: "mountain.json", text: text)
+                    } catch { recorder.alertMessage = error.localizedDescription }
+                    return
+                }
+                decisionHandler(isLocalMap(url) ? .allow : .cancel)
+            } else {
+                decisionHandler(.cancel)
+                if action.navigationType == .linkActivated, url.scheme == "https" {
+                    UIApplication.shared.open(url)
+                }
+            }
+        }
+
+        func stateChanged() {
+            guard ready, hasListeners, UIApplication.shared.applicationState == .active else { return }
+            let state: [String: Any] = [
+                "status": recorder.status, "message": recorder.note, "samples": recorder.points.count,
+                "start": (recorder.today?.start.timeIntervalSince1970 ?? 0) * 1000,
+                "session": recorder.today?.id.uuidString ?? ""
+            ]
+            emit("squaw-state", detail: state)
+        }
+
+        func imported(name: String, text: String) { emit("squaw-gpx", detail: ["name": name, "text": text]) }
+
+        private func emit(_ name: String, detail: [String: Any]) {
+            guard ready || name == "squaw-lifts" || name == "squaw-token", let web else { return }
+            web.callAsyncJavaScript(
+                "window.dispatchEvent(new CustomEvent(eventName, {detail}));",
+                arguments: ["eventName": name, "detail": detail], in: nil, in: .page, completionHandler: nil
+            )
+        }
+
+        /// Only feed JS while foregrounded. A suspended WebKit process can catch up from the native log.
+        func fixesAvailable() {
+            guard ready, hasListeners, !flushing, let web, UIApplication.shared.applicationState == .active,
+                  let day = recorder.today, !recorder.points.isEmpty else { return }
+            if sessionID != day.id { cursor = 0; sessionID = day.id }
+            guard cursor < recorder.points.count else { return }
+            let limit = min(cursor + 120, recorder.points.count)
+            let recovering = !recorder.running
+            let batch: [[String: Any]] = (cursor..<limit).map { i in
+                let value = recorder.points[i]
+                var item = value.bridgeValue
+                if recovering { item["recovered"] = true }
+                if i > 0 && value.segment != recorder.points[i-1].segment { item["break"] = true }
+                return item
+            }
+            flushing = true
+            web.callAsyncJavaScript(
+                """
+                for (const detail of positions) {
+                    window.dispatchEvent(new CustomEvent('squaw-gps', {detail}));
+                }
+                return positions.length;
+                """, arguments: ["positions": batch], in: nil, in: .page
+            ) { [weak self] result in
+                guard let self else { return }
+                self.flushing = false
+                guard case .success = result else { return }
+                if self.sessionID == day.id { self.cursor = limit }
+                self.fixesAvailable()
+            }
+        }
+
+        private func presenter(_ webView: WKWebView) -> UIViewController? {
+            var result = webView.window?.rootViewController
+            while let next = result?.presentedViewController { result = next }
+            return result
+        }
+
+        func webView(_ webView: WKWebView, runJavaScriptAlertPanelWithMessage message: String,
+                     initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping @MainActor @Sendable () -> Void) {
+            guard let vc = presenter(webView) else { completionHandler(); return }
+            let alert = UIAlertController(title: nil, message: message, preferredStyle: .alert)
+            alert.addAction(UIAlertAction(title: "OK", style: .default) { _ in completionHandler() })
+            vc.present(alert, animated: true)
+        }
+        func webView(_ webView: WKWebView, runJavaScriptConfirmPanelWithMessage message: String,
+                     initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping @MainActor @Sendable (Bool) -> Void) {
+            guard let vc = presenter(webView) else { completionHandler(false); return }
+            let alert = UIAlertController(title: nil, message: message, preferredStyle: .alert)
+            alert.addAction(UIAlertAction(title: "Cancel", style: .cancel) { _ in completionHandler(false) })
+            alert.addAction(UIAlertAction(title: "OK", style: .default) { _ in completionHandler(true) })
+            vc.present(alert, animated: true)
+        }
+    }
+}

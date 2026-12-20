@@ -1,0 +1,16 @@
+{
+  "name": "squaw-times-beta",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-06-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "observability": { "enabled": false },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "squaw-times-beta",
+      "database_id": "REPLACE_WITH_THE_NEW_D1_UUID",
+      "migrations_dir": "migrations"
+    }
+  ]
+}
