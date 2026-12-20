@@ -26,6 +26,8 @@ A dash can mean too few reports, stale data or restricted access. Check [Palisad
 
 Start recording before reaching the line. Allow **While Using the App** and **Precise Location** for recording. Keep the browser preview visible. The iPhone app supports recording with the screen locked. Poor reception, closely spaced lifts, starting halfway through a line or a long stationary start can make the timing ambiguous. A long stop to meet friends might look just like a queue that has not moved yet. In that case the app skips the uncertain wait. Stops after a clear moving entry count.
 
+At Base to Base on the Alpine side, the first part of the ride may not climb enough to confirm a wait. The app can check again farther along the cable. A delayed result keeps the original boarding time.
+
 To contribute, connect with your personal invitation and choose **Share GPS waits and lift activity**. The app times waits automatically. If you used one lane, label your verified wait in **My day** within 15 minutes. Leave a mixed or uncertain lane unlabeled. All lanes contribute to the overall result. Singles and regular each need three recent participants for separate results.
 
 ## How do I test it or delete my day?

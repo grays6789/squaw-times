@@ -130,7 +130,7 @@ final class QueueSharing {
         // Retry for a short time during intermittent coverage. The original
         // observation time is immutable so a retry cannot add a vote.
         if (measured?.verified && measured.accepted && !measured.partial &&
-            now - measured.end < 240000) {
+            now - measured.end < (measured.liftId === 'l-base-to-base-alpine' ? 480000 : 240000)) {
           const {liftId, end, seconds, quality} = measured;
           body.waits = [{liftId, end, seconds, quality, method:'gps', lane:'all'}];
         }

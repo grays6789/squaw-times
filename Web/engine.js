@@ -309,7 +309,11 @@
       if (!wait?.accepted || wait.verified) return;
       const hist = this._meta, k = ride.board, end = hist[i], base = hist[k];
       const duration = (end.t - base.t) / 1000;
-      if (duration < 30 || duration > 180 || i - k < 6) return;
+      // The mapped Alpine gondola profile dips after loading. On this cable
+      // only, allow more time for subsequent sustained climbing to confirm
+      // the earlier boarding. Delayed verification never triggers an alert.
+      const delayed = ride.id === 'l-base-to-base-alpine' && duration <= 420;
+      if (duration < 30 || (duration > 180 && !delayed) || i - k < 6) return;
       const pos = end.lifts.get(ride.key), start = base.lifts.get(ride.key);
       const progress = pos.s - start.s;
       if (progress < 85 || progress / duration < 1.8 || progress / duration > 11) return;
@@ -352,7 +356,23 @@
       // Conservative medians at both ends when there are only two samples.
       const first = median(low), last = -median(high.map(x => -x)), mid = median(middle);
       const rise = last - first;
-      if (rise < 12 || rise > progress * .95 || mid < first + 2 || mid > last - 2) return;
+      if (rise < 12 || rise > progress * .95) return;
+      if (mid < first + 2 || mid > last - 2 || duration > 180) {
+        if (!delayed || progress < 1200) return;
+        // Retain net gain from loading, plus a rising final segment with
+        // independent medians. Reject a level traverse or a lone spike.
+        const tail = [[], [], []];
+        for (let j = i; j >= k; j--) {
+          const distance = pos.s - hist[j].lifts.get(ride.key).s;
+          if (distance > 330) break;
+          const height = this.points[j].alt;
+          if (distance >= 0 && distance < 300 && height != null)
+            tail[Math.floor(distance / 100)].push(height);
+        }
+        if (tail.some(group => group.length < 3)) return;
+        const [finish, center, early] = tail.map(median);
+        if (finish - center < 5 || center - early < 5 || finish - early < 15) return;
+      }
       const quality = Math.min(wait.quality, Math.round((.99 - accuracy / count / 125
         - cross / count / 105) * 100) / 100);
       if (quality < .75) return;
@@ -361,7 +381,7 @@
       this.waits[this.waits.length - 1] = ride.wait = verified;
       // A walk-on can measure a short wait. It is not proof of a queue
       // beginning to move and never contributes to a reopening alert.
-      if (wait.seconds >= 15) this.ascents.push({
+      if (wait.seconds >= 15 && duration <= 180) this.ascents.push({
         liftId: ride.id, boardedAt: base.t, observedAt: end.t, queueSec: wait.seconds,
         riseM: Math.round(rise), progressM: Math.round(progress),
         durationSec: Math.round(duration), quality

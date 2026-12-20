@@ -10,7 +10,7 @@ const mountain = require('../Web/mountain.json');
 const lifts = mountain.lifts.filter(l => l.type !== 'magic_carpet');
 const start = Date.parse('2026-12-13T10:00:00-08:00');
 const directions = [[0,1],[1,0],[0,-1],[-1,0]];
-function trace(lift, wait, direction, noise) {
+function trace(lift, wait, direction, noise, limit=600) {
   const [x,y,z] = lift.path[0], [dx,dy] = directions[direction];
   let seed = 71 + wait * 11 + direction;
   const jitter = () => {
@@ -28,10 +28,10 @@ function trace(lift, wait, direction, noise) {
   for(let t=0;t<=30;t+=2) approach((30-t)*5+(wait?38:0),5);
   for(let t=2;t<=wait;t+=2) approach((1-t/wait)*38,38/wait);
   let meters = 0, d = 8;
-  for(let i=1;i<lift.path.length && d<=600;i++){
+  for(let i=1;i<lift.path.length && d<=limit;i++){
     const a=lift.path[i-1],b=lift.path[i];
     const size=Math.hypot((b[0]-a[0])*86200,(b[1]-a[1])*111195);
-    for(;d<=meters+size && d<=600;d+=8){
+    for(;d<=meters+size && d<=limit;d+=8){
       const mix=k=>a[k]+(b[k]-a[k])*(d-meters)/size;
       add(mix(0),mix(1),mix(2),4);
     }
@@ -76,4 +76,37 @@ test('exclude a three-minute stop immediately before a two-minute KT-22 queue',(
   const seen=verified(traceWithStop);
   console.log('Pre-line stop diagnostic in seconds', {stop:180,wait:120,reported:seen?.seconds??null});
   assert.equal(seen,undefined);
+});
+
+test('Alpine gondola waits for the actual climb and preserves the earlier boarding time',()=>{
+ const lift=lifts.find(l=>l.id==='l-base-to-base-alpine');
+ for(const noise of [0,5])for(const direction of [0,1,2,3])for(const wait of [0,120,600,1200]){
+   const points=trace(lift,wait,direction,noise,1600);
+   const short=new SkiEngine(mountain,points.filter(p=>p.t<=start+(30+wait+150)*1000)).summary();
+   assert.ok(!short.waits.some(w=>w.verified));
+   const q=new SkiEngine(mountain,points).summary();
+   assert.equal(q.waits.length,1);
+   const w=q.waits[0];
+   assert.equal(w.liftId,lift.id);
+   assert.ok(w.verified && w.accepted);
+   assert.equal(w.seconds,wait);
+   assert.ok(Math.abs(w.end-(start+(30+wait)*1000)) <= 2000); // one fix
+   assert.equal(q.ascents.length,0);
+ }
+ // Locked-screen uploads must preserve the old boarding time too. The
+ // 15-minute window and 5-minute freshness requirement remain server-side.
+ const fs=require('node:fs'), vm=require('node:vm');
+ const program=fs.readFileSync(__dirname+'/../SquawTimes/QueueSharing.swift','utf8')
+   .match(/static let program = """([\s\S]*?)"""/)[1];
+ const step=vm.runInNewContext(program,{SkiEngine})(JSON.stringify(mountain));
+ const sent=[];
+ for(const p of trace(lift,120,0,0,1600)){
+   const s=step({t:p.t,coords:{longitude:p.lng,latitude:p.lat,altitude:p.alt,accuracy:p.accuracy,speed:p.speed}},p.t);
+   if(s)sent.push(JSON.parse(s));
+ }
+ assert.ok(sent.some(r=>r.waits?.[0]?.seconds===120&&r.waits[0].end===start+150000));
+ assert.ok(!sent.some(r=>r.ascents));
+ const flat=trace(lift,120,0,0,1600).map(p=>({...p,alt:2107}));
+ flat.at(-1).alt+=40;
+ assert.ok(!new SkiEngine(mountain,flat).summary().waits.some(w=>w.verified));
 });
