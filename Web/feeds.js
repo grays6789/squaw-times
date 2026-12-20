@@ -52,7 +52,7 @@ function reportFor(id){
  const mine=personalNotes[id],note=validStamp(mine?.time)?mine:null;
  if(!note||live?.origin==='Palisades')return live??null;
  if(!live)return note;
- if(live.status!=='open'||note.status!=='open')return live??null;
+ if(live.status!=='open'||note.status!=='open')return live;
  return {...live,minutes:note.minutes,noteTime:note.time}
 }
 function isUnavailable(rec){return rec&&rec.status!=='open'&&rec.status!=='unknown'}

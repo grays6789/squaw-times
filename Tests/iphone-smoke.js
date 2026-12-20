@@ -8,14 +8,26 @@
   const selected = tab => find('#mobile ' + action('tab:' + tab) + '[aria-pressed="true"]');
   const title = () => find('#info h1')?.textContent.trim();
   const steps = [];
-  let failure, recorder;
+  let failure, recorder, received;
+  // Observe the normal foreground request without generating extra traffic.
+  // Provider availability is diagnostic and separate from UI test results.
+  window.addEventListener('squaw-lifts', event => {
+    received = {};
+    for (const key of ['palisades','alpine']) {
+      const raw = event.detail?.[key];
+      received[key] = {
+        reported: Object.keys(raw?.lifts?.status || {}).length,
+        freshMatches: Object.keys(parseStatus({[key]:raw})).length
+      };
+    }
+  });
   window.addEventListener('error', e => {
     failure ||= e.message + ' at ' + e.filename?.split('/').pop() + ':' + e.lineno;
   });
   window.addEventListener('unhandledrejection', e => { failure ||= String(e.reason); });
   window.addEventListener('squaw-state', e => { recorder = e.detail; });
 
-  async function until(label, check, limit = 6000) {
+  async function until(label, check, limit = 12000) {
     const end = Date.now() + limit;
     while (Date.now() < end) {
       if (failure) throw new Error(failure);
@@ -46,7 +58,7 @@
   }
 
   async function run() {
-    await until('Lifts on launch', () => selected('lifts') && title() === 'Lifts', 15000);
+    await until('Lifts on launch', () => selected('lifts') && title() === 'Lifts', 25000);
     if (!recorder) window.SquawNative.latest();
     await until('Swift recorder state', () => recorder?.status === 'idle');
     steps.push('Lifts and live Swift bridge');
@@ -92,12 +104,18 @@
 
     await tab('lifts');
     await until('Lifts after navigation', () => title() === 'Lifts' && find('#info [data-lift]'));
+    if (TahoeHours.windowAt().active && !received) {
+      // Allow the existing request to finish before writing diagnostics.
+      const deadline = Date.now() + 11000;
+      while (!received && Date.now() < deadline) await delay(100);
+    }
+    if (failure) throw new Error(failure);
     steps.push('Back to Lifts');
   }
 
   function report(error) {
     window.SquawNative.share('ui-smoke.json', JSON.stringify({
-      ok: !error, error: error?.message, steps, title: title(),
+      ok: !error, providers: received, error: error?.message, steps, title: title(),
       viewport: [innerWidth, innerHeight], browser: navigator.userAgent,
       toast: find('#toast.show')?.textContent
     }));

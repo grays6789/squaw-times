@@ -32,13 +32,12 @@ function liftList(){
     </div>`
  };
  const subs=items.length?['upper','lower'].map(z=>liftSection(z,items.filter(x=>TahoeHours.zone(x.f.id)===z),row)).join(''):'';
- const available=true;
  return `<div class="liftHome">
    <div class="homeBar">
     <div class="homeTitle"><h1>Lifts</h1><div class="segments">${sideButtons()}</div>${iconBtn('search','search','Search lifts and runs')}</div>
     <div class="condition"><button data-act="sources">${ico('info',15)}${esc(label)}</button>
     ${sample?btn('live','Today','calendar-days','bare'):archived?btn('live','Today','calendar-days','bare'):iconBtn('refresh','refresh-cw','Refresh lift status',resortPending?'loading':'')}</div>
-    <div class="sortline">${[['popular','All'],...(available?[['open','Open']]:[]),['short','Shortest'],['saved','Saved']].map(([k,n])=>btn('sort:'+k,n,k==='saved'?'star':'',state.sort===k?'pick':'')).join('')}
+    <div class="sortline">${[['popular','All'],['open','Open'],['short','Shortest'],['saved','Saved']].map(([k,n])=>btn('sort:'+k,n,k==='saved'?'star':'',state.sort===k?'pick':'')).join('')}
     ${iconBtn('filters','sliders-horizontal','Sort and filter lifts')}</div>
    </div>
    ${timer?btn('timer:'+timer.liftId,'Timing '+esc(feat[timer.liftId].name)+' <span class="clock"></span>','timer','nowTiming'):''}
@@ -73,7 +72,7 @@ function dataSources(){
  const clock=TahoeHours.windowAt(),last=receivedAt&&SkiEngine.clock(receivedAt).date===today()?timeStr(receivedAt)+' PT':null;
  popup('sources','Lift reports',`<p>Typical hours are a guide. Only a current report can confirm a lift’s status. Check the resort for closures and holds.</p>${officialLink()}
  <h3>Automatic updates</h3>
- <p>Every five minutes from ${TahoeHours.time(clock.open-180)} to ${TahoeHours.time(clock.close)} PT during winter, starting three hours before the first scheduled public lift. The app checks again when you return.</p>
+ <p>While Today is active, we check every five minutes from ${TahoeHours.time(clock.open-180)} to ${TahoeHours.time(clock.close)} PT during winter, starting three hours before the first scheduled public lift. The app checks again when you return.</p>
  <p>${last?'Last check at '+last+'. ':''}${liftieLink()} when available. Cached readings expire after 15 minutes.</p>
  <h3>Palisades</h3><p>${Object.values(board.resort||remote).some(r=>r.origin==='Palisades'&&validStamp(r.time))?'Estimates come from the resort feed.':'No current resort wait feed. Tap a lift to log an estimate you see in Ikon or at the mountain. It’s labeled “My note” and stays on this device.'}</p>
  <h3>Squaw Times</h3><p>We show the median of completed waits from at least three different skiers in 15 minutes. At least one must be from the last five minutes. GPS and timers are counted separately. We show GPS first, then timers.</p>
@@ -109,13 +108,14 @@ function toggleSection(z){
  if(!['upper','lower'].includes(z))return;
  const key=sectionKey(z),target='[data-act="section:'+z+'"]',el=$(target);
  const y=el?.getBoundingClientRect().top;
- foldedSections[key]=!foldedSections[key];write('folded-v1',foldedSections);
+ const next=!foldedSections[key];
+ Object.assign(foldedSections,read('folded-v1',{}),{[key]:next});write('folded-v1',foldedSections);
  refreshInfo();
  const button=$(target),panel=$('#info');
  if(!button)return;
  button.focus({preventScroll:true});
  const header=$('.homeBar').getBoundingClientRect().bottom;
- if(!foldedSections[key]&&button.getBoundingClientRect().top>header+80)panel.scrollTop+=button.getBoundingClientRect().top-header;
+ if(!foldedSections[key]&&button.getBoundingClientRect().top>header+Math.max(148,panel.clientHeight*.5))panel.scrollTop+=button.getBoundingClientRect().top-header;
  else if(y!=null&&button.getBoundingClientRect().top<header)panel.scrollTop+=button.getBoundingClientRect().top-header;
 }
 function liftSection(z,items,row){

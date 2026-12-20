@@ -11,7 +11,7 @@ import tempfile
 import time
 
 
-def simctl(*args, timeout=60):
+def simctl(*args, timeout=120):
     return subprocess.run(
         ["xcrun", "simctl", *args], text=True, stdout=subprocess.PIPE,
         timeout=timeout, check=True
@@ -75,7 +75,7 @@ def prepare(source, temp):
 
 def check_report(container):
     # The existing Swift export bridge writes the report atomically before opening Share.
-    end = time.monotonic() + 75
+    end = time.monotonic() + 120
     while time.monotonic() < end:
         for result in container.glob("tmp/SharedTracks/*/ui-smoke.json"):
             report = json.loads(result.read_text())
@@ -84,7 +84,7 @@ def check_report(container):
                 raise RuntimeError("iPhone UI checks failed. See the WebKit report above.")
             return
         time.sleep(0.5)
-    raise TimeoutError("No WebKit report after 75 s. Check app launch, navigation and the Swift bridge.")
+    raise TimeoutError("No WebKit report after 120 s. Check app launch, navigation and the Swift bridge.")
 
 
 def run(source):
@@ -94,7 +94,17 @@ def run(source):
         try:
             print(f"Booting {udid}", flush=True)
             print(simctl("bootstatus", udid, "-b", timeout=240)[-500:], flush=True)
-            simctl("install", udid, str(app))
+            print("Installing the test build", flush=True)
+            # A cold CI simulator can take over a minute to unlock its app database.
+            try:
+                simctl("install", udid, str(app), timeout=195)
+            except subprocess.TimeoutExpired:
+                # The device may have finished the install after the client timed out.
+                try:
+                    simctl("get_app_container", udid, bundle, "app", timeout=25)
+                except subprocess.SubprocessError:
+                    simctl("install", udid, str(app), timeout=135)
+            print("Launching the test build", flush=True)
             print(simctl("launch", udid, bundle), flush=True)
             container = Path(simctl("get_app_container", udid, bundle, "data"))
             check_report(container)

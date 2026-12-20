@@ -31,6 +31,8 @@ function localCount(q){
 }
 function navigateTrack(q,key,title){
  stopPlay();sessionName=title;sessionKey=key;state.track=q;state.focus=null;state.cursor=null;state.sel=null;state.tab='day';state.open=true;
+ const anchor=q.segments?.find(s=>s.liftId||s.trailIds?.length);
+ if(anchor)state.side=feat[anchor.liftId||anchor.trailIds[0]]?.side||state.side;
  render();const inside=q.points.filter(p=>inMap([p.lng,p.lat])).map(p=>[p.lng,p.lat]);if(inside.length)atlas.fit(inside,.5);else atlas.home()
 }
 async function viewTrack(key){
