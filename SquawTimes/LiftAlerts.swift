@@ -98,7 +98,7 @@ final class LiftAlerts {
             }
             guard generation == id else { return }
             guard allowed else {
-                let reason = "Allow notifications for Squaw Times in iPhone Settings."
+                let reason = "Allow notifications for KT Times in iPhone Settings."
                 if enabledHost == host { disable(host, reason: reason) }
                 else { registrationFailed(reason) }
                 return

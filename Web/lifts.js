@@ -8,7 +8,7 @@ const mtLink=()=>external('https://www.palisadestahoe.com/mountain-information/l
 const snowLink=()=>external('https://snowlist.org/palisades-tahoe','Snowlist');
 const iceLink=()=>external('https://icecoast.us/developers','Icecoast');
 const sourceLinks=o=>o==='Snowy Roads'?`${snowyLink()} · ${mtLink()}`:o==='status.live'?`${statusLink()} · ${mtLink()}`:o==='Liftie'?liftieLink():o==='Icecoast'?iceLink():o==='Palisades'?mtLink():'';
-const measuredName=x=>x?.own?'My wait':'Squaw Times';
+const measuredName=x=>x?.own?'My wait':'KT Times';
 const labelAgo=n=>n?`${n}m ago`:'Just now';
 const statusHtml=r=>r?`<span class="status ${r.status}">${esc(statusWords[r.status])}</span>`:'';
 const sourceName=v=>v?.forecast?'Forecast':v?.resort?'Palisades':measuredName(v);
@@ -126,7 +126,7 @@ function liftInfo(r){
     ${btn('expandLift',nearby?'Wait details & nearby runs':'Lift details','chevron-right','dark wide')}
    </div>`
  }
- const title=a?.own?'My wait':queueWarning(id)?'Earlier waits':'Squaw Times';
+ const title=a?.own?'My wait':queueWarning(id)?'Earlier waits':'KT Times';
  const message=off?'Waits hidden for this status':a?`${a.own?'GPS':`${a.n} skiers`} · ${labelAgo(a.age)}`:offline&&!board.publicWaits?'No recent measurement':'Needs 3 recent reports';
  return `<div class="railhead">
   <div class="spread"><button class="back" data-act="${state.fromList?'back':'tab:lifts'}">${ico('chevron-left',18)}Lifts</button><div>${iconBtn('star:'+id,'star',fav?'Unsave lift':'Save lift',fav?'starred':'')}${!state.fromList?iconBtn('back','x','Close'):''}</div></div>
@@ -155,9 +155,9 @@ function dataSources(){
  <p>While Today is active, we check every five minutes from ${TahoeHours.time(clock.open-180)} to ${TahoeHours.time(clock.close)} PT during winter, starting three hours before the first scheduled public lift. The app checks again when you return.</p>
  <p>${last?'Last check at '+last+'. ':''}Lift status via ${snowyLink()} from ${mtLink()}, ${liftieLink()} or a connected provider. Snowy Roads typically updates every ten minutes. Reports expire after 15 minutes. Windy conditions and wind holds have separate labels.</p>
  ${btn('alerts','Lift alerts','bell','secondary wide')}
- <h3>Forecasts</h3><p>${snowLink()} models line lengths. Forecasts appear only for lifts reported open. We round forecasts and resort estimates to the nearest five minutes. Estimates that round to zero appear as &lt;5 min. Squaw Times measurements keep their one-minute precision. ${weatherCredit()}.</p>
+ <h3>Forecasts</h3><p>${snowLink()} models line lengths. Forecasts appear only for lifts reported open. We round forecasts and resort estimates to the nearest five minutes. Estimates that round to zero appear as &lt;5 min. KT Times measurements keep their one-minute precision. ${weatherCredit()}.</p>
  <h3>Palisades</h3><p>${Object.values(board.resort||remote).some(r=>r.origin==='Palisades'&&validStamp(r.time))?'Estimates come from the resort feed.':'No current resort wait feed.'}</p>
- <h3>Squaw Times</h3><p>We show the median of completed waits from at least three different skiers in 15 minutes. At least one must be from the last five minutes. Waits are detected automatically while you record your ski day. All lines includes unlabeled waits. Each lane needs three skiers of its own. You can label a verified GPS ride in My day within 15 minutes. Leave mixed lines unlabeled.</p>
+ <h3>KT Times</h3><p>We show the median of completed waits from at least three different skiers in 15 minutes. At least one must be from the last five minutes. Waits are detected automatically while you record your ski day. All lines includes unlabeled waits. Each lane needs three skiers of its own. You can label a verified GPS ride in My day within 15 minutes. Leave mixed lines unlabeled.</p>
  <p>Viewing waits does not require GPS. Three people reporting from the line can show how long they’ve waited so far. If that median exceeds recent completed waits by at least three minutes, we flag a possible increase. We flag a possible stop when at least three skiers and two thirds of reporters stop for a minute after making progress. Neither warning confirms a closure.</p>
  <p>If you stop to meet friends before joining a line, GPS can’t always tell when you joined. We exclude waits with a stationary start of 30 seconds or more. Stops after you’re moving in line still count.</p>
  <p>On the map, waits darken from orange to red. Gray means no time. A ~ marks an estimate. A dashed lift has an access restriction.</p>

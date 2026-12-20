@@ -1,8 +1,10 @@
-# Squaw Times for iPhone
+# KT Times for iPhone
 
 An independent ski tracker for Palisades Tahoe and Alpine. The first screen lists lifts. Tap a name to see it on the map, compare nearby rides or check how a wait was measured. Stars save favorites. GPS recording, local replay and the bundled map work without a server.
 
 [Privacy](PRIVACY.md) · [Support](SUPPORT.md) · [Release checklist and review notes](RELEASE.md)
+
+The public app name is **KT Times**. The Xcode project, scheme, bundle identifier, storage keys and existing service URLs keep their original identifiers for compatibility.
 
 ## Put this build on your iPhone
 
@@ -42,7 +44,7 @@ The phone and browser use [Snowy Roads](https://snowyroads.app/palisades) to rea
 
 The map contains extra historic carpets. Live resort totals omit those without a resort ID. The Ahsoka and Big Carpet map positions are approximate. [Liftie](https://liftie.info/?resorts=palisades,alpine) is a backup if the primary report is unavailable. Provider checks omit location and group tokens. Review provider licensing before redistribution or commercial deployment.
 
-**Forecast** uses the [Snowlist](https://snowlist.org/api) model with data from [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) under ODbL and [Open-Meteo](https://open-meteo.com/) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The app uses only current, non-simulated predictions at matching base stations with a separate open lift report. Ambiguous gondola directions and wind holds are excluded. Snowlist forecasts and resort estimates display to the nearest five minutes. An outside estimate that rounds to zero displays as <5 min. Squaw Times GPS waits retain one-minute precision. Verified opening, measured waits and forecast minutes are independent. On the map, ~ indicates an estimate.
+**Forecast** uses the [Snowlist](https://snowlist.org/api) model with data from [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) under ODbL and [Open-Meteo](https://open-meteo.com/) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The app uses only current, non-simulated predictions at matching base stations with a separate open lift report. Ambiguous gondola directions and wind holds are excluded. Snowlist forecasts and resort estimates display to the nearest five minutes. An outside estimate that rounds to zero displays as <5 min. KT Times GPS waits retain one-minute precision. Verified opening, measured waits and forecast minutes are independent. On the map, ~ indicates an estimate.
 
 ### Automatic queues and lift alerts
 
@@ -56,7 +58,7 @@ The Alpine Base to Base gondola has an initial dip in the mapped profile. For th
 
 Open the bell on Lifts for a sample alert or to manage notifications. When three distinct participants wait for at least 15 seconds each and then ride the same cable in four minutes, the app can flag a discrepancy with a recent non-open report. Each ascent needs at least 30 seconds, 85 m of forward travel and 12 m of supported elevation gain. This can also detect crew rides. An alert never changes access or marks a run open. Configure [iPhone push delivery](Server/PUSH.md) on the optional Worker for opted-in users. Real delivery needs a signed app, group server and Apple credentials. The web preview has in-app alerts while active.
 
-**Squaw Times** shows the median of recent completed waits from at least three different participating skiers. Observations must be within 15 minutes, with one in the last five. Viewing exact minutes requires no GPS or contribution. The overview uses the median of individual completed waits across lines, including unknown lanes. A lane-specific result needs the same minimum and freshness independently. We use the newest observation per skier and lift. A result from just one known lane carries that label. Label a recent verified GPS boarding in **My day**. Leave it unlabeled if you changed lanes. A shared GPS label can update the same boarding without adding a vote. Older untagged syncs cannot erase it. Do not expect GPS to distinguish adjacent queues. Sample and imported tracks cannot contribute waits. Personal observations are marked **My wait**. Treat all estimates as approximate.
+**KT Times** shows the median of recent completed waits from at least three different participating skiers. Observations must be within 15 minutes, with one in the last five. Viewing exact minutes requires no GPS or contribution. The overview uses the median of individual completed waits across lines, including unknown lanes. A lane-specific result needs the same minimum and freshness independently. We use the newest observation per skier and lift. A result from just one known lane carries that label. Label a recent verified GPS boarding in **My day**. Leave it unlabeled if you changed lanes. A shared GPS label can update the same boarding without adding a vote. Older untagged syncs cannot erase it. Do not expect GPS to distinguish adjacent queues. Sample and imported tracks cannot contribute waits. Personal observations are marked **My wait**. Treat all estimates as approximate.
 
 ## Testing with other skiers
 

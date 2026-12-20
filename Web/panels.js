@@ -10,7 +10,7 @@ const numOrDash=n=>n==null?'—':num(n);
 function stat(n,l,u=''){return `<div><b>${n}<i>${u}</i></b><span>${l}</span></div>`}
 function shell(){
  $('#ski').innerHTML=`
- <header><button data-act="home" class="brand" aria-label="Squaw Times home"><img src="${asset}logo.svg" alt=""/>SQUAW<i>TIMES</i></button>
+ <header><button data-act="home" class="brand" aria-label="KT Times home"><img src="${asset}logo.svg" alt=""/>KT<i>TIMES</i></button>
  <div class="sep"></div><button class="location" data-act="place">Palisades Tahoe ${ico('chevron-down',16)}</button>
  <nav id="desktop"></nav>
  <div class="righthead"><button id="source" data-act="source"></button><div id="record"></div></div></header>

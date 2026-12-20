@@ -29,7 +29,7 @@ private enum LiftFeed: String, Sendable {
         // older than the app's validity window even on the first fetch.
         if self == .snowy { request.setValue("no-cache", forHTTPHeaderField: "Cache-Control") }
         request.setValue("application/json", forHTTPHeaderField: "Accept")
-        request.setValue("SquawTimes-iOS/1.0 (+https://github.com/grays6789/squaw-times)", forHTTPHeaderField: "User-Agent")
+        request.setValue("KTTimes-iOS/1.0 (+https://github.com/grays6789/squaw-times)", forHTTPHeaderField: "User-Agent")
         let limit = self == .snowlist ? 64 * 1024 : 512 * 1024
         do {
             let (bytes, response) = try await session.bytes(for: request)

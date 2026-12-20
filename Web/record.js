@@ -101,7 +101,7 @@ async function importTrack(data){
 }
 function downloadGPX(){
  if(!state.track?.points?.length)return;
- const payload=SkiEngine.toGPX(state.track.points),filename=`Squaw-Times-${sessionKey==='sample'?'sample-':''}${SkiEngine.clock(state.track.start).date}.gpx`;
+ const payload=SkiEngine.toGPX(state.track.points),filename=`KT-Times-${sessionKey==='sample'?'sample-':''}${SkiEngine.clock(state.track.start).date}.gpx`;
  if(nativeApp)return nativeApp.share(filename,payload);
  const url=URL.createObjectURL(new Blob([payload],{type:'application/gpx+xml'})),a=document.createElement('a');a.href=url;a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000)
 }

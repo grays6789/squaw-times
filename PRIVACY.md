@@ -1,8 +1,8 @@
-# Squaw Times privacy policy
+# KT Times privacy policy
 
 Effective December 20, 2026 · [Contact support](mailto:Grayson@tigertail.design) · [Support](SUPPORT.md)
 
-Squaw Times is an independent ski tracker for Palisades Tahoe and Alpine. **You can view available lift waits without giving the app your location or sharing a recording.** Recording a day, sharing lift observations, sharing pass counts and enabling notifications are separate choices.
+KT Times is an independent ski tracker for Palisades Tahoe and Alpine. **You can view available lift waits without giving the app your location or sharing a recording.** Recording a day, sharing lift observations, sharing pass counts and enabling notifications are separate choices.
 
 ## What stays on your phone
 
@@ -29,7 +29,7 @@ A lift and boarding time can reveal a precise location. Area and trail summaries
 - Requests for lift reports and forecasts may contact Snowy Roads, Snowlist and Liftie. The app sends no ski tracks or personal reports to those feeds. Network services receive normal connection information, including your IP address. Opening an external link, including this page on GitHub, is subject to that site's privacy practices.
 - If you email support, we receive your address and what you choose to send. We use that information to respond and troubleshoot. Please leave out passwords, invitation tokens and GPS files.
 
-Squaw Times does not sell your information, serve ads or use your skiing to track you across other companies’ apps or websites.
+KT Times does not sell your information, serve ads or use your skiing to track you across other companies’ apps or websites.
 
 ## Retention and deletion
 

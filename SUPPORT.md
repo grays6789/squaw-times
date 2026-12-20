@@ -1,4 +1,4 @@
-# Squaw Times support
+# KT Times support
 
 [Email Grayson@tigertail.design](mailto:Grayson@tigertail.design) · [Privacy policy](PRIVACY.md)
 
@@ -12,7 +12,7 @@ Yes. Open **Lifts** and choose Palisades or Alpine. Tap an Upper or Lower Mounta
 
 | Display | Meaning |
 | --- | --- |
-| Squaw Times | The middle completed wait from at least three different participants within 15 minutes. One must have boarded in the last five minutes. We use each person's most recent report per lift. |
+| KT Times | The middle completed wait from at least three different participants within 15 minutes. One must have boarded in the last five minutes. We use each person's most recent report per lift. |
 | My wait | Your own recent GPS measurement. |
 | Reporting · minutes so far | Time already spent by current participants in line. The number reporting is only a sample. Nobody knows the final wait yet. |
 | Line may be stopped | At least three participants and two thirds of those reporting showed little motion for a minute after progressing in line. This alone cannot confirm that a lift has stopped. |
@@ -20,7 +20,7 @@ Yes. Open **Lifts** and choose Palisades or Alpine. Tap an Upper or Lower Mounta
 | Palisades or Forecast | An outside estimate or model, rounded to five minutes. Values that round to zero appear as **&lt;5 min**. |
 | Riders moving uphill | Several devices detected a ride. Staff may be riding. Check the official report and signs before assuming public access. |
 
-A dash can mean too few reports, stale data or restricted access. Check [Palisades Tahoe](https://www.palisadestahoe.com/) and follow patrol instructions. Squaw Times is independent of the resort and Ikon Pass.
+A dash can mean too few reports, stale data or restricted access. Check [Palisades Tahoe](https://www.palisadestahoe.com/) and follow patrol instructions. KT Times is independent of the resort and Ikon Pass.
 
 ## Why did my wait disappear?
 

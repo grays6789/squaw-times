@@ -240,7 +240,7 @@ try{
   for (const {url,opts} of calls){
     assert.equal(opts.method,'GET');assert.equal(opts.credentials,'omit');
     assert.equal(opts.redirect,'error');assert.equal(opts.body,undefined);
-    assert.ok(opts.headers['User-Agent'].startsWith('SquawTimes'));
+    assert.ok(opts.headers['User-Agent'].startsWith('KTTimes'));
     assert.equal(opts.headers.Authorization,url===env.PALISADES_REPORT_URL?'Bearer '+fixtureSecret:undefined);
     for (const secret of tokens)assert.equal(JSON.stringify({url,opts}).includes(secret),false);
   }

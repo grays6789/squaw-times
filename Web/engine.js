@@ -1,4 +1,4 @@
-/* Squaw Times · private ski-day processor.
+/* KT Times · private ski-day processor.
    Coordinates are [longitude, latitude] in WGS84. Times are Unix ms. Distances
    and sensor speeds are SI. Only the explicitly named mph fields use miles.
    This module performs no network, storage or location-service operations. */
@@ -727,7 +727,7 @@
     }
     static toGPX(points) {
       const body = ['<?xml version="1.0" encoding="UTF-8"?>',
-        '<gpx version="1.1" creator="Squaw Times" xmlns="http://www.topografix.com/GPX/1/1" xmlns:st="urn:squaw-times:v1">',
+        '<gpx version="1.1" creator="KT Times" xmlns="http://www.topografix.com/GPX/1/1" xmlns:st="urn:squaw-times:v1">',
         '<trk><name>Ski day</name><trkseg>'];
       let prev = null;
       for (const raw of points || []) {

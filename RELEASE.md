@@ -1,12 +1,12 @@
-# Squaw Times · iPhone release checklist
+# KT Times · iPhone release checklist
 
-Build 10 · December 20, 2026 · [Support](SUPPORT.md) · [Privacy](PRIVACY.md)
+Build 11 · December 20, 2026 · [Support](SUPPORT.md) · [Privacy](PRIVACY.md)
 
 ## App Store Connect fields
 
 | Field | Draft |
 | --- | --- |
-| Name | Squaw Times |
+| Name | KT Times |
 | Subtitle | Lift waits and ski tracking |
 | Category | Sports |
 | Privacy policy URL | https://github.com/grays6789/squaw-times/blob/main/PRIVACY.md |
@@ -17,7 +17,7 @@ Build 10 · December 20, 2026 · [Support](SUPPORT.md) · [Privacy](PRIVACY.md)
 
 Check lift status and compare recent waits on both sides of Palisades Tahoe. See how long participating skiers have been waiting, spot possible delays and tell community measurements apart from forecasts. Save your favorite lifts or explore runs from the mountain map.
 
-Record your ski day to review speed, vertical and repeat descents. Recording and sharing are optional. Community results depend on participation and GPS quality. Squaw Times is independent of Palisades Tahoe and Ikon Pass. Check resort signs and patrol instructions for actual access.
+Record your ski day to review speed, vertical and repeat descents. Recording and sharing are optional. Community results depend on participation and GPS quality. KT Times is independent of Palisades Tahoe and Ikon Pass. Check resort signs and patrol instructions for actual access.
 
 ## Before sending to review
 

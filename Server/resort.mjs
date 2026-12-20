@@ -3,7 +3,7 @@ import ids from "./ids.mjs";
 import {stamp} from "./board.mjs";
 
 const lifts = new Set(ids.lifts);
-const userAgent = "SquawTimes-Beta/1.0 (+https://github.com/grays6789/squaw-times)";
+const userAgent = "KTTimes-Beta/1.0 (+https://github.com/grays6789/squaw-times)";
 const statuses = new Map([
   ["open","open"], ["closed","closed"], ["hold","hold"], ["onhold","hold"],
   ["windhold","hold"], ["scheduled","scheduled"], ["expected","scheduled"],

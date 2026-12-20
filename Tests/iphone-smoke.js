@@ -63,6 +63,7 @@
     await until('Lifts on launch', () => selected('lifts') && title() === 'Lifts', 25000);
     if (!recorder) window.SquawNative.latest();
     await until('Swift recorder state', () => recorder?.status === 'idle');
+    await until("KT Times branding", () => document.title === "KT Times" && find("header .brand")?.getAttribute("aria-label") === "KT Times home");
     steps.push('Lifts and live Swift bridge');
 
     for (const section of ['upper', 'lower']) {

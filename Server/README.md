@@ -1,4 +1,4 @@
-# Squaw Times group server
+# KT Times group server
 
 This optional Cloudflare Worker lets a small group of iPhones contribute to the same board. It runs independently of the private web preview. You control the Cloudflare account, database and invitations. No server is provisioned by the source package. The recorder works without this service.
 

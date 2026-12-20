@@ -80,7 +80,7 @@ struct SkiDay: Codable, Identifiable {
         f.locale = Locale(identifier: "en_US_POSIX")
         f.timeZone = TimeZone(identifier: "America/Los_Angeles")
         f.dateFormat = "yyyy-MM-dd-HHmm"
-        return "Squaw-Times-" + f.string(from: start)
+        return "KT-Times-" + f.string(from: start)
     }
 }
 
@@ -157,7 +157,7 @@ struct TrackStore {
         f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
         var xml = """
         <?xml version="1.0" encoding="UTF-8"?>
-        <gpx version="1.1" creator="Squaw Times" xmlns="http://www.topografix.com/GPX/1/1" xmlns:st="urn:squaw-times:v1">
+        <gpx version="1.1" creator="KT Times" xmlns="http://www.topografix.com/GPX/1/1" xmlns:st="urn:squaw-times:v1">
         <trk><name>\(day.fileStem)</name>
         """
         var previous: TrackPoint?

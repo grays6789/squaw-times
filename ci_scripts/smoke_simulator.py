@@ -46,7 +46,7 @@ def create_phone():
     for phone, runtime in candidates(inventory):
         print(f"Creating {phone} on {runtime}", flush=True)
         try:
-            return simctl("create", "Squaw Times Smoke", phone, runtime)
+            return simctl("create", "KT Times Smoke", phone, runtime)
         except subprocess.CalledProcessError:
             continue
     raise RuntimeError("No compatible iPhone simulator. Check xcrun simctl list runtimes.")
