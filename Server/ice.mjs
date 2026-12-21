@@ -7,8 +7,10 @@ const userAgent = "KTTimes-Beta/1.0 (+https://github.com/grays6789/squaw-times)"
 async function fetchJSON(url, auth={}) {
   const headers = {"Accept":"application/json","User-Agent":userAgent,...auth};
   try {
+    // Workers reject redirect:"error" before sending anything. With "manual" a
+    // redirect is a non-2xx response, so the key is never forwarded.
     const res = await fetch(url, {
-      method:"GET", headers, redirect:"error", credentials:"omit",
+      method:"GET", headers, redirect:"manual",
       signal:AbortSignal.timeout(7500)
     });
     const limit = 512*1024;

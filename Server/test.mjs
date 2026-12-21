@@ -250,8 +250,7 @@ try {
     if (url.startsWith("https://api.icecoast.us/")) {
       assert.equal(opts.headers["X-API-Key"],thirdPartyKey);
       assert.equal(opts.headers.Authorization,undefined);
-      assert.equal(opts.redirect,"error");
-      assert.equal(opts.credentials,"omit");
+      assert.equal(opts.redirect,"manual");
       assert.equal(opts.method,"GET");
       assert.equal(opts.body,undefined);
     } else assert.equal(JSON.stringify(opts).includes(thirdPartyKey),false);
