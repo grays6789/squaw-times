@@ -37,7 +37,7 @@ try {
   assert.deepEqual(Object.keys(initial.icecoast[0]).sort(),["name","observedAt","side","status"]);
   assert.equal(calls,2);
   now+=300000;await tick();assert.deepEqual(await read(),initial);
-  now+=600000;assert.deepEqual(await read(),{icecoast:[]});assert.equal(calls,6);
+  now+=600000;assert.deepEqual(await read(),initial);assert.equal(calls,6);
   for (const [input,minutes] of [["09:00",540],["9:00",540],["08:30:00",510],["9:00 AM",540],["4:00 pm",960],["12:15 a.m.",15],
     ["2027-01-08T09:00:00",540],["2027-01-08T17:30:00Z",570],["2027-01-08T09:00:00-08:00",540],
     ["25:00",null],["9:75",null],["13:00 PM",null],["soon",null],[540,null],[null,null]])
@@ -50,15 +50,15 @@ try {
   assert.deepEqual(scheduled.map(r=>[r.name,r.status,r.opens,r.closes]),
     [["KT-22","scheduled",540,960],["Siberia Express","scheduled",undefined,undefined],["Headwall Express","scheduled",undefined,undefined]]);
   assert.deepEqual(Object.keys(scheduled[1]).sort(),["name","observedAt","side","status"]);
-  // A sync keeps today's resort report usable, but not yesterday's, and a stalled sync still expires.
+  // A sync keeps today's resort report usable, but not yesterday's, and a stalled sync keeps its real time.
   const record=(reported,synced,extra={})=>mountainLifts({success:true,data:{id:icecoastSources.get("icecoastOlympic").id,
     last_successful_sync_at:synced,lifts:[{name:"KT-22",operating_status:"open",last_observed_at:reported}],...extra}},"icecoastOlympic");
   const seen=(...args)=>parseIcecoast(record(...args),"icecoastOlympic",now).map(r=>r.observedAt);
   const minutes=n=>now-n*60000;
   assert.deepEqual(seen(minutes(120),minutes(3)),[minutes(3)]);
   assert.deepEqual(seen(minutes(2),minutes(3)),[minutes(2)]);
-  assert.deepEqual(seen(minutes(120),minutes(20)),[]);
-  assert.deepEqual(seen(minutes(120),null),[]);
+  assert.deepEqual(seen(minutes(120),minutes(100)),[minutes(100)]);
+  assert.deepEqual(seen(minutes(120),null),[minutes(120)]);
   assert.deepEqual(seen(minutes(5),null),[minutes(5)]);
   assert.deepEqual(seen(minutes(24*60),minutes(3)),[]);
   assert.deepEqual(seen(null,minutes(3)),[]);

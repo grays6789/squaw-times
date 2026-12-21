@@ -53,7 +53,8 @@ function announceActivity(now=Date.now()){
 }
 function queueWarning(id){
  const q=activeSignals(id).queued;
- if(!q||isUnavailable(reportFor(id)))return '';
+ const report=reportFor(id);
+ if(!q||isUnavailable(report)&&!olderReport(report))return '';
  if(q.stalled)return 'Line may be stopped';
  const reading=community(id),previous=reading?.prediction?.minutes??reading?.minutes;
  return previous!=null&&q.minutes!=null&&q.minutes>=previous+3?'Wait may be growing':''
