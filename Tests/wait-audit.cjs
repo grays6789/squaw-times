@@ -64,9 +64,9 @@ test('audit simulated boarding times across mapped non-carpet routes',()=>{
   }
 });
 
-// A stop 38 m from the loader right before shuffling is indistinguishable
-// from being stuck at the tail of a line using only the phone's trajectory.
-test('exclude a three-minute stop immediately before a two-minute KT-22 queue',()=>{
+// A stop 38 m from the loader right before shuffling is being stuck at the
+// tail of a line as far as the phone's trajectory can tell, so it counts.
+test('count a three-minute stop immediately before a two-minute KT-22 queue',()=>{
   const lift=lifts.find(l=>l.id==='l-kt-22');
   const points=trace(lift,120,0,0), arrival=points[15];
   const held=Array.from({length:90},(_,i)=>({...arrival,t:arrival.t+2000*(i+1),speed:0}));
@@ -75,7 +75,8 @@ test('exclude a three-minute stop immediately before a two-minute KT-22 queue',(
   assert.equal(verified(points)?.seconds,120);
   const seen=verified(traceWithStop);
   console.log('Pre-line stop diagnostic in seconds', {stop:180,wait:120,reported:seen?.seconds??null});
-  assert.equal(seen,undefined);
+  assert.equal(seen?.seconds,300);
+  assert.equal(seen.personal,false);
 });
 
 test('Alpine gondola waits for the actual climb and preserves the earlier boarding time',()=>{

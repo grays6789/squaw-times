@@ -44,7 +44,7 @@ If one skier boarded after 15 minutes while two others have waited 5 and 10 minu
 
 The app looks for a slow approach near a lift and checks for a ride up the lift before counting a completed wait. On the Alpine side of Base to Base, it may need to follow the cable farther to confirm the climb. It keeps the original boarding time.
 
-Poor GPS reception, nearby lifts, starting halfway through a queue or standing still before joining can make the start unclear. The app skips an uncertain wait so time spent meeting friends doesn’t inflate the number. Stops after a clear moving entry count. Singles and regular lines share one result.
+Poor GPS reception, nearby lifts or starting a recording halfway through a queue can make the start unclear. Standing at a lift counts as waiting, even before it opens. If you stand there for five minutes or more before the line moves, the wait stays in My day and isn’t added to the live times. Singles and regular lines share one result.
 
 ## Replay and traffic
 

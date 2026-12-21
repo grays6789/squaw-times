@@ -71,9 +71,9 @@ function dayInfo(){
    position=run?(ride?'Ride ':'Run ')+(series.indexOf(run)+1)+' of '+series.length:'',
    kind=lifts?'lift rides':trails?'downhill runs':'rides or runs',
    waitFor=r=>q.waits.find(w=>w.liftId===r.liftId&&w.end===r.start),
-   waitTextFor=r=>{const w=waitFor(r);return w?.verified&&w.accepted&&!w.unclearEntry&&!w.partial?(w.seconds?duration(w.seconds):'Walk-on'):'—'},
+   waitTextFor=r=>{const w=waitFor(r);return w?.verified&&w.accepted&&!w.partial?(w.seconds?duration(w.seconds):'Walk-on'):'—'},
    name=ride?ride.name:run?position:live?(paused?'Paused':'Recording'):q.preview?'Sample day':'My day',
-   liveState=paused?'Tracking paused':!points.length?'Waiting for GPS…':({ski:'Skiing',rest:'Stopped',lift:'On lift',wait:'In line'})[q.state],
+   liveState=paused?'Tracking paused':!points.length?'Waiting for GPS…':({ski:'Skiing',rest:'Stopped',lift:'On lift',wait:'In line'})[q.queue?'wait':q.state],
    subtitle=live?liveState+' · '+dur(liveSeconds(q))
     :q.preview?(run?'Sample · '+(ride?position:run.name)+' · '+timeStr(run.start):'Preview only · Not saved or shared')
     :run?((ride?position:run.name)+' · '+timeStr(run.start)):((q.start!=null?dateAt(q.start):'')+' · '+(sessionName==='Imported GPX'?'Imported GPX':'Private')),
@@ -102,7 +102,7 @@ function dayInfo(){
   if(live){
    html+=buttons(btn('pause',paused?'Resume':'Pause',paused?'play':'pause','secondary'),btn('end','End day','square','dark'));
    html+=modes;
-   if(q.queue&&!paused)html+=`<div class="signalBox"><strong>${esc(liftName(feat[q.queue.liftId]))} · ${dur(q.queue.seconds)}</strong><p>Possible queue · Your wait is confirmed after boarding.</p></div>`;
+   if(q.queue&&!paused)html+=`<div class="signalBox"><strong>${esc(liftName(feat[q.queue.liftId]))} · ${dur(q.queue.seconds)}</strong><p>${isUnavailable(reportFor(q.queue.liftId))?'In line · Waiting for the lift to open.':'In line · Your wait is confirmed after boarding.'}</p></div>`;
    if(geoError)html+='<p class="notice">'+esc(geoError)+'</p>';
    else if(!nativeApp&&!paused)html+='<p class="note">Keep this page visible and the screen awake to record GPS.</p>';
   }
@@ -145,7 +145,6 @@ function dayInfo(){
   }
   if(!trails&&q.waits.length){
    html+='<h3>Lift waits</h3>'+q.waits.map(w=>{
-    if(w.unclearEntry)return line(w.name,timeStr(w.end)+' · Unclear line entry','Excluded');
     const tag=q.preview?'Sample':w.partial?'Partial':!w.accepted?'Low confidence':!w.verified?'Unconfirmed':'GPS';
     return line(w.name,timeStr(w.end)+' · '+tag,w.seconds===0?'Walk-on':dur(w.seconds).slice(w.seconds>=3600?0:3))
    }).join('');

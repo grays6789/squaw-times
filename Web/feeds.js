@@ -57,7 +57,7 @@ function reports(id){
 }
 function ownMeasurement(q){
  if(!q||sessionName!=='Recorded day')return;
- for(const w of q.waits)if(w.accepted&&w.verified&&!w.partial&&validStamp(w.end))ownRides[w.liftId]={end:w.end,seconds:w.seconds}
+ for(const w of q.waits)if(w.accepted&&w.verified&&!w.partial&&!w.personal&&validStamp(w.end))ownRides[w.liftId]={end:w.end,seconds:w.seconds}
 }
 
 function filterSaved(items,now){

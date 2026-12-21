@@ -123,7 +123,11 @@ test('live queue is provisional, expires on departure or pause, and never counts
   paused.pause();
   assert.equal(paused.summary().queue,null);
   const stationary=pts.map(p=>({...p,lat:origin[1],speed:0}));
-  assert.equal(new SkiEngine(f,stationary).summary().queue,null);
+  const standing=new SkiEngine(f,stationary).summary().queue;
+  assert.equal(standing.liftId,'lift');
+  assert.equal(standing.personal,true,'standing alone is shown to the skier, never shared');
+  const away=stationary.map(p=>({...p,lat:pos(0,-75)[1]}));
+  assert.equal(new SkiEngine(f,away).summary().queue,null);
 });
 
 test('uphill evidence arrives once, after sustained movement from a measured queue',()=>{
@@ -193,26 +197,80 @@ test('synthetic traces follow the actual Wa She Shu and Alpine station paths',()
   }
 });
 
-test('a stationary start is private and cannot influence an active line, a completed wait or an alert',()=>{
-  for (const speed of [true,false]) for(const step of [1,2,5]) for(const hold of [30,180]){
+test('a standing start counts in full, and a long one stays off the shared board',()=>{
+  for (const speed of [true,false]) for(const step of [1,2,5]) for(const hold of [30,180,1800]){
     const p=ride({speed,step}), j=30/step, at=p[j], e=new SkiEngine(f,p.slice(0,j+1));
     for(let t=step;t<=hold;t+=step){
       e.add({...at,speed:speed?0:null,t:at.t+t*1000,lng:at.lng+Math.sin(t)*2/86200});
     }
-    assert.equal(e.summary().queue,null);
-    for (const fix of p.slice(j+1)) {
-      e.add({...fix,t:fix.t+hold*1000});
-      if (fix.t<=at.t+120000) assert.equal(e.summary().queue,null);
-    }
+    if(hold>=180)assert.equal(e.summary().queue.liftId,'lift');
+    if(hold===1800)assert.equal(e.summary().queue.personal,true);
+    for (const fix of p.slice(j+1)) e.add({...fix,t:fix.t+hold*1000});
     const q=e.summary();
-    assert.ok(q.waits[0].unclearEntry);
-    assert.equal(q.waits[0].accepted,false);
-    assert.equal(q.waits[0].verified,false);
-    assert.equal(q.waitSec,0);
-    assert.ok(q.liftSec>0);
-    assert.equal(q.ascents.length,0);
+    assert.equal(q.waits.length,1);
+    assert.ok(Math.abs(q.waits[0].seconds-hold-120)<=10,q.waits[0].seconds+' '+hold);
+    assert.equal(q.waits[0].verified,true);
+    assert.equal(q.waits[0].personal,hold===1800);
+    assert.equal(q.waitSec,q.waits[0].seconds);
     assert.deepEqual(q,new SkiEngine(f,e.points).summary());
   }
+});
+test('lunch away from the loader is not part of the line',()=>{
+  const p=ride(),e=new SkiEngine(f),lunch=pos(0,-110);
+  for(let t=0;t<2400;t+=5)e.add({lng:lunch[0],lat:lunch[1],alt:2200,accuracy:5,speed:0,t:start+t*1000});
+  let t=2400;
+  for(let y=-110;y<-38;y+=2.4,t+=2){const [lng,lat]=pos(0,y);e.add({lng,lat,alt:2200,accuracy:5,speed:1.2,t:start+t*1000})}
+  for(const fix of p.slice(16))e.add({...fix,t:fix.t-p[16].t+start+t*1000});
+  const [w]=e.summary().waits;
+  assert.ok(w.accepted && w.seconds>=120 && w.seconds<240,String(w.seconds));
+});
+test('waiting for Big Blue to open is timed as its line',()=>{
+  const [x,y,z]=mountain.lifts.find(l=>l.id==='l-big-blue-express').path[0],e=new SkiEngine(mountain);
+  for(let i=0;i<900;i++)e.add({lng:x+(15+2*Math.sin(i))/86200,lat:y-(20+2*Math.cos(i*.7))/111195,alt:z,accuracy:6,speed:i%9?0:.2,t:start+i*2000});
+  const q=e.summary();
+  assert.equal(q.queue.liftId,'l-big-blue-express');
+  assert.ok(q.queue.seconds>1700);
+  assert.equal(q.queue.personal,true);
+});
+// The Funitel cable passes 15 m from the Wa She Shu loader.
+function funitelPath(speed,rises,hold){
+  const path=mountain.lifts.find(l=>l.id==='l-gold-coast-funitel').path,points=[];
+  const shu=mountain.lifts.find(l=>l.id==='l-wa-she-shu').path[0];
+  const stop=rises?198:Math.hypot((shu[0]-path[0][0])*86200,(shu[1]-path[0][1])*111195);
+  let t=0;const add=(lng,lat,alt,v)=>{points.push({lng,lat,alt,speed:v,accuracy:6,t:start+t*1000});t+=2};
+  const at=d=>{
+    if(!rises)return [path[0][0]+(shu[0]-path[0][0])*d/stop,path[0][1]+(shu[1]-path[0][1])*d/stop,1899];
+    let from=0;
+    for(let j=1;j<path.length;j++){
+      const a=path[j-1],b=path[j],len=Math.hypot((b[0]-a[0])*86200,(b[1]-a[1])*111195);
+      if(d<=from+len)return a.map((v,k)=>v+(b[k]-v)*(d-from)/len);
+      from+=len;
+    }
+  };
+  for(let i=0;i<30;i++)add(path[0][0],path[0][1],1899,0);
+  for(let d=0;d<=stop;d+=speed*2)add(...at(d),speed);
+  const last=points.at(-1);
+  for(let i=0;i<hold;i+=2)add(last.lng,last.lat,last.alt,0);
+  if(rises)for(let d=stop;d<=900;d+=speed*2)add(...at(d),speed);
+  return points;
+}
+test('reaching and standing at Wa She Shu is its line, never a stopped Funitel ride',()=>{
+  for(const speed of [1.4,2,3,5,8])for(const alt of [true,false]){
+    const pts=funitelPath(speed,false,240).map(p=>alt?p:{...p,alt:null}),e=new SkiEngine(mountain);
+    for(const p of pts){e.add(p);e.summary()}
+    const q=e.summary(),label=speed+' '+alt;
+    assert.notEqual(q.state,'lift',label);
+    assert.equal(q.liftSec,0,label);
+    assert.deepEqual(q.waits,[],label);
+    assert.equal(q.queue?.liftId,'l-wa-she-shu',label);
+    assert.deepEqual(q,new SkiEngine(mountain,pts).summary());
+  }
+});
+test('a Funitel cabin that stops above Wa She Shu is still one ride',()=>{
+  const q=new SkiEngine(mountain,funitelPath(5,true,120)).summary();
+  assert.equal(q.state,'lift');
+  assert.deepEqual(q.segments.filter(s=>s.type==='lift').map(s=>s.liftId),['l-gold-coast-funitel']);
+  assert.ok(q.liftSec>=290,String(q.liftSec));
 });
 test('a stop after joining a moving line still counts in full',()=>{
   for(const speed of [true,false]){

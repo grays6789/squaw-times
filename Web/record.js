@@ -142,7 +142,7 @@ function snapshot(){
 }
 async function submitTrack(q,force){
  if(!q||q.preview||sessionName!=='Recorded day'||!sessionKey?.startsWith('record-')||!(shareWaits||shareHits)||offline)return;const sid=sessionKey;if(pending){if(!force)return;await pending;if(sid!==sessionKey||!shareWaits&&!shareHits)return;}
- const {hits,recording}=shareHits&&(force||q.state!=='ski')?passPayload(q):{hits:[]},waits=shareWaits?q.waits.filter(w=>w.accepted&&w.verified&&w.date===today()).slice(-128).map(gpsReport):[];
+ const {hits,recording}=shareHits&&(force||q.state!=='ski')?passPayload(q):{hits:[]},waits=shareWaits?q.waits.filter(w=>w.accepted&&w.verified&&!w.personal&&w.date===today()).slice(-128).map(gpsReport):[];
  const activity=shareWaits?motionPayload(q,Date.now(),force||mode!=='recording'):{};
  if(!hits.length&&!waits.length&&!Object.keys(activity).length)return;
  let done;pending=new Promise(resolve=>done=resolve);const sending=pending;lastPush=Date.now();
@@ -202,7 +202,7 @@ function playDay(){
 
 function summaryPayload(q){
  if(!q||q.preview||sessionName!=='Recorded day'||offline)return {hits:[],waits:[]};
- let {hits,recording}=passPayload(q),waits=q.waits.filter(w=>w.accepted&&w.verified&&w.date===today()&&w.end<=Date.now()).map(gpsReport);
+ let {hits,recording}=passPayload(q),waits=q.waits.filter(w=>w.accepted&&w.verified&&!w.personal&&w.date===today()&&w.end<=Date.now()).map(gpsReport);
  return {hits,recording,waits}
 }
 function contributionPreview(){
