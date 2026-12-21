@@ -9,7 +9,7 @@ let resortFailed=false,operationsWake=null,calendarDay=today();
 const opsKey='ops-cache-v6';
 const canRide=r=>r?.status==='open'||r?.status==='partial';
 // Scheduled, delayed, or closed with an Icecoast opening time still ahead today.
-const waitingToOpen=(r,clock=TahoeHours.windowAt())=>!!r&&!canRide(r)&&(r.status==='scheduled'||r.status==='delayed'||r.status==='closed'&&r.opens!=null&&r.opens>clock.minute);
+const waitingToOpen=(r,clock=TahoeHours.windowAt())=>!!r&&!canRide(r)&&!pastSchedule(r,clock)&&(r.status==='scheduled'||r.status==='delayed'||r.status==='closed'&&r.opens!=null&&r.opens>clock.minute);
 const opensLabel=r=>r.status==='delayed'?'Delayed':r.opens!=null?'Opens '+TahoeHours.time(r.opens):'Scheduled';
 const stampMs=s=>{let v=Number(s)||Date.parse(s);return v<1e11?v*1000:v};
 // Icecoast's reported day window, in minutes after midnight Pacific.
@@ -19,11 +19,18 @@ function withHours(out,x){
  return out
 }
 const validStamp=(time,now=Date.now(),ttl=15)=>Number.isFinite(time)&&time<=now+30000&&now-time<ttl*60000&&SkiEngine.clock(time).date===SkiEngine.clock(now).date;
+// Icecoast can go hours between checks. Keep today's last report and show its
+// time. Alerts and anything that overrides skiers still need a recent one.
+const sameDayStamp=(time,now=Date.now())=>validStamp(time,now,1440);
+const olderReport=r=>!!r&&sameDayStamp(r.time)&&!validStamp(r.time);
+const asOf=r=>olderReport(r)?'as of '+timeStr(r.time):'';
+// An older schedule can't say whether the lift opened once the day is underway.
+const pastSchedule=(r,clock=TahoeHours.windowAt())=>r?.status==='scheduled'&&olderReport(r)&&clock.minute>=Math.max(540,r.opens??0);
 function parseStatus(data,now=Date.now()){
  const result={};
  for(const row of Array.isArray(data?.icecoast)?data.icecoast.slice(0,100):[]){
    const id=typeof row?.name==='string'?IceLifts.find(row.name,row.side):null;
-   if(!isLiftKey(id)||feat[id].side!==row.side||!validStamp(row.observedAt,now))continue;
+   if(!isLiftKey(id)||feat[id].side!==row.side||!sameDayStamp(row.observedAt,now))continue;
    if(!['open','closed','scheduled','hold','delayed'].includes(row.status))continue;
    if(!result[id]||row.observedAt>result[id].time)
      result[id]=withHours({status:row.status,time:row.observedAt,origin:'Icecoast',minutes:null},row)
@@ -34,12 +41,13 @@ function parseStatus(data,now=Date.now()){
 const estimateMinutes=minutes=>Math.round(minutes/5)*5;
 function reportFor(id){
  if(state.day!==today())return null;
- const candidates=[board.resort?.[id],remote[id]].filter(r=>r?.origin==='Icecoast'&&validStamp(r.time));
+ const candidates=[board.resort?.[id],remote[id]].filter(r=>r?.origin==='Icecoast'&&sameDayStamp(r.time));
  return candidates.sort((a,b)=>b.time-a.time)[0]??null
 }
-function isUnavailable(rec){return !!rec&&!canRide(rec)}
+function isUnavailable(rec){return !!rec&&!canRide(rec)&&!pastSchedule(rec)}
 function measured(id){
- if(isUnavailable(reportFor(id)))return null;
+ const report=reportFor(id);
+ if(isUnavailable(report)&&!olderReport(report))return null;
  const r=community(id);
  if(r)return r;
  if(state.day===today()){
@@ -64,7 +72,7 @@ function filterSaved(items,now){
  const clean={};
  for(const f of mountain.lifts){
    const x=items?.[f.id];
-   if(!validStamp(x?.time,now)||x.origin!=='Icecoast'||!['open','closed','hold','scheduled','delayed'].includes(x.status))continue;
+   if(!sameDayStamp(x?.time,now)||x.origin!=='Icecoast'||!['open','closed','hold','scheduled','delayed'].includes(x.status))continue;
    clean[f.id]=withHours({time:x.time,status:x.status,minutes:null,origin:'Icecoast'},x)
  }
  return clean
@@ -85,7 +93,7 @@ function updateOperations(data,now=Date.now()){
    const last=saved[id];
    if(!last||item.time>=last.time)saved[id]=item
  }
- remote=saved;resortFailed=!Object.keys(fresh).length&&!Object.values(board.resort||{}).some(r=>r.origin==='Icecoast'&&validStamp(r.time,now));receivedAt=now;
+ remote=saved;resortFailed=!Object.keys(fresh).length&&!Object.values(board.resort||{}).some(r=>r.origin==='Icecoast'&&sameDayStamp(r.time,now));receivedAt=now;
  write(opsKey,{checked:resortStarted||now,items:remote,forecasts,failed:resortFailed})
 }
 function rollDate(){

@@ -26,7 +26,7 @@ function parseQueues(payload,now=Date.now()){
  return out
 }
 function forecastFor(id,r=reportFor(id)){
- if(state.day!==today()||r?.origin!=='Icecoast'||r.status!=='open')return null;
+ if(state.day!==today()||r?.origin!=='Icecoast'||r.status!=='open'&&!pastSchedule(r))return null;
  const v=forecasts[id];
  if(!validStamp(v?.time)||!Number.isFinite(v.minutes)||v.minutes<0||v.minutes>180)return null;
  return {minutes:estimateMinutes(v.minutes),time:v.time,forecast:true}

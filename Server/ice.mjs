@@ -7,8 +7,10 @@ const userAgent = "KTTimes-Beta/1.0 (+https://github.com/grays6789/squaw-times)"
 async function fetchJSON(url, auth={}) {
   const headers = {"Accept":"application/json","User-Agent":userAgent,...auth};
   try {
+    // Workers reject redirect:"error" before sending anything. With "manual" a
+    // redirect is a non-2xx response, so the key is never forwarded.
     const res = await fetch(url, {
-      method:"GET", headers, redirect:"error", credentials:"omit",
+      method:"GET", headers, redirect:"manual",
       signal:AbortSignal.timeout(7500)
     });
     const limit = 512*1024;
@@ -30,8 +32,10 @@ async function fetchJSON(url, auth={}) {
   } catch { return null; }
 }
 
+// Icecoast can go hours between checks of the resort. Keep today's reports with
+// their real times; the app labels older ones and alerts require recent ones.
 function fresh(time,now) {
-  return Number.isSafeInteger(time) && time>now-15*60000 && time<=now+30000 &&
+  return Number.isSafeInteger(time) && time<=now+30000 &&
     TahoeHours.windowAt(time).date===TahoeHours.windowAt(now).date;
 }
 
@@ -102,22 +106,43 @@ export function cleanIcecoast(input,source,now) {
   return Array.from(rows.values());
 }
 
-// https://icecoast.us/docs/reference/lifts/list
-// Only the original report timestamp is eligible. Never promote request or
-// cache time to observation time, and never infer a wait from lift status.
+// https://icecoast.us/docs/concepts/freshness
+// A lift's last_observed_at is the resort's own report time, which can stay
+// unchanged for hours while the report is still current. The mountain's
+// last_successful_sync_at says when Icecoast last confirmed that report, so
+// request both together. Never promote request or cache time to observation
+// time, and never infer a wait from lift status.
 export async function icecoast(env,source,now) {
   const mountain=icecoastSources.get(source);
   if (!mountain || !hasIcecoast(env)) return [];
-  const url="https://api.icecoast.us/api/v1/lifts?mountain="+mountain.slug+"&limit=50";
-  const raw=await fetchJSON(url,{"X-API-Key":env.ICECOAST_API_KEY});
-  return parseIcecoast(raw,source,now);
+  const auth={"X-API-Key":env.ICECOAST_API_KEY}, base="https://api.icecoast.us/api/v1/";
+  const detail=mountainLifts(await fetchJSON(base+"mountains/"+mountain.slug+"?include=lifts",auth),source);
+  if (detail) return parseIcecoast(detail,source,now);
+  // Without the mountain record, only recent resort report times are usable.
+  return parseIcecoast(await fetchJSON(base+"lifts?mountain="+mountain.slug+"&limit=50",auth),source,now);
+}
+
+// Reshape a mountain record with embedded lifts, or return null if unusable.
+export function mountainLifts(raw,source) {
+  const mountain=icecoastSources.get(source), record=raw?.data;
+  if (!mountain || raw?.success!==true || !Array.isArray(record?.lifts) || !record.lifts.length) return null;
+  if (record.id!==mountain.id && record.slug!==mountain.slug) return null;
+  return {success:true,data:record.lifts,syncedAt:record.last_successful_sync_at};
+}
+
+// A sync confirms a report from the same Tahoe day. It never revives an
+// earlier day's report.
+function confirmedAt(reported,synced,now) {
+  const day=ms=>globalThis.TahoeHours.windowAt(ms).date;
+  if (!fresh(synced,now) || !Number.isSafeInteger(reported) || reported>=synced || day(reported)!==day(synced)) return reported;
+  return synced;
 }
 
 export function parseIcecoast(raw,source,now) {
   const mountain=icecoastSources.get(source);
   if (!mountain) return [];
   if (raw?.success!==true || !Array.isArray(raw.data)) return [];
-  const rows=[];
+  const rows=[], synced=stampMs(raw.syncedAt);
   for (const row of raw.data.slice(0,50)) {
     if (typeof row?.name!=="string") continue;
     // The scoped endpoint can omit its parent. Never accept a contrary ID.
@@ -127,7 +152,7 @@ export function parseIcecoast(raw,source,now) {
     const status=detail==null ? (row.open===true?"open":row.open===false?"closed":null)
       : detail==="on_hold" ? "hold" : detail;
     if (status==="open" && row.open===false) continue;
-    rows.push({name:row.name.trim(),observedAt:stampMs(row.last_observed_at),status,side:mountain.side,
+    rows.push({name:row.name.trim(),observedAt:confirmedAt(stampMs(row.last_observed_at),synced,now),status,side:mountain.side,
       opens:clockMinutes(row.open_time),closes:clockMinutes(row.close_time)});
   }
   return cleanIcecoast(rows,source,now);
