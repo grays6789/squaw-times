@@ -157,17 +157,17 @@ function initNative(){
  if(!nativeApp)return;
  addEventListener('squaw-gps',e=>receive(e.detail));
  addEventListener('squaw-gpx',e=>importTrack(e.detail.text));
+ let firstState=true;
  addEventListener('squaw-state',e=>{
-  let {status,message}=e.detail;
+  const {status,message}=e.detail,initial=firstState;
+  firstState=false;
   if(status==='recording'||status==='paused'){if(!engine)readySession();if(e.detail.session)sessionKey='record-'+e.detail.session;mode=status;render()}
   else if(status==='denied'||status==='error')trouble(message||'Location unavailable.');
-  else if(status==='idle'&&engine)endGPS(false)
+  else if(status==='idle'&&engine)endGPS(false);
+  // Never cover a recovered recording or open a tour when a day ends.
+  else if(initial&&status==='idle'&&!read('welcomed',false)&&!isTracking()&&
+          state.tab==='lifts'&&!$('#pop').open)showWelcome()
  });
- // Wait for the first native state so a recovered ski day always wins.
- addEventListener('squaw-state',e=>{
-  if(e.detail.status==='idle'&&!read('welcomed',false)&&!isTracking()&&
-     state.tab==='lifts'&&!$('#pop').open)showWelcome()
- },{once:true});
  nativeApp.latest()
 }
 function stopPlay(){clearInterval(replayer);replayer=null}
