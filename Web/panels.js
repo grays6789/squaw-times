@@ -30,11 +30,13 @@ function shell(){
  <dialog id="pop"></dialog><input type="file" accept=".gpx,application/gpx+xml,text/xml,application/xml" id="importer" hidden><div id="toast" role="status"></div>`;
 }
 function toast(s){let t=$('#toast');clearTimeout(toastId);t.textContent=s;t.classList.add('show');toastId=setTimeout(()=>t.classList.remove('show'),4100)}
+function appStoreLink(cl,label){return appStoreURL?`<a class="${cl}" href="${esc(appStoreURL)}" target="_blank" rel="noopener">${ico('download',18)}${label}</a>`:`<a class="${cl}" href="/">${ico('download',18)}${label}</a>`}
+function appPrompt(){popup('app','Get KT Times for iPhone',`<p>This web version shows lifts, status and the map. Recording your day, timing your own waits, traffic and lift alerts are in the iPhone app.</p>${appStoreURL?'':'<p>The app is coming soon to the App Store.</p>'}${appStoreLink('rec appstore wide',appStoreURL?'Download on the App Store':'About the iPhone app')}${btn('dismiss','Not now','','secondary wide')}`)}
 function navButton(id,i,label,yes){return `<button class="${yes?'selected':''}" data-act="tab:${id}" aria-pressed="${yes}">${ico(i,19)}<span>${label}</span></button>`}
 function header(){
- for(const nav of ['#mobile','#desktop'])$(nav).innerHTML=[['lifts','chair','Lifts'],['map','map','Map'],['traffic','chart-column','Traffic'],['day','route','My day']].map(([id,i,l])=>navButton(id,i,l,id===state.tab)).join('');
+ for(const nav of ['#mobile','#desktop'])$(nav).innerHTML=[['lifts','chair','Lifts'],['map','map','Map'],['traffic','chart-column','Traffic'],['day','route','My day']].filter(([id])=>!webEdition||id==='lifts'||id==='map').map(([id,i,l])=>navButton(id,i,l,id===state.tab)).join('');
  $('#source').innerHTML=`${ico('calendar-days',16)} ${state.sample?'Sample day':state.day===today()?'Today':labelDate(state.day).split(',')[0]} ${ico('chevron-down',13)}`;
- $('#record').innerHTML=isTracking()?btn('tab:day',mode==='paused'?'Paused':'Recording','circle-dot','rec ongoing'):btn('record','Record','circle-dot','rec');
+ $('#record').innerHTML=webEdition?appStoreLink('rec appstore',small()?'Get the app':'Get the iPhone app'):isTracking()?btn('tab:day',mode==='paused'?'Paused':'Recording','circle-dot','rec ongoing'):btn('record','Record','circle-dot','rec');
 }
 function trailInfo(r){
  let pts=r.path,d=0,ys=pts.map(p=>p[2]),max=Math.max(...ys),min=Math.min(...ys);
@@ -43,8 +45,8 @@ function trailInfo(r){
  return `<div class="railhead"><div class="spread"><span class="back">${diff(r)}${grades[r.level]} · ${r.side}</span>${iconBtn('back','x','Close')}</div><h1>${esc(r.name)}</h1></div>
  <div class="pad"><div class="stats">${stat(miles(r.lengthM),'Distance','mi')}${stat(toFeet(r.verticalM),'Vertical','ft')}</div>
  <div class="profile"><svg viewBox="0 0 296 65" preserveAspectRatio="none" width="100%" height="64"><polygon fill="#e5edf2" points="0,65 ${shape} 296,65"/><polyline fill="none" stroke="#2a5067" stroke-width="2" points="${shape}"/></svg><div class="spread muted"><span>${toFeet(ys[0])} ft</span><span>${toFeet(ys.at(-1))} ft</span></div></div>
- <div class="line">${legacyTraffic()?'Unique skiers':privateTraffic()?'My passes':'Tracked passes'} · ${state.sample?'Sample':state.day===today()?'Today':labelDate(state.day)}<b>${numOrDash(atTime(r.id,-1))}</b></div>
- ${btn('trafficHere','Hourly traffic','chart-column','dark wide')}
+ ${webEdition?'':`<div class="line">${legacyTraffic()?'Unique skiers':privateTraffic()?'My passes':'Tracked passes'} · ${state.sample?'Sample':state.day===today()?'Today':labelDate(state.day)}<b>${numOrDash(atTime(r.id,-1))}</b></div>
+ ${btn('trafficHere','Hourly traffic','chart-column','dark wide')}`}
  <p class="note">Community mapping. Check signs and patrol instructions for access.</p>${officialLink()}</div>`
 }
 function trafficHours(){

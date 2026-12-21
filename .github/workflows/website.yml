@@ -1,0 +1,42 @@
+name: Deploy kttimes.app
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/website.yml
+      - site/**
+      - Web/**
+      - PRIVACY.md
+      - SUPPORT.md
+permissions:
+  contents: read
+concurrency: kttimes-site
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Build site
+        run: node site/build.mjs
+      - name: Install Wrangler
+        run: npm install --prefix "$RUNNER_TEMP/kt-tools" --no-audit --no-fund wrangler@4
+      - name: Deploy to Cloudflare
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN || secrets.CF_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID || secrets.CF_ACCOUNT_ID }}
+          WRANGLER_SEND_METRICS: "false"
+        run: |
+          set -euo pipefail
+          for name in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID; do
+            if [[ -z "${!name}" ]]; then echo "::error::Missing $name"; exit 1; fi
+          done
+          "$RUNNER_TEMP/kt-tools/node_modules/.bin/wrangler" deploy --config site/wrangler.jsonc

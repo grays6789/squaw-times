@@ -57,6 +57,7 @@ function scheduleExpiry(){
 function render(reset=false){header();refreshInfo(reset)}
 function stopHour(){clearInterval(autoHour);autoHour=null}
 function go(tab){
+ if(webEdition&&(tab==='traffic'||tab==='day'))tab='lifts';
  hideModal();stopHour();stopPlay();state.expanded=false;state.sel=null;state.cellMode=false;state.hour=-1;
  if(tab==='day'&&!isTracking()){state.dayMode='all';state.focus=null;state.cursor=null}
  if(tab==='map'&&state.tab!=='map')state.mapMode='open';
@@ -173,10 +174,10 @@ const check=(key,label,on=false)=>`<label class="tick"><input type="checkbox" id
 function about(){popup('about','Mountain guide',`<p>KT Times is an independent tracker for Palisades Tahoe and Alpine. The sample day uses simulated pass counts, wait times and GPS tracks.</p><h3>Map coverage</h3><p>${mountain.trails.length} named trail segments and ${mountain.lifts.length} lift segments, including carpets and both parts of the gondola. Community data may be incomplete. This map does not establish access. Follow signs, ropes and patrol directions.</p>${officialLink()}
  <h3>Map credits</h3><p><a href="https://www.openstreetmap.org/copyright" target="_blank">© OpenStreetMap contributors</a> via <a href="https://openskimap.org" target="_blank">OpenSkiMap</a> · ${mountain.snapshot}. Adapted geometry under <a href="${mountain.licenseUrl}" target="_blank">ODbL 1.0</a>. Terrain from <a href="https://www.usgs.gov/3d-elevation-program" target="_blank">USGS 3DEP</a>. Contours at 50 ft intervals.</p><a href="${asset}mountain.json" download="mountain.json">Download mountain data</a><p>Barlow Condensed, Inter and DM Mono · SIL Open Font License. Icons from Lucide.</p>${btn('privacy','Privacy and controls','lock-keyhole','secondary wide')}`)}
 function openSource(){
- popup('source','Choose a ski day',`<button class="option" data-act="sample">${ico('play')}<span><b>Sample day</b><small>Simulated waits and traffic · Feb 14, 2026</small></span>${state.sample?ico('check'):''}</button>
- <button class="option" data-act="live">${ico('calendar-days')}<span><b>Today in Tahoe</b><small>${offline?'Your recorded passes on this device':'Only reports shared with your group'}</small></span>${!state.sample&&state.day===today()?ico('check'):''}</button>
- <h3>Past skier traffic</h3><label class="field">Date in Tahoe<input id="pickDate" type="date" max="${today()}" value="${state.day}"></label>${btn('chooseDate','View traffic','chart-column','dark wide')}
- <p>Counts include participating skiers only. ${offline?'This edition runs locally.':'The community board starts empty. At least three skiers must contribute before totals appear.'}</p>`)
+ popup('source','Choose a ski day',`<button class="option" data-act="sample">${ico('play')}<span><b>Sample day</b><small>Simulated waits${webEdition?'':' and traffic'} · Feb 14, 2026</small></span>${state.sample?ico('check'):''}</button>
+ <button class="option" data-act="live">${ico('calendar-days')}<span><b>Today in Tahoe</b><small>${webEdition?'Current lift status and forecasts':offline?'Your recorded passes on this device':'Only reports shared with your group'}</small></span>${!state.sample&&state.day===today()?ico('check'):''}</button>
+ ${webEdition?'':`<h3>Past skier traffic</h3><label class="field">Date in Tahoe<input id="pickDate" type="date" max="${today()}" value="${state.day}"></label>${btn('chooseDate','View traffic','chart-column','dark wide')}
+ <p>Counts include participating skiers only. ${offline?'This edition runs locally.':'The community board starts empty. At least three skiers must contribute before totals appear.'}</p>`}`)
 }
 function layers(){
  if(state.tab==='day'&&state.track)return popup('layers','My day map',
@@ -196,7 +197,7 @@ function launch(){
  ${btn('start','Start GPS','circle-dot','rec wide')}<div class="btnrow">${btn('import','Import GPX','upload')}${btn('sampleTrack','Try sample','play')}</div>${nativeApp?btn('native','Open iPhone recorder','watch','secondary wide'):''}`)
 }
 function privacy(){
- popup('privacy','Your location data',`<p>${external('https://github.com/grays6789/squaw-times/blob/main/PRIVACY.md','Privacy policy')} &nbsp; · &nbsp; ${external('https://github.com/grays6789/squaw-times/blob/main/SUPPORT.md','Contact support')}</p>
+ popup('privacy','Your location data',`<p>${external('https://kttimes.app/privacy/','Privacy policy')} &nbsp; · &nbsp; ${external('https://kttimes.app/support/','Contact support')}</p>
  <p>You can view community waits without recording or sharing. Full GPS routes and imported GPX files stay on this device. Only explicitly shared summaries leave it. Status and forecast checks contact the KT Times server for Icecoast reports and Snowlist for forecasts. They receive network information such as your IP address. We send them no GPS points or ski reports. Your map position is never shown to other skiers.</p>
  ${offline?'<p>Your recordings stay local. </p>':`<p>Aggregate waits and queue warnings can be public. If you opt in, lift reports contain a lift, duration, method, boarding time, queue progress and possible stops, distance traveled along the lift, altitude gain and quality. A queued report expires after 90 seconds, a ride signal after four minutes. Traffic reports include hourly pass counts, trail or area IDs and a random recording code. Both use a daily account code to avoid duplicates. These observations may still describe your movement.</p><p>After the Tahoe day ends, the next board request converts visits into totals and removes the daily records. Shared counts require three different skiers.</p>`}
  ${isTracking()&&!offline?`${check('toggleWait','Share GPS waits and lift activity for this session',shareWaits)}${check('toggleHits','Share pass counts for this session',shareHits)}<p>Turning sharing on includes earlier activity from this session.</p>`:''}
