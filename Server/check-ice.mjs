@@ -1,6 +1,6 @@
 // One deployment diagnostic, independent of the scheduled cache. Only counts,
 // HTTP codes and names matched against our own map enter the Actions log.
-import {icecoastSources,parseIcecoast} from './ice.mjs';
+import {icecoastSources,parseIcecoast,clockMinutes} from './ice.mjs';
 import {readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
 const endpoint="https://kt-times-status.graysonflynn114.workers.dev/api/status";
@@ -29,6 +29,9 @@ for(const [source,{side,slug}] of icecoastSources){
     return Number.isFinite(stamp)&&parseIcecoast({success:true,data:[row]},source,stamp).length;
   });
   const ids=new Set(mapped.map(r=>globalThis.IceLifts.find(r.name,side)));
+  // Log only the shape of reported times (digits masked), never the values.
+  const shapes=new Set(all.flatMap(r=>[r.open_time,r.close_time]).filter(v=>v!=null&&clockMinutes(v)==null).map(v=>String(v).slice(0,40).replace(/\d/g,"9")));
+  console.log(side,"rows with a usable opening time",all.filter(r=>clockMinutes(r.open_time)!=null).length,"unreadable time formats",[...shapes].slice(0,5));
   console.log(side,"upstream rows",all.length,"validated",mapped.length,"distinct mapped lifts",ids.size,"fresh now",accepted.length);
   if(!ids.size || mapped.length!==all.length){
     console.log("Rows with mountain, mountain_id and mountain_slug fields",["mountain","mountain_id","mountain_slug"].map(k=>all.filter(r=>r[k]!=null).length));

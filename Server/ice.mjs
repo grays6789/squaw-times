@@ -53,6 +53,32 @@ export function hasIcecoast(env) {
   return typeof env.ICECOAST_API_KEY==="string" && /^icecoast_sk_[\x21-\x7e]{1,1024}$/.test(env.ICECOAST_API_KEY);
 }
 
+// Icecoast reports opening and closing times as resort wall-clock times.
+// Accept "9:00", "09:00:00", "9:00 AM" or a full timestamp, and return
+// minutes after midnight Pacific. Anything else is dropped, never guessed.
+export function clockMinutes(value) {
+  if (typeof value!=="string" || value.length>40) return null;
+  const text=value.trim();
+  const plain=/^(\d{1,2}):(\d{2})(?::\d{2}(?:\.\d+)?)?\s*([AaPp]\.?[Mm]\.?)?$/.exec(text);
+  if (plain) {
+    let hour=Number(plain[1]);
+    const minute=Number(plain[2]), period=plain[3]?.[0].toLowerCase();
+    if (minute>59) return null;
+    if (period) {
+      if (hour<1 || hour>12) return null;
+      hour=hour%12+(period==="p"?12:0);
+    } else if (hour>23) return null;
+    return hour*60+minute;
+  }
+  if (!/^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}/.test(text)) return null;
+  // A timestamp without a zone is already resort time.
+  if (!/(?:Z|[+-]\d{2}:?\d{2})$/i.test(text)) return Number(text.slice(11,13))*60+Number(text.slice(14,16));
+  const ms=Date.parse(text);
+  return Number.isFinite(ms) ? globalThis.TahoeHours.windowAt(ms).minute : null;
+}
+
+const minuteOfDay=v=>Number.isSafeInteger(v) && v>=0 && v<1440;
+
 export function cleanIcecoast(input,source,now) {
   const mountain=icecoastSources.get(source);
   if (!mountain || !Array.isArray(input)) return [];
@@ -64,7 +90,13 @@ export function cleanIcecoast(input,source,now) {
         !globalThis.IceLifts.find(name,side) ||
         !["open","closed","hold","scheduled","delayed"].includes(status)) continue;
     if (!rows.has(name) || rows.get(name).observedAt<observedAt) {
-      rows.set(name,{name,observedAt,status,side});
+      const row={name,observedAt,status,side};
+      // Keep the reported schedule only when it is a sensible day window.
+      if (minuteOfDay(item.opens) && (item.closes==null || minuteOfDay(item.closes) && item.closes>item.opens)) {
+        row.opens=item.opens;
+        if (item.closes!=null) row.closes=item.closes;
+      }
+      rows.set(name,row);
     }
   }
   return Array.from(rows.values());
@@ -95,7 +127,8 @@ export function parseIcecoast(raw,source,now) {
     const status=detail==null ? (row.open===true?"open":row.open===false?"closed":null)
       : detail==="on_hold" ? "hold" : detail;
     if (status==="open" && row.open===false) continue;
-    rows.push({name:row.name.trim(),observedAt:stampMs(row.last_observed_at),status,side:mountain.side});
+    rows.push({name:row.name.trim(),observedAt:stampMs(row.last_observed_at),status,side:mountain.side,
+      opens:clockMinutes(row.open_time),closes:clockMinutes(row.close_time)});
   }
   return cleanIcecoast(rows,source,now);
 }
