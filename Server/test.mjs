@@ -210,7 +210,7 @@ globalThis.fetch=async(url,opts)=>{
   apiRequests.push({url,opts});
   const endpoint=new URL(url);
   if (endpoint.origin!=="https://api.icecoast.us") return new Response(null,{status:503});
-  const mountain=endpoint.searchParams.get("mountain");
+  const mountain=endpoint.searchParams.get("mountain")??endpoint.pathname.split("/").pop();
   if (mode==="failure") return new Response(null,{status:429});
   if (mode==="changed" && mountain===olympic) return Response.json({success:false,data:[]});
   const ts=new Date(now).toISOString();
@@ -232,7 +232,7 @@ globalThis.fetch=async(url,opts)=>{
     {...base,name:"Roundhouse",open:false,operating_status:null},
     {...base,name:"Unknown",open:null,operating_status:null}
   ];
-  return Response.json({success:true,data,meta:{version:"v1"}});
+  return Response.json({success:true,data:{slug:mountain,last_successful_sync_at:ts,lifts:data},meta:{version:"v1"}});
 };
 try {
   now=Date.parse("2027-01-07T09:00:00-08:00");
@@ -245,7 +245,7 @@ try {
   assert.equal(apiRequests.length,2);
   const keyed=apiRequests.filter(c=>c.opts.headers["X-API-Key"]);
   assert.deepEqual(keyed.map(c=>c.url).sort(),[olympic,alpine].map(id=>
-    "https://api.icecoast.us/api/v1/lifts?mountain="+id+"&limit=50").sort());
+    "https://api.icecoast.us/api/v1/mountains/"+id+"?include=lifts").sort());
   for (const {url,opts} of apiRequests) {
     if (url.startsWith("https://api.icecoast.us/")) {
       assert.equal(opts.headers["X-API-Key"],thirdPartyKey);
@@ -285,12 +285,13 @@ try {
   delete env.ICECOAST_API_KEY;
   assert.equal((await get(2)).icecoast,undefined);
   now+=300000; await tick();
-  assert.equal(apiRequests.filter(c=>c.opts.headers["X-API-Key"]).length,6);
+  // One request per mountain, plus one lift-list retry for each unusable mountain record.
+  assert.equal(apiRequests.filter(c=>c.opts.headers["X-API-Key"]).length,9);
   env.ICECOAST_API_KEY=thirdPartyKey;
   assert.equal((await get(1)).icecoast,undefined);
   env.ICECOAST_API_KEY="icecoast_pk_"+randomBytes(16).toString("hex");
   now+=300000; await tick();
-  assert.equal(apiRequests.filter(c=>c.opts.headers["X-API-Key"]).length,6);
+  assert.equal(apiRequests.filter(c=>c.opts.headers["X-API-Key"]).length,9);
   console.log("PASS: Icecoast migration, licensed requests, duplicate prevention, field filtering, side isolation, expiry and key removal");
 } finally {
   globalThis.fetch=realFetch;
