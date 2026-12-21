@@ -51,7 +51,7 @@ function betaCleanBoard(raw,date){
   const gps=metric(row);
   if(gps)lifts[id]=gps;
  }
- const resort=Array.isArray(raw.snowyLifts)||raw.palisades||raw.alpine||Array.isArray(raw.icecoast)||Array.isArray(raw.palisadesReport)?parseStatus(raw):{};
+ const resort=Array.isArray(raw.icecoast)?parseStatus(raw):{};
  const activity={};
  for(const [id,row] of Object.entries(betaObject(raw.activity)?raw.activity:{})){
    if(!betaLiftIDs.has(id))continue;
@@ -130,7 +130,7 @@ async function betaRequest(host,token,method,payload,date=today(),guest=false){
    const data=betaCleanBoard(raw,date);
    if(!guest)return data;
    if(!data.unlocked)throw betaInvalid();
-   return {date,counts:{},passes:{},publicWaits:true,unlocked:true,lifts:data.lifts,activity:data.activity};
+   return {date,counts:{},passes:{},publicWaits:true,unlocked:true,lifts:data.lifts,activity:data.activity,resort:data.resort};
   }
   if(raw?.ok!==true||typeof raw.unlocked!=='boolean')throw betaInvalid();
   return {ok:true,unlocked:raw.unlocked};

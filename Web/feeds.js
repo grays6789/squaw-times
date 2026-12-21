@@ -3,45 +3,21 @@
 // A ride is evidence of activity, never permission to board.
 const statusWords={open:'Open',closed:'Closed',hold:'On hold',scheduled:'Scheduled',delayed:'Delayed',wind:'Windy conditions',partial:'Mid-station only',unknown:'Unconfirmed'};
 const normal=s=>String(s).toLowerCase().replace(/[^a-z0-9]/g,'');
-const liftIDs=Object.fromEntries(mountain.lifts.map(l=>[normal(l.name),l.id]));
-Object.assign(liftIDs,{
-  ahsoka:'l-tucker',ahsokacarpet:'l-tucker',bigcarpet:'l-sun-daddy',
-  snoventurescarpet:'l-snow-venture-carpet',funitel:'l-gold-coast-funitel',kt22express:'l-kt-22',reddog:'l-red-dog-express',alpinebowlchair:'l-alpine-bowl',
-  summitexpress:'l-summit-six',summitsixexpress:'l-summit-six',summit6:'l-summit-six',summit:'l-summit-six',
-  basetobasegondolatoalpine:'l-base-to-base-palisades',basetobasegondolatopalisades:'l-base-to-base-alpine',
-  fareast:'l-far-east-express',sherwood:'l-sherwood-express',goldcoast:'l-gold-coast-express',
-  shirleylake:'l-shirley-lake-express',headwall:'l-headwall-express',siberia:'l-siberia-express',bigblue:'l-big-blue-express'
-});
+const liftIDs=IceLifts.ids;
 let remote={},resortPending=false,resortStarted=0,receivedAt=0,ownRides={};
 let resortFailed=false,operationsWake=null,calendarDay=today();
-const opsKey='ops-cache-v5';
+const opsKey='ops-cache-v6';
 const canRide=r=>r?.status==='open'||r?.status==='partial';
-const sourceRank=r=>({Palisades:5,'Snowy Roads':4,Icecoast:3,'status.live':2,Liftie:1})[r?.origin]||0;
-const betterReport=(a,b)=>sourceRank(a)>sourceRank(b)||sourceRank(a)===sourceRank(b)&&a.time>=b.time;
 const stampMs=s=>{let v=Number(s)||Date.parse(s);return v<1e11?v*1000:v};
 const validStamp=(time,now=Date.now(),ttl=15)=>Number.isFinite(time)&&time<=now+30000&&now-time<ttl*60000&&SkiEngine.clock(time).date===SkiEngine.clock(now).date;
-const cleanStatus=s=>({open:'open',closed:'closed',hold:'hold',onhold:'hold',windhold:'hold',windyconditions:'wind',wind:'wind',opentomidstationonly:'partial',partial:'partial',delay:'delayed',delayed:'delayed',scheduled:'scheduled',expected:'scheduled'})[normal(s)]||'unknown';
 function parseStatus(data,now=Date.now()){
  const result={};
- for(const key of ['palisades','alpine']){
-  const d=data?.[key],items=d?.lifts?.status;
-  if(!items||typeof items!=='object'||Array.isArray(items))continue;
-  const time=stampMs(d.lifts.timestamp??d.lifts.updated??d.timestamp?.lifts??d.timestamp??d.updated??d.lastUpdated);
-  if(!validStamp(time,now))continue;
-  for(const [name,status] of Object.entries(items)){
-    const id=liftIDs[normal(name)],value=cleanStatus(status);
-    if(!feat[id]||value==='unknown'||(key==='alpine'&&feat[id].side!=='Alpine'))continue;
-    if(!result[id]||time>=result[id].time)result[id]={status:value,time,origin:'Liftie',minutes:null}
-  }
- }
- parseAlternatives(result,data,now);
- for(const row of Array.isArray(data?.palisadesReport)?data.palisadesReport:[]){
-    const id=row?.id,time=stampMs(row?.observedAt);
-    if(typeof id!=='string'||!id.startsWith('l-')||!feat[id]||!validStamp(time,now))continue;
-    const status=cleanStatus(row.status);
-    if(status==='unknown')continue;
-    const minutes=status==='open'&&Number.isInteger(row.minutes)&&row.minutes>=0&&row.minutes<=180?row.minutes:null;
-    result[id]={status,time,origin:'Palisades',minutes,...(row.source==='Ikon'?{ikon:true}:{})}
+ for(const row of Array.isArray(data?.icecoast)?data.icecoast.slice(0,100):[]){
+   const id=typeof row?.name==='string'?IceLifts.find(row.name,row.side):null;
+   if(!isLiftKey(id)||feat[id].side!==row.side||!validStamp(row.observedAt,now))continue;
+   if(!['open','closed','scheduled','hold','delayed'].includes(row.status))continue;
+   if(!result[id]||row.observedAt>result[id].time)
+     result[id]={status:row.status,time:row.observedAt,origin:'Icecoast',minutes:null}
  }
  return result
 }
@@ -54,10 +30,8 @@ function reportFor(id){
    return {status,origin:'Sample',minutes:status==='open'?[15,5,20,5,10,10,10,5,15,10,5,15,5,5,5,10][i]??5:null}
  }
  if(state.day!==today())return null;
- const off=[board.resort?.[id],remote[id]].filter(r=>r&&validStamp(r.time));
- const live=off.sort((a,b)=>sourceRank(b)-sourceRank(a)||b.time-a.time)[0];
- if(live?.minutes==null)return live??null;
- return {...live,minutes:estimateMinutes(live.minutes)}
+ const candidates=[board.resort?.[id],remote[id]].filter(r=>r?.origin==='Icecoast'&&validStamp(r.time));
+ return candidates.sort((a,b)=>b.time-a.time)[0]??null
 }
 function isUnavailable(rec){return !!rec&&!canRide(rec)}
 function measured(id){
@@ -75,7 +49,6 @@ function reports(id){
  if(typeof queueWarning==='function'&&queueWarning(id))return null;
  const m=measured(id),r=reportFor(id);
  if(m)return m;
- if(!isUnavailable(r)&&r?.minutes!=null)return {minutes:r.minutes,resort:true,...(r.ikon?{ikon:true}:{})};
  return forecastFor(id,r)
 }
 function ownMeasurement(q){
@@ -87,18 +60,14 @@ function filterSaved(items,now){
  const clean={};
  for(const f of mountain.lifts){
    const x=items?.[f.id];
-   if(!validStamp(x?.time,now)||!['Liftie','Palisades','status.live','Snowy Roads'].includes(x.origin))continue;
-   const status=cleanStatus(x.status);
-   if(status==='unknown')continue;
-   const minutes=x.origin==='Palisades'&&status==='open'&&Number.isInteger(x.minutes)&&x.minutes>=0&&x.minutes<=180?x.minutes:null;
-   clean[f.id]={time:x.time,status,minutes,origin:x.origin,...(x.origin==='Palisades'&&x.ikon===true?{ikon:true}:{})}
+   if(!validStamp(x?.time,now)||x.origin!=='Icecoast'||!['open','closed','hold','scheduled','delayed'].includes(x.status))continue;
+   clean[f.id]={time:x.time,status:x.status,minutes:null,origin:'Icecoast'}
  }
  return clean
 }
 function restoreOperations(now=Date.now()){
  const cache=read(opsKey,{}),clock=TahoeHours.windowAt(now);
  remote=clock.active?filterSaved(cache.items,now):{};
- runSheet=clock.active?cleanRuns(cache.runs?.rows,cache.runs?.time,now,cache.runs?.origin):null;
  forecasts=clock.active?cache.forecasts||{}:{};
  if(Object.keys(remote).length&&validStamp(cache.checked,now,5)){
    receivedAt=resortStarted=cache.checked;resortFailed=!!cache.failed
@@ -110,23 +79,23 @@ function updateOperations(data,now=Date.now()){
  saveExtras(data,now);
  for(const [id,item] of Object.entries(fresh)){
    const last=saved[id];
-   if(!last||betterReport(item,last))saved[id]=item
+   if(!last||item.time>=last.time)saved[id]=item
  }
- remote=saved;resortFailed=!Object.keys(fresh).length;receivedAt=now;
- write(opsKey,{checked:resortStarted||now,items:remote,runs:runSheet?{time:runSheet.time,rows:runSheet.rows,origin:runSheet.origin}:null,forecasts,failed:resortFailed})
+ remote=saved;resortFailed=!Object.keys(fresh).length&&!Object.values(board.resort||{}).some(r=>r.origin==='Icecoast'&&validStamp(r.time,now));receivedAt=now;
+ write(opsKey,{checked:resortStarted||now,items:remote,forecasts,failed:resortFailed})
 }
 function rollDate(){
  const date=today();
  if(date===calendarDay)return;
  const rollover=state.day===calendarDay&&!state.sample;
- calendarDay=date;runSheet=null;forecasts={};remote={};resortStarted=receivedAt=0;ownRides={};
+ calendarDay=date;forecasts={};remote={};resortStarted=receivedAt=0;ownRides={};
  if(rollover){state.day=date;personalPasses={};board={counts:{},lifts:{}};requestNo++;render()}
 }
 function scheduleOperations(){
  clearTimeout(operationsWake);
  if(document.hidden)return;
- // Align with five-minute Pacific clock boundaries, including daylight saving.
- const now=Date.now(),next=300000-now%300000+120;
+ // Give the scheduled Worker time to finish both upstream requests.
+ const now=Date.now(),next=300000-now%300000+12000;
  operationsWake=setTimeout(()=>{
    rollDate();
    if(!document.hidden&&!state.sample&&state.day===today())syncResort();
@@ -137,7 +106,7 @@ async function syncResort(force=false){
  const now=Date.now(),clock=TahoeHours.windowAt(now);
  if(state.sample||state.day!==clock.date||resortPending)return;
  if(!clock.active){
-   if(runSheet||Object.keys(remote).length){remote={};runSheet=null;forecasts={};write(opsKey,{})}
+   if(Object.keys(forecasts).length||Object.keys(remote).length){remote={};forecasts={};write(opsKey,{})}
    if(force)toast(clock.season?'Automatic checks run from '+TahoeHours.time(clock.open-180)+' to '+TahoeHours.time(clock.close)+' PT.':'Outside the winter checking season.');
    return
  }
@@ -146,15 +115,7 @@ async function syncResort(force=false){
  resortPending=true;resortStarted=now;
  let data;
  try{
-  if(nativeApp?.lifts){
-    data=await new Promise((resolve,reject)=>{
-      const listener=ev=>{clearTimeout(timeout);window.removeEventListener('squaw-lifts',listener);resolve(ev.detail)};
-      const timeout=setTimeout(()=>{window.removeEventListener('squaw-lifts',listener);reject(Error('Status timeout'))},17000);
-      window.addEventListener('squaw-lifts',listener);nativeApp.lifts()
-    })
-  }else if(!isFile){
-    data=await browserStatus()
-  }
+  data=await operationFeeds()
  }catch{data=null}
  finally{
    resortPending=false;
@@ -162,7 +123,6 @@ async function syncResort(force=false){
    if(!state.sample){
      announceActivity();
      refreshInfo();
-     if(typeof dialogName!=='undefined'&&dialogName==='runsReport'&&$('#pop').open)renderRuns(!!$('#runChips [data-act="runFilter:open"].pick'));
      if(force)toast(resortFailed?'No new status received. Check the Mountain Report.':'Lift status updated.')
    }
  }

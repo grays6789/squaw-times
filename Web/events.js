@@ -9,8 +9,6 @@ async function act(action){
   case 'mapMode':hideModal();state.sel=null;state.open=false;state.expanded=false;state.fromList=false;state.mapMode=v;state.layers.labels=true;if(v!=='runs')state.layers.lifts=true;if(v!=='lifts'&&v!=='open')state.layers.trails=true;refreshInfo();return atlas.home();
   case 'refresh':if(!resortPending){syncResort(true);sync();refreshInfo()}return;
   case 'section':return toggleSection(v);
-  case 'runsReport':return runBrowser();
-  case 'runFilter':return renderRuns(v==='open');
   case 'alerts':return alertsPanel();
   case 'alertDemo':return sampleAlert();
   case 'pushToggle':return togglePush();
@@ -98,7 +96,6 @@ shell();
 $('#ski').addEventListener('click',e=>{let a=e.target.closest('[data-act]');if(a){act(a.dataset.act).catch(err=>toast(err.message))}else if(e.target===$('#pop')){let r=e.target.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY>r.bottom||e.clientY<r.top)hideModal()}});
 $('#ski').addEventListener('input',e=>{
  const el=e.target;
- if(el.id==='reportQuery')renderRuns(!!$('#runChips [data-act="runFilter:open"].pick'));
  if(el.id==='query'){query=el.value;searchResults()}
  if(el.id==='position'){if(replayer){stopPlay();let b=$('[data-act="play"]');if(b)b.innerHTML=ico('play')+'Play'}state.cursor=Number(el.value);$('#readout').textContent=timeStr(state.track.points[state.cursor].t);atlas.refresh()}
 });

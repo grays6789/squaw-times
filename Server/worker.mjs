@@ -68,7 +68,7 @@ async function serve(request, env, ctx) {
     if (url.search || request.headers.has("authorization")) return send({error:"Use the public URL without credentials."},400);
     if (!env.DB) return send({error:"Community storage is unavailable."},503);
     // Read only aggregate wait information. Never query personal or trail history.
-    return readDay(env.DB,request,now,day,null,true);
+    return addResortData(await readDay(env.DB,request,now,day,null,true),env,now,day);
   }
   const key=await dayKey(request,env.BETA_TOKENS,day);
   if (!key) return send({error:"Enter a valid tester token."},401);

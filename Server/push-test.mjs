@@ -30,7 +30,7 @@ const devices=Array.from({length:6},()=>randomBytes(32).toString("hex"));
 const {publicKey,privateKey}=generateKeyPairSync("ec",{namedCurve:"prime256v1"});
 const env={DB,BETA_TOKENS:JSON.stringify(tokens),APNS_KEY_ID:"ABCDEFGHIJ",APNS_TEAM_ID:"ABCDE12345",
   APNS_PRIVATE_KEY:privateKey.export({format:"pem",type:"pkcs8"}),APNS_TOPIC:"com.example.app",
-  APNS_ENVIRONMENT:"sandbox",PALISADES_REPORT_URL:"https://example.com/feed"};
+  APNS_ENVIRONMENT:"sandbox",ICECOAST_API_KEY:"icecoast_sk_"+randomBytes(20).toString("hex")};
 async function update(n,body,expected=200,config=env,time=now) {
   const request=new Request("https://worker.test/api/alerts",{
     method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(body)
@@ -71,23 +71,23 @@ function ascents(n,time=now,kind="uphill") {
   for (let i=0;i<n;i++) sql.prepare("INSERT INTO ski_activity(day,person,lift,kind,observed,seconds) VALUES(?,?,?,?,?,?)")
     .run(day,"p"+i,lift,kind,time-(i+1)*1000,0);
 }
-function report(status,at=now-60000,provider="palisadesReport") {
+function report(status,at=now-60000,provider="icecoastOlympic") {
   sql.prepare("INSERT OR REPLACE INTO ski_status_feed(provider,attempted_slot,last_success,payload) VALUES(?,?,?,?)")
-    .run(provider,1,at,JSON.stringify([{id:lift,status,observedAt:at}]));
+    .run(provider,1,at,JSON.stringify([{name:"Wa She Shu",side:"Palisades",status,observedAt:at}]));
 }
 const run=(time=now,config=env)=>notify(config,day,time);
 ascents(3);
 await run();                            // No source
 for (const state of ["wind","unknown","open","partial"]) {
-  report(state,now-60000,"snowy"); await run();
+  report(state,now-60000); await run();
 }
-report("closed",now-60000,"snowy");
-report("open"); await run();             // Higher-priority source indicates open
+report("closed",now-60000);
+report("open"); await run();             // Current status indicates open
 sql.exec("DELETE FROM ski_status_feed");
 report("closed",now-16*60000); await run(); // Expired source
 report("hold",now-2000); await run();   // Only one observation after report
 sql.exec("DELETE FROM ski_status_feed");
-report("scheduled",now-60000,"snowy");
+report("scheduled",now-60000);
 ascents(2); await run();
 ascents(3,now,"queued"); await run();
 ascents(3,now-240000); await run();    // Expired observations
@@ -121,18 +121,18 @@ await run(now+30000);
 assert.equal(sent.length,3);
 const next=now+16*60000;
 ascents(3,next);
-report("closed",next-30000,"snowy");
+report("closed",next-30000);
 await run(next);
 assert.equal(sent.length,4);
 const later=next+16*60000;
-report("closed",later-40000,"snowy");
+report("closed",later-40000);
 ascents(5,later,"queued");
 sql.prepare("UPDATE ski_activity SET resumed=observed WHERE person!='p4'").run();
 await run(later);assert.equal(sent.length,4);
 sql.prepare("UPDATE ski_activity SET resumed=observed").run();
 await run(later);assert.equal(sent.length,5);
 const before=await openingSnapshot(env,day,later);
-report("open",later,"snowy");
+report("open",later);
 await Promise.all([notify(env,day,later,before),notify(env,day,later,before)]);
 assert.equal(sent.length,6);
 assert.equal(JSON.parse(sent[5].body).aps.alert.body,"Wa She Shu has opened!");
@@ -161,8 +161,8 @@ await post("alerts?date="+day,0,enable(0),400);
 await post("alerts",0,{device:devices[0]},400);
 assert.deepEqual(await post("alerts",0,enable(0)),{ok:true,enabled:true});
 const summit="l-summit-six";
-const feed=()=>sql.prepare("INSERT OR REPLACE INTO ski_status_feed(provider,attempted_slot,last_success,payload) VALUES('snowy',1,?,?)")
-  .run(time-120000,JSON.stringify([{id:summit,status:"hold",observedAt:time-120000}]));
+const feed=()=>sql.prepare("INSERT OR REPLACE INTO ski_status_feed(provider,attempted_slot,last_success,payload) VALUES('icecoastAlpine',1,?,?)")
+  .run(time-120000,JSON.stringify([{name:"Summit Six",side:"Alpine",status:"hold",observedAt:time-120000}]));
 const ride=()=>({ascents:[{liftId:summit,boardedAt:time-35000,observedAt:time-5000,
   riseM:24,progressM:111,durationSec:30,queueSec:120,quality:.9}]});
 feed();

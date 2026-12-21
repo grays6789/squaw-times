@@ -199,100 +199,9 @@ console.log('PASS: preflight, bearer auth, no cookie or identity fallback, origi
 
 // No live calls. All status responses, failures and clocks are controlled here.
 const realFetch=globalThis.fetch;
-const fixtureSecret=randomBytes(24).toString('hex');
-env.PALISADES_REPORT_URL='https://adapter.invalid/allowed';
-env.PALISADES_REPORT_TOKEN=fixtureSecret;
-const calls=[];
-let providerFailure=false;
-let testCase='fresh';
-const am=Date.parse("2026-12-20T05:30:00-08:00");
 const tick=async (ms=now)=>worker.scheduled({scheduledTime:ms},env);
-globalThis.fetch=async(url,opts)=>{
-  calls.push({url,opts});
-  if(providerFailure){
-    if(url===env.PALISADES_REPORT_URL)throw new Error('timed out');
-    return new Response('forbidden',{status:403});
-  }
-  if(testCase==='malformed')return new Response('<not-json>');
-  if(url===globalThis.Snowy.endpoint)return new Response('unavailable',{status:503});
-  if(url===env.PALISADES_REPORT_URL){
-    return Response.json({lifts:[
-      {id:'l-kt-22',minutes:8,status:'open',observedAt:now,extra:'should not be stored'},
-      {id:'l-summit-six',minutes:12,status:'hold',observedAt:now},
-      {id:'l-not-a-real-lift',status:'open',observedAt:now},
-      {id:'l-emigrant',status:'open',minutes:77,observedAt:now-15*60000},
-    ]});
-  }
-  if(url==='https://liftie.info/api/resort/alpine'){
-    return Response.json({timestamp:{lifts:now/1000},lifts:{status:{'Summit Express':'open','<script>':'closed','Bad status':'<script>'}}});
-  }
-  if(url==='https://liftie.info/api/resort/palisades'){
-    return Response.json({lifts:{timestamp:new Date(now).toISOString(),status:{'KT-22 Express':'open','Funitel':'wind hold'}},visitor:'private'});
-  }
-  throw Error('unexpected source');
-};
-try{
-  now=am-5*60000;await tick();assert.equal(calls.length,0);
-  now=am;
-  assert.equal(globalThis.TahoeHours.windowAt(now).active,true);
-  assert.equal((await get(2)).palisades,undefined);
-  await Promise.all([tick(),tick(),tick()]);
-  assert.equal(calls.length,4);
-  assert.equal(new Set(calls.map(c=>c.url)).size,4);
-  assert.equal(calls.filter(c=>c.url===globalThis.Snowy.endpoint).length,1);
-  for (const {url,opts} of calls){
-    assert.equal(opts.method,'GET');assert.equal(opts.credentials,'omit');
-    assert.equal(opts.redirect,'error');assert.equal(opts.body,undefined);
-    assert.ok(opts.headers['User-Agent'].startsWith('KTTimes'));
-    assert.equal(opts.headers.Authorization,url===env.PALISADES_REPORT_URL?'Bearer '+fixtureSecret:undefined);
-    for (const secret of tokens)assert.equal(JSON.stringify({url,opts}).includes(secret),false);
-  }
-  let live=await get(1);
-  assert.deepEqual(live.palisadesReport,[
-    {id:'l-kt-22',status:'open',observedAt:am,minutes:8},
-    {id:'l-summit-six',status:'hold',observedAt:am,minutes:null}
-  ]);
-  assert.deepEqual(live.palisades,{lifts:{timestamp:am,status:{'KT-22 Express':'open','Funitel':'hold'}}});
-  assert.deepEqual(live.alpine,{lifts:{timestamp:am,status:{'Summit Express':'open'}}});
-  const historic=await call('GET',3,null,'?date=2026-12-19');
-  assert.equal(historic.alpine,undefined);assert.equal(historic.palisadesReport,undefined);
-  await Promise.all([get(1),get(2),get(3),get(4)]);
-  assert.equal(calls.length,4);
-  now+=5*60000;
-  providerFailure=true;
-  await tick();await tick();
-  assert.equal(calls.length,8);
-  live=await get(2);
-  assert.equal(live.palisades.lifts.timestamp,am);
-  assert.equal(live.palisadesReport[0].observedAt,am);
-  now+=5*60000;
-  providerFailure=false;testCase='malformed';
-  await tick();assert.equal(calls.length,12);
-  assert.equal((await get(2)).alpine.lifts.timestamp,am);
-  now+=5*60000;
-  await tick();assert.equal(calls.length,16);
-  live=await get(2);
-  assert.equal(live.palisadesReport,undefined);assert.equal(live.palisades,undefined);assert.equal(live.alpine,undefined);
-  assert.equal(sql.prepare('SELECT COUNT(*) AS n FROM ski_status_feed WHERE payload IS NOT NULL').get().n,3);
-  now+=5*60000;
-  await tick(am);assert.equal(calls.length,16);
-  testCase='fresh';await tick();assert.equal(calls.length,20);
-  assert.equal((await get(1)).palisades.lifts.timestamp,now);
-  delete env.PALISADES_REPORT_URL;
-  assert.equal((await get(1)).palisadesReport,undefined);
-  now=Date.parse('2026-12-20T15:55:00-08:00');await tick();
-  assert.equal(calls.length,23);
-  now=Date.parse('2026-12-20T16:05:00-08:00');await tick();
-  assert.equal(calls.length,23);assert.equal((await get(1)).palisades,undefined);
-  now=Date.parse('2027-01-06T05:55:00-08:00');await tick();assert.equal(calls.length,23);
-  now+=5*60000;await tick();assert.equal(calls.length,26);
-  assert.equal((await get(1)).palisades.lifts.timestamp,now);
-  now=Date.parse('2027-07-15T10:00:00-07:00');await tick();assert.equal(calls.length,26);
-  console.log('PASS: five-minute Pacific schedule, pre-opening, deduplication, source isolation, independent checks, failure recovery, expiry, historical requests and closed season');
-}finally{globalThis.fetch=realFetch;}
-
-const olympic="36469ceb-3e8e-48e0-b56f-217a373e84bc";
-const alpine="ab08d398-97be-454e-8f66-7624b83050d9";
+const olympic="palisades-tahoe-olympic-valley";
+const alpine="palisades-tahoe-alpine-meadows";
 const thirdPartyKey="icecoast_sk_"+randomBytes(32).toString("hex");
 const apiRequests=[];
 let mode="initial";
@@ -326,11 +235,13 @@ globalThis.fetch=async(url,opts)=>{
 };
 try {
   now=Date.parse("2027-01-07T09:00:00-08:00");
+  await tick();
+  assert.equal(apiRequests.length,0);
   env.ICECOAST_API_KEY=thirdPartyKey;
   env.PALISADES_REPORT_URL="https://adapter.invalid/allowed";
   assert.equal((await get(1)).icecoast,undefined);
   await Promise.all([tick(),tick(),tick()]);
-  assert.equal(apiRequests.length,6);
+  assert.equal(apiRequests.length,2);
   const keyed=apiRequests.filter(c=>c.opts.headers["X-API-Key"]);
   assert.deepEqual(keyed.map(c=>c.url).sort(),[olympic,alpine].map(id=>
     "https://api.icecoast.us/api/v1/lifts?mountain="+id+"&limit=50").sort());
@@ -347,6 +258,10 @@ try {
     for (const secret of tokens) assert.equal(JSON.stringify({url,opts}).includes(secret),false);
   }
   const current=await get(1);
+  const guest=await (await view()).json();
+  assert.deepEqual(guest.icecoast,current.icecoast);
+  assert.equal(guest.palisadesReport,undefined);
+  assert.equal(guest.snowyLifts,undefined);
   assert.deepEqual(current.icecoast.sort((a,b)=>a.name.localeCompare(b.name)),[
     {name:"Gold Coast",side:"Palisades",status:"hold",observedAt:now},
     {name:"KT-22",side:"Palisades",status:"open",observedAt:now},
@@ -359,7 +274,7 @@ try {
     assert.equal(JSON.stringify(current).includes(secret),false);
   }
   assert.equal((await call("GET",1,null,"?date=2027-01-06")).icecoast,undefined);
-  assert.equal(apiRequests.length,6);
+  assert.equal(apiRequests.length,2);
   now+=300000; mode="changed"; await tick();
   const changed=(await get(2)).icecoast;
   assert.equal(changed.find(x=>x.name==="KT-22").observedAt,now-300000);
@@ -512,89 +427,6 @@ now+=86400000;
 await get();
 assert.equal(countActive(),0);
 console.log('PASS: GPS activity validation, three distinct riders, lift isolation, partial waits, lower bounds, clear, replay, deletion, expiry, rollover and geometry limits');
-
-// Synthetic Snowy Roads and Liftie responses. No live request is issued.
-now=Date.parse("2027-01-08T09:00:00-08:00");
-const providerURLs=[];
-delete env.PALISADES_REPORT_URL;
-delete env.PALISADES_REPORT_TOKEN;
-const primaryURL="https://snowyroads.app/api/v2/resort?destination=palisades";
-let sourceMode="unavailable";
-globalThis.fetch=async(url,opts)=>{
-  providerURLs.push(url);
-  if (url!==primaryURL) {
-    if (!/^https:\/\/liftie\.info\/api\/resort\/(alpine|palisades)$/.test(url)) throw Error("unexpected provider");
-    const name=url.endsWith('/alpine')?"Summit Express":"Wa She Shu";
-    return Response.json({lifts:{timestamp:now,status:{[name]:"open"}}});
-  }
-  if (opts.headers.Authorization || opts.headers["X-API-Key"] || opts.credentials!=="omit") throw Error("credentials must remain private");
-  if (sourceMode==="unavailable") return new Response(null,{status:503});
-  if (sourceMode==="empty") return Response.json({resorts:{}});
-  const time=new Date(now-(sourceMode==="old"?900000:sourceMode==="older"?600000:60000)).toISOString();
-  const freshness={state:"live",sourceStale:sourceMode==="stale",lastSuccessAt:time};
-  const MountainAreas=[
-    {Name:"Palisades Peak",Lifts:[
-      {Id:595,Status:sourceMode==="older"?"Open":"Windy Conditions",WaitTime:0},
-      {Id:589,Status:"Closed"},{Id:-1,Status:"Open"}],Trails:[]},
-    {Name:"Summit Peak",Lifts:[
-      {Id:988,Status:"On Hold"},{Id:990,Status:"Open To Mid Station Only"},
-      {Id:996,Status:"Open"},{Id:989,Status:"Unrecognized"}],Trails:[]}
-  ];
-  return Response.json({resorts:{palisades:{destinationKey:"palisades",lifts:{freshness},
-    mtnPowderFetchedAt:time,mtnPowder:{MountainAreas,Report:"other content"}}}});
-};
-try {
-  await Promise.all([tick(),tick(),tick()]);
-  assert.equal(providerURLs.length,3);
-  assert.equal((await get()).alpine.lifts.status["Summit Express"],"open");
-  const backupNames=["https://liftie.info/api/resort/alpine","https://liftie.info/api/resort/palisades"];
-  assert.deepEqual(providerURLs.slice(1).sort(),backupNames);
-  now+=300000;
-  sourceMode="fresh";
-  await Promise.all([tick(),tick(),tick()]);
-  assert.deepEqual(providerURLs.slice(3),[primaryURL]);
-  const expected=[
-    [wa,"wind"],["l-kt-22","closed"],[summit,"hold"],["l-treeline-cirque","partial"],
-    ["l-roundhouse","open"],["l-alpine-bowl","unknown"]
-  ].map(([id,status])=>({id,status,observedAt:now-60000}));
-  const active=await get();
-  assert.deepEqual(active.snowyLifts,expected);
-  assert.equal(active.palisades,undefined);
-  assert.equal(active.alpine,undefined);
-  const cache=JSON.parse(existingCache().find(r=>r.provider==="snowy").payload);
-  assert.deepEqual(cache,expected);
-  assert.equal((await call('GET',1,null,'?date=2027-01-07')).snowyLifts,undefined);
-  assert.equal(providerURLs.length,4);
-
-  // An older successful response may not move a lift back to an old status.
-  now+=300000;
-  sourceMode="older";
-  await tick();
-  assert.deepEqual((await get()).snowyLifts,expected);
-  assert.equal(providerURLs.length,5);
-  now+=300000;
-  sourceMode="stale";
-  await tick();
-  assert.equal(providerURLs.length,8);
-  assert.deepEqual((await get()).snowyLifts,expected);
-  assert.equal((await get()).alpine,undefined);
-  now+=300000;
-  sourceMode="old";
-  await tick();
-  assert.equal(providerURLs.length,11);
-  const backup=await get();
-  assert.equal(backup.snowyLifts,undefined);
-  assert.equal(backup.alpine.lifts.timestamp,now);
-  assert.equal(backup.palisades.lifts.timestamp,now);
-  now+=300000;
-  sourceMode="empty";
-  await tick();
-  assert.equal(providerURLs.length,14);
-  assert.equal((await get()).snowyLifts,undefined);
-  console.log("PASS: Snowy Roads migration and slot claims, Alpine and Wa She Shu, fresh IDs, partial and wind states, fallback precedence, old reports and timestamp expiry");
-} finally {
-  globalThis.fetch=realFetch;
-}
 
 // Isolate the simulated Apple endpoint from the board test clock and network.
 const {execFileSync}=await import('node:child_process');

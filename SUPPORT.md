@@ -17,7 +17,8 @@ Yes. Open **Lifts** and choose Palisades or Alpine. Tap an Upper or Lower Mounta
 | Reporting · minutes so far | Time already spent by current participants in line. The number reporting is only a sample. Nobody knows the final wait yet. |
 | Line may be stopped | At least three participants and two thirds of those reporting showed little motion for a minute after progressing in line. This alone cannot confirm that a lift has stopped. |
 | Wait may be growing | The median elapsed minutes for people still waiting are already at least three minutes above the recent completed median. |
-| Ikon Estimate, Resort Estimate or Forecast | An outside estimate or model, rounded to five minutes. Values that round to zero appear as **&lt;5 min**. |
+| Icecoast | Lift operating status. Reports expire after 15 minutes. |
+| Snowlist Forecast | A modeled wait for a lift reported open, rounded to five minutes. Values that round to zero appear as **&lt;5 min**. |
 | Likely open | Several devices detected movement in line or uphill. Staff may be riding. Check the official report and signs before assuming public access. |
 
 A dash can mean too few reports, stale data or restricted access. Check [Palisades Tahoe](https://www.palisadestahoe.com/) and follow patrol instructions. KT Times is independent of the resort and Ikon Pass.

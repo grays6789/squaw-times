@@ -19,7 +19,7 @@ function refreshInfo(reset=false){
  $('.legend').innerHTML=mapping&&!state.open&&state.mapMode!=='runs'&&!noOpen?
    `<button data-act="sources" class="waitLegend" aria-label="Wait time colors and data sources"><b>MIN</b>${waitScale.map(([_,color,title])=>`<span><i style="background:${color}"></i>${title}</span>`).join('')}<span><i style="background:#607586"></i>—</span></button>`:
    traffic?`<span>Quiet</span><b class="spectrum"></b><span>Busy</span>`:state.tab==='day'&&state.track?`<span class="drawkey"></span> ${state.dayMode==='trails'?'Trails skied':'Lifts taken'}`:mapping&&state.mapMode!=='runs'?'':Object.entries(grades).filter(([k])=>state.layers[k]&&state.layers.trails).map(([k,v])=>`<span>${diff({level:k})}${v}</span>`).join('');
- $('#mapSources').innerHTML=!mapping||state.open?'':state.sample?'Sample day':getVisible().some(x=>reportFor(x.id)?.origin==='Snowy Roads')?sourceLinks('Snowy Roads')+(getVisible().some(x=>reports(x.id)?.forecast)?' · '+snowLink():''):'';
+ $('#mapSources').innerHTML=!mapping||state.open?'':state.sample?'Sample day':getVisible().some(x=>reportFor(x.id)?.origin==='Icecoast')?sourceLinks('Icecoast')+(getVisible().some(x=>reports(x.id)?.forecast)?' · '+snowLink():''):'';
  $('.topicons').innerHTML=focusLift?iconBtn('star:'+r.id,'star',state.fav.includes(r.id)?'Unsave lift':'Save lift',state.fav.includes(r.id)?'starred':''):iconBtn('layers','layers','Map layers');
  $('.regions').hidden=!!focusLift;
  $('#mapBack').hidden=!focusLift;
@@ -148,9 +148,9 @@ function runRows(runs){
  return [...names.values()].map(parts=>{
    const t=parts[0],split=parts.length>1;
    const content=`<span class="trailSymbol">${diff(t)}</span><span class="trailName"><strong>${esc(t.name)}</strong><small>${grades[t.level]} · ${split?parts.length+' sections':miles(t.lengthM)+' mi'}</small></span>`;
-   if(!split)return `<button class="runJump" data-act="pick:${t.id}">${content}${statusHtml(trailReport(t.id))}${ico('chevron-right',15)}</button>`;
+   if(!split)return `<button class="runJump" data-act="pick:${t.id}">${content}${ico('chevron-right',15)}</button>`;
    return `<details class="runParts"><summary class="runJump">${content}${ico('chevron-down',16)}</summary>${parts.map((r,i)=>
-     `<button class="runJump" data-act="pick:${r.id}"><span class="trailName">Section ${i+1} · ${miles(r.lengthM)} mi</span>${statusHtml(trailReport(r.id))}${ico('chevron-right',15)}</button>`
+     `<button class="runJump" data-act="pick:${r.id}"><span class="trailName">Section ${i+1} · ${miles(r.lengthM)} mi</span>${ico('chevron-right',15)}</button>`
    ).join('')}</details>`
  }).join('')
 }
@@ -180,7 +180,6 @@ function openSource(){
 }
 function layers(){
  const choices=state.tab==='map'?`<div class="chips viewChips">${[['open','Open lifts'],['lifts','All lifts'],['runs','Runs'],['all','Both']].map(([key,title])=>btn('mapMode:'+key,title,'',key===state.mapMode?'pick':'')).join('')}</div>
- ${currentRuns()?btn('runsReport','Run report','list','secondary wide'):''}
  <p>Zoom in for nearby runs. Darker orange and red lines mean longer waits. A gray line has no current wait. A dashed line indicates a restriction. ~ marks an estimate.</p>`:'';
  popup('layers','Map layers',choices+Object.entries({terrain:'Shaded terrain',labels:'Names and wait markers',lifts:'Lift lines',trails:'Run lines',...grades}).map(([k,v])=>check('layer-'+k,(grades[k]?diff({level:k}):'')+v,state.layers[k])).join('')+`<p>In Traffic, colors show how many passes were recorded on a run or area. Tap a bar to filter by hour.</p>${btn('dismiss','Done','','dark wide')}`)
 }
@@ -193,7 +192,7 @@ function launch(){
 }
 function privacy(){
  popup('privacy','Your location data',`<p>${external('https://github.com/grays6789/squaw-times/blob/main/PRIVACY.md','Privacy policy')} &nbsp; · &nbsp; ${external('https://github.com/grays6789/squaw-times/blob/main/SUPPORT.md','Contact support')}</p>
- <p>You can view community waits without recording or sharing. Full GPS routes and imported GPX files stay on this device. Only explicitly shared summaries leave it. Status and forecast checks contact Snowy Roads, Snowlist and, as a fallback, Liftie. They receive network information such as your IP address. We send them no GPS points or ski reports. Your map position is never shown to other skiers.</p>
+ <p>You can view community waits without recording or sharing. Full GPS routes and imported GPX files stay on this device. Only explicitly shared summaries leave it. Status and forecast checks contact the KT Times server for Icecoast reports and Snowlist for forecasts. They receive network information such as your IP address. We send them no GPS points or ski reports. Your map position is never shown to other skiers.</p>
  ${offline?'<p>Your recordings stay local. </p>':`<p>Aggregate waits and queue warnings can be public. If you opt in, lift reports contain a lift, duration, method, boarding time, queue progress and possible stops, distance traveled along the lift, altitude gain and quality. A queued report expires after 90 seconds, a ride signal after four minutes. Traffic reports include hourly pass counts, trail or area IDs and a random recording code. Both use a daily account code to avoid duplicates. These observations may still describe your movement.</p><p>After the Tahoe day ends, the next board request converts visits into totals and removes the daily records. Shared counts require three different skiers.</p>`}
  ${isTracking()&&!offline?`${check('toggleWait','Share GPS waits and lift activity for this session',shareWaits)}${check('toggleHits','Share pass counts for this session',shareHits)}<p>Turning sharing on includes earlier activity from this session.</p>`:''}
  ${nativeApp?btn('group',offline?'Community waits':'Manage test group','key-round','secondary wide'):''}

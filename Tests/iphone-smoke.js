@@ -13,13 +13,7 @@
   // Provider availability is diagnostic and separate from UI test results.
   window.addEventListener('squaw-lifts', event => {
     const data = event.detail || {};
-    const mapped = parseStatus(data);
     received = {
-      primary: !!data.snowy,
-      alpineMatches: Object.keys(mapped).filter(id => feat[id]?.side === 'Alpine').length,
-      waSheShu: mapped['l-wa-she-shu']?.status,
-      liftMatches: Object.keys(mapped).length,
-      reportRows: snowyReport(data, Date.now())?.runs.length || 0,
       forecastMatches: Object.keys(parseQueues(data.snowlist)).length
     };
   });

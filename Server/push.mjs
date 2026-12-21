@@ -6,20 +6,6 @@ const minute = 60_000, lifetime = 30*24*60*minute;
 const encoder = new TextEncoder();
 const hex = /^[a-f0-9]{64}$/;
 const validDevice = value => typeof value === "string" && /^(?:[0-9a-f]{2}){16,256}$/.test(value);
-const normalize = name => name.toLowerCase().replace(/[^a-z0-9]/g,"");
-const liftIDs = new Map(Object.keys(liftBounds).map(id => [normalize(id.slice(2)), id]));
-for (const [aliases,id] of [
-  [["kt22express"],"l-kt-22"], [["reddog"],"l-red-dog-express"],
-  [["funitel"],"l-gold-coast-funitel"], [["alpinebowlchair"],"l-alpine-bowl"],
-  [["summit","summit6","summitexpress","summitsixexpress"],"l-summit-six"],
-  [["basetobasegondolatoalpine"],"l-base-to-base-palisades"],
-  [["basetobasegondolatopalisades"],"l-base-to-base-alpine"],
-  [["fareast"],"l-far-east-express"], [["sherwood"],"l-sherwood-express"],
-  [["goldcoast"],"l-gold-coast-express"], [["shirleylake"],"l-shirley-lake-express"],
-  [["headwall"],"l-headwall-express"], [["siberia"],"l-siberia-express"],
-  [["bigblue"],"l-big-blue-express"]
-]) for (const name of aliases) liftIDs.set(name,id);
-
 function liftName(id) {
   return ({
     "l-kt-22":"KT-22", "l-summit-six":"Summit Express", "l-baileys-beach":"Bailey’s Beach",
@@ -101,7 +87,7 @@ async function authorization(cfg,now) {
 }
 
 // Reuse the server's time and license checks. No push is based on client status,
-// operating hours alone, manual timers, or the personal status.live feed.
+// operating hours alone or a forecast.
 export async function openingSnapshot(env,day,now) {
   const board=await (await addResortData(send({date:day}),env,now,day)).json();
   const reports=new Map();
@@ -113,14 +99,7 @@ export async function openingSnapshot(env,day,now) {
     const stopAt=Math.max(prev?.stopAt||0,waiting?at:0);
     reports.set(id,{status,at,waiting,open,stopAt});
   }
-  for (const side of ["palisades","alpine"]) {
-    const list=board[side]?.lifts;
-    for (const [name,status] of Object.entries(list?.status||{}))
-      record(liftIDs.get(normalize(name)),status,list.timestamp);
-  }
-  for (const row of board.icecoast||[]) record(liftIDs.get(normalize(row.name)),row.status,row.observedAt);
-  for (const row of board.snowyLifts||[]) record(row.id,row.status,row.observedAt);
-  for (const row of board.palisadesReport||[]) record(row.id,row.status,row.observedAt);
+  for (const row of board.icecoast||[]) record(globalThis.IceLifts.find(row.name,row.side),row.status,row.observedAt);
   return reports;
 }
 

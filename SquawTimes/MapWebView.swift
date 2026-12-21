@@ -13,24 +13,16 @@ private final class LiftEndpointDelegate: NSObject, URLSessionTaskDelegate {
     }
 }
 
-private enum LiftFeed: String, Sendable {
-    case snowy = "https://snowyroads.app/api/v2/resort?destination=palisades"
-    case snowlist = "https://snowlist.org/api/resorts/palisades-tahoe/queues"
-    case palisades = "https://liftie.info/api/resort/palisades"
-    case alpine = "https://liftie.info/api/resort/alpine"
-
-    func payload(using session: URLSession) async -> Data? {
-        guard let url = URL(string: rawValue) else { return nil }
+private enum ForecastFeed {
+    static func payload(using session: URLSession) async -> Data? {
+        guard let url = URL(string: "https://snowlist.org/api/resorts/palisades-tahoe/queues") else { return nil }
         var request = URLRequest(url: url)
         request.httpMethod = "GET"
         request.cachePolicy = .reloadIgnoringLocalCacheData
         request.httpShouldHandleCookies = false
-        // Request revalidation. A cached provider response can already be
-        // older than the app's validity window even on the first fetch.
-        if self == .snowy { request.setValue("no-cache", forHTTPHeaderField: "Cache-Control") }
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         request.setValue("KTTimes-iOS/1.0 (+https://github.com/grays6789/squaw-times)", forHTTPHeaderField: "User-Agent")
-        let limit = self == .snowlist ? 64 * 1024 : 512 * 1024
+        let limit = 64 * 1024
         do {
             let (bytes, response) = try await session.bytes(for: request)
             defer { bytes.task.cancel() }
@@ -42,11 +34,7 @@ private enum LiftFeed: String, Sendable {
                 guard !Task.isCancelled, data.count < limit else { return nil }
                 data.append(byte)
             }
-            switch self {
-            case .snowy: return MountainReport.filtered(data)
-            case .snowlist: return SnowlistReport.filtered(data)
-            case .palisades, .alpine: return data
-            }
+            return SnowlistReport.filtered(data)
         } catch {
             return nil
         }
@@ -101,39 +89,6 @@ private struct SnowlistReport: Codable {
     }
 }
 
-/// Decode and re-encode only these fields. The full response also includes unrelated
-/// sections such as webcams and weather, which never cross into the web view.
-private struct MountainReport: Codable {
-    struct Lift: Codable { let Id: Int; let Status: String }
-    struct Trail: Codable { let Name: String; let Status: String }
-    struct Area: Codable { let Name: String; let Lifts: [Lift]; let Trails: [Trail] }
-    struct Powder: Codable { let MountainAreas: [Area] }
-    struct Freshness: Codable { let state: String; let lastSuccessAt: String; let sourceStale: Bool }
-    struct Lifts: Codable { let freshness: Freshness }
-    struct Resort: Codable {
-        let destinationKey: String
-        let mtnPowderFetchedAt: String
-        let mtnPowder: Powder
-        let lifts: Lifts
-    }
-    struct Resorts: Codable { let palisades: Resort }
-    let resorts: Resorts
-
-    static func filtered(_ data: Data, now: Date = Date()) -> Data? {
-        guard let report = try? JSONDecoder().decode(Self.self, from: data) else { return nil }
-        let source = report.resorts.palisades
-        let state = source.lifts.freshness
-        let areas = source.mtnPowder.MountainAreas
-        guard source.destinationKey == "palisades", state.state == "live", !state.sourceStale,
-              freshObservation(state.lastSuccessAt, now: now),
-              freshObservation(source.mtnPowderFetchedAt, now: now),
-              areas.count <= 50, areas.contains(where: { !$0.Lifts.isEmpty }),
-              areas.allSatisfy({ $0.Lifts.count <= 100 && $0.Trails.count <= 500 })
-        else { return nil }
-        return try? JSONEncoder().encode(report)
-    }
-}
-
 struct MapWebView: UIViewRepresentable {
     let recorder: Recorder
     let index: URL
@@ -184,10 +139,7 @@ struct MapWebView: UIViewRepresentable {
         private var sessionID: UUID?
         private var cursor = 0
         private var flushing = false
-        private var lookupID: UUID?
-        private var fallbackStarted = false
-        private var lookups: [LiftFeed: Task<Void, Never>] = [:]
-        private var replies: [String: Any] = [:]
+        private var forecastTask: Task<Void, Never>?
         private static let liftSession: URLSession = {
             let config = URLSessionConfiguration.ephemeral
             config.httpShouldSetCookies = false
@@ -290,87 +242,22 @@ struct MapWebView: UIViewRepresentable {
             }
         }
 
-        // The caller supplies no URLs, headers or payload. Reserve eight seconds for
-        // the concurrent fallback and two seconds for delivery to the page.
+        // The app only asks Snowlist for forecasts. Icecoast credentials stay on the Worker.
         private func requestLifts() {
-            guard lookupID == nil else { return }
-            let id = UUID()
-            lookupID = id
-            let start = DispatchTime.now()
-            fetch(.snowy, id: id)
-            fetch(.snowlist, id: id)
-            DispatchQueue.main.asyncAfter(deadline: start + 5) { [weak self] in
-                guard let self, self.lookupID == id,
-                      let queued = self.lookups.removeValue(forKey: .snowlist) else { return }
-                queued.cancel()
-                if self.lookups.isEmpty { self.finishLifts(id) }
-            }
-            DispatchQueue.main.asyncAfter(deadline: start + 6) { [weak self] in
-                self?.beginLiftie(id)
-            }
-            DispatchQueue.main.asyncAfter(deadline: start + 14) { [weak self] in
-                self?.finishLifts(id)
-            }
-        }
-
-        private func beginLiftie(_ id: UUID) {
-            // Race a slow primary against the fallback. The six-second
-            // deadline should never discard a valid report arriving later.
-            guard lookupID == id, lookups[.snowy] != nil, !fallbackStarted else { return }
-            fallbackStarted = true
-            fetch(.palisades, id: id)
-            fetch(.alpine, id: id)
-        }
-
-        private func fetch(_ feed: LiftFeed, id: UUID) {
+            guard forecastTask == nil else { return }
             let session = Self.liftSession
-            lookups[feed] = Task<Void, Never> { @MainActor [weak self] in
-                let payload = await feed.payload(using: session)
-                guard !Task.isCancelled else { return }
-                self?.accept(payload, from: feed, id: id)
+            forecastTask = Task<Void, Never> { @MainActor [weak self] in
+                let payload = await ForecastFeed.payload(using: session)
+                guard !Task.isCancelled, let self else { return }
+                self.forecastTask = nil
+                let report = payload.flatMap { try? JSONSerialization.jsonObject(with: $0) }
+                self.emit("squaw-lifts", detail: ["snowlist": report ?? NSNull()])
             }
-        }
-
-        private func accept(_ payload: Data?, from feed: LiftFeed, id: UUID) {
-            guard lookupID == id, lookups[feed] != nil else { return }
-            let report = payload.flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: Any]
-            switch feed {
-            case .snowy:
-                if let report {
-                    replies["snowy"] = report
-                    for source in [LiftFeed.palisades, .alpine] {
-                        lookups.removeValue(forKey: source)?.cancel()
-                        replies.removeValue(forKey: source == .palisades ? "palisades" : "alpine")
-                    }
-                } else {
-                    beginLiftie(id)
-                }
-            case .snowlist:
-                if let report { replies["snowlist"] = report }
-            case .palisades, .alpine:
-                if let report { replies[feed == .palisades ? "palisades" : "alpine"] = report }
-            }
-            lookups.removeValue(forKey: feed)
-            if lookups.isEmpty { finishLifts(id) }
-        }
-
-        private func finishLifts(_ id: UUID) {
-            guard lookupID == id else { return }
-            var reports = replies
-            if reports["snowy"] == nil {
-                reports["palisades"] = replies["palisades"] ?? NSNull()
-                reports["alpine"] = replies["alpine"] ?? NSNull()
-            }
-            cancelLifts()
-            emit("squaw-lifts", detail: reports)
         }
 
         func cancelLifts() {
-            lookupID = nil
-            fallbackStarted = false
-            lookups.values.forEach { $0.cancel() }
-            lookups.removeAll()
-            replies.removeAll()
+            forecastTask?.cancel()
+            forecastTask = nil
         }
 
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {

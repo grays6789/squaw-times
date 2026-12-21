@@ -21,7 +21,7 @@ This feature needs a deployed [group Worker](README.md), an Apple Developer team
 
 ## When an alert qualifies
 
-The Worker checks fresh, group-wide ascent summaries against its own cached lift reports during the winter checking window. The resort feed takes precedence, followed by Snowy Roads, Icecoast and Liftie. A current open or partially open report suppresses alerts. Wind conditions alone, schedule defaults, unknown status and expired data do not establish a closure.
+The Worker checks fresh, group-wide ascent summaries against its own cached lift reports during the winter checking window. Only Icecoast supplies operating status. A current open report suppresses movement-based alerts. Wind conditions alone, schedule defaults, unknown status and expired data do not establish a closure.
 
 A fresh status change from closed, held, delayed or scheduled to open can send “Headwall has opened!” A still non-open report can trigger “Headwall likely open” after either five distinct queued skiers restart toward the same loader within one minute or three verified uphill riders appear in four minutes. All qualifying movements must postdate the report. Staff rides and queue reorganizations can look like loading. Follow signs, patrol and operators.
 
