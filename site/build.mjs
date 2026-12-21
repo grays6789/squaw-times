@@ -121,7 +121,15 @@ ${body}
 <p>KT Times is an independent app. It is not affiliated with or endorsed by Palisades Tahoe, Alterra or Ikon Pass. Always check official reports, signs and ski patrol.</p>
 <nav aria-label="Footer"><a href="/support/">Support</a><a href="/privacy/">Privacy policy</a><a href="mailto:${SUPPORT_EMAIL}">${SUPPORT_EMAIL}</a></nav>
 </div></footer>
-</body>
+${path === '/' ? `<script>
+// People who ask their device for less motion get the still image, with the video a tap away.
+(function () {
+  var v = document.querySelector('.show video');
+  if (!v || !window.matchMedia || !matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  v.removeAttribute('autoplay'); v.pause(); v.controls = true;
+})();
+</script>
+` : ''}</body>
 </html>
 `;
 }
@@ -155,8 +163,8 @@ function home() {
 <div class="cta">${storeButton()}</div>
 <p class="web">Not on your phone? <a href="/lifts/">See today's lifts in your browser</a>.</p>
 </div>
-<img class="phone" src="/assets/hero.jpg" width="1264" height="933" alt="The KT Times lift list: Siberia Express 3 minutes, Shirley Lake Express 5, Headwall Express 12, KT-22 24 and Gold Coast Funitel 9." fetchpriority="high">
 </div></section>
+<section class="show"><video src="/assets/showcase.mp4" poster="/assets/showcase.jpg" autoplay muted loop playsinline preload="auto" width="1920" height="1080" aria-label="KT Times in action: live lift waits, lift details and the offline trail map for Palisades and Alpine"></video></section>
 <section class="what"><div class="wrap">
 <h2>What's in it</h2>
 <dl>
