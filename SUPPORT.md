@@ -58,7 +58,7 @@ In **Traffic**, use **Find run** or tap a trail. Choose **Areas** to select a 15
 
 ## Sharing and alerts
 
-If your group has a server, open **Community waits** at the bottom of **Lifts**. Enter the organizer’s address and tap **View waits only** to see available public reports. To contribute, connect with your personal invitation and choose what to share in recording setup. Joining alone doesn’t share your day.
+The app joins the KT Times community board on its own the first time you open it. You don’t need an invitation. Joining alone doesn’t share your day. Choose what to share in recording setup.
 
 To change sharing during a recording, open **Lifts → Privacy**. Enabling sharing can include earlier activity from that session. Open the bell in **Lifts** to manage in-app alerts and, for connected groups, iPhone notifications.
 

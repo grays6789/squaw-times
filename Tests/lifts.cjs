@@ -569,6 +569,7 @@ test('Joining now takes priority, retains the actual wait and expires back to me
    assert.equal(run("raw.lifts[id].prediction="+JSON.stringify(bad)+";betaCleanBoard(raw,today()).lifts[id].prediction"),undefined);
  }
 });
+// The ski day chooser links to the same My Day replay so App Review can find it.
 test('the only sample content is the My Day replay',()=>{
  const dir=path.resolve(__dirname,'../Web');
  for(const name of fs.readdirSync(dir)){
@@ -576,7 +577,8 @@ test('the only sample content is the My Day replay',()=>{
    if(!/\.(js|html)$/.test(name))continue;
    const source=fs.readFileSync(path.join(dir,name),'utf8');
    assert.doesNotMatch(source,/state\.sample|sampleTrack|fakeBoard|alertDemo/i);
-   if(name!=='day.js')assert.doesNotMatch(source,/try sample|sample day/i);
+   if(!['day.js','app.js'].includes(name))assert.doesNotMatch(source,/try sample|sample day/i);
+   if(name==='app.js')assert.equal((source.match(/sample day/ig)||[]).length,1);
    if(!['record.js','day-preview.js'].includes(name))assert.doesNotMatch(source,/samplePoints/);
  }
 });
