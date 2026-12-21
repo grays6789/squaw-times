@@ -62,6 +62,11 @@ jobs:
             archive
           # The archive is left unsigned; the export step signs it with Apple's
           # cloud-managed distribution certificate, so no registered device is needed.
+          # Carry the app's entitlements (push notifications) into the archive so the
+          # cloud-signed export keeps them. A local-only signature is enough for that.
+          app="$RUNNER_TEMP/KTTimes.xcarchive/Products/Applications/SquawTimes.app"
+          codesign --force --sign - --entitlements SquawTimes/SquawTimes.entitlements "$app"
+          codesign -d --entitlements - "$app"
 
       - name: Upload to App Store Connect
         run: |
@@ -91,7 +96,10 @@ jobs:
           echo "Signed $ipa"
           mkdir -p "$RUNNER_TEMP/check" && unzip -q "$ipa" -d "$RUNNER_TEMP/check"
           echo "Entitlements in the signed app:"
-          codesign -d --entitlements - "$RUNNER_TEMP"/check/Payload/*.app || true
+          codesign -d --entitlements - "$RUNNER_TEMP"/check/Payload/*.app
+          if ! codesign -d --entitlements - "$RUNNER_TEMP"/check/Payload/*.app 2>/dev/null | grep -q aps-environment; then
+            echo "::warning::The signed app has no push notification entitlement. Check that Push Notifications is enabled for design.tigertail.kttimes in the Apple Developer account."
+          fi
           mkdir -p ~/.appstoreconnect/private_keys
           cp "$RUNNER_TEMP/asc/AuthKey_${ASC_KEY_ID}.p8" ~/.appstoreconnect/private_keys/
           xcrun altool --upload-app -f "$ipa" -t ios --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID"
