@@ -57,16 +57,11 @@ jobs:
             -archivePath "$RUNNER_TEMP/KTTimes.xcarchive" \
             -derivedDataPath "$RUNNER_TEMP/Derived" \
             DEVELOPMENT_TEAM="$APPLE_TEAM_ID" \
-            CODE_SIGN_STYLE=Manual \
-            CODE_SIGN_IDENTITY=- \
-            PROVISIONING_PROFILE_SPECIFIER= \
-            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
             CURRENT_PROJECT_VERSION="$build_number" \
             archive
-          # The archive is signed locally only; the export step below re-signs it with
-          # Apple's cloud-managed distribution certificate, so no registered device is needed.
-          echo "Entitlements in the archive:"
-          codesign -d --entitlements - "$RUNNER_TEMP/KTTimes.xcarchive/Products/Applications/SquawTimes.app" || true
+          # The archive is left unsigned; the export step signs it with Apple's
+          # cloud-managed distribution certificate, so no registered device is needed.
 
       - name: Upload to App Store Connect
         run: |
@@ -76,7 +71,7 @@ jobs:
           <plist version="1.0">
           <dict>
             <key>method</key><string>app-store-connect</string>
-            <key>destination</key><string>upload</string>
+            <key>destination</key><string>export</string>
             <key>signingStyle</key><string>automatic</string>
             <key>teamID</key><string>${APPLE_TEAM_ID}</string>
             <key>uploadSymbols</key><true/>
@@ -92,8 +87,15 @@ jobs:
             -authenticationKeyPath "$RUNNER_TEMP/asc/AuthKey_${ASC_KEY_ID}.p8" \
             -authenticationKeyID "$ASC_KEY_ID" \
             -authenticationKeyIssuerID "$ASC_ISSUER_ID"
-          echo "Entitlements in the uploaded app:"
-          codesign -d --entitlements - "$RUNNER_TEMP/export/SquawTimes.ipa" 2>/dev/null || true
+          ipa=$(ls "$RUNNER_TEMP"/export/*.ipa)
+          echo "Signed $ipa"
+          mkdir -p "$RUNNER_TEMP/check" && unzip -q "$ipa" -d "$RUNNER_TEMP/check"
+          echo "Entitlements in the signed app:"
+          codesign -d --entitlements - "$RUNNER_TEMP"/check/Payload/*.app || true
+          mkdir -p ~/.appstoreconnect/private_keys
+          cp "$RUNNER_TEMP/asc/AuthKey_${ASC_KEY_ID}.p8" ~/.appstoreconnect/private_keys/
+          xcrun altool --upload-app -f "$ipa" -t ios --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID"
+          rm -rf ~/.appstoreconnect/private_keys
           echo "Uploaded. The build appears in App Store Connect → TestFlight after Apple finishes processing (usually 5–30 minutes)."
 
       - name: Remove API key
