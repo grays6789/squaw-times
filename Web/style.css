@@ -536,3 +536,6 @@ header .brand img{border-radius:23%;outline:1px solid #ffffff3b}header .brand i{
 .dayHead .runsNav{margin-top:9px}
 .dayHead+.pad{padding-top:12px}
 @media(max-width:375px){.dayHead h1{font-size:21px}.dayHead+.pad .stats.trip b{font-size:24px}}
+.appstore{display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;font-size:14px;font-weight:700;white-space:nowrap}
+.appBanner{display:flex;align-items:center;justify-content:space-between;gap:14px;margin:14px var(--g) 4px;padding:14px 16px;border-radius:12px;background:#edf4f8;color:#294457}
+.appBanner strong{display:block;font-size:14px;letter-spacing:-.2px}.appBanner small{margin-top:2px}.appBanner .appstore{min-height:40px;padding:8px 14px;flex:none}

@@ -36,6 +36,7 @@ img{max-width:100%;height:auto;display:block}
 .store b{font-size:21px;letter-spacing:-.3px}
 .store[aria-disabled=true]{cursor:default}
 .cta p{margin:0;font-size:14px;color:#9fb3c1}
+.web{margin:22px 0 0;font-size:15px;color:#9fb3c1}.web a{color:#ffb38a}
 .phone{width:100%;border-radius:14px 14px 0 0}
 
 .what{padding:64px 0 56px}

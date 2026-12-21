@@ -1,0 +1,15 @@
+// The kttimes.app website: static files only, no Worker code.
+// Built by `node site/build.mjs` into _site/ and deployed by .github/workflows/website.yml.
+// Attach kttimes.app under Workers & Pages → kttimes-site → Settings → Domains & Routes.
+{
+  "name": "kttimes-site",
+  "compatibility_date": "2026-06-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "observability": { "enabled": false },
+  "assets": {
+    "directory": "../_site",
+    "html_handling": "auto-trailing-slash",
+    "not_found_handling": "404-page"
+  }
+}

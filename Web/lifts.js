@@ -59,6 +59,7 @@ function liftList(){
     ${sample||archived?btn('live','Today','calendar-days','stripBtn'):officialLink()}
     ${!sample&&!archived?iconBtn('refresh','refresh-cw','Refresh lift status',resortPending?'loading':''):''}
   </div>
+  ${webEdition?`<div class="appBanner"><span><strong>Time your own waits and record your day</strong><small>Those are in the KT Times iPhone app.</small></span>${appStoreLink('dark appstore',appStoreURL?'App Store':'Coming soon')}</div>`:''}
   <div class="rows grouped">${subs||`<div class="empty">${ico(state.sort==='saved'?'star':'chair',28)}<strong>${noItems}</strong><p>${state.sort==='saved'?'Tap a star to add a favorite.':'Check the mountain report for current access.'}</p>${btn('sort:popular','All lifts')}</div>`}</div>
   <div class="feedFoot">${sources.length?'Lift status via '+sources.join(' · '):''}${forecast?`<div>Forecasts by ${snowLink()} · ${weatherCredit()}</div>`:''}</div>
   <div class="homeEnd">${sample?btn('live','Back to today','calendar-days','bare'):btn('sources','Data sources','info','bare')}${officialLink()}${nativeApp?btn('group',offline?'Community waits':'My group','key-round','bare'):''}${btn('privacy','Privacy','lock-keyhole','bare')}</div></div>`

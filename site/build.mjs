@@ -5,7 +5,7 @@
 //   node site/build.mjs            # writes _site/
 //   node site/build.mjs --out dir  # writes somewhere else
 
-import { readFileSync, writeFileSync, mkdirSync, cpSync, rmSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, cpSync, rmSync, readdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -79,6 +79,7 @@ export function markdown(md) {
 
 const nav = current => [
   ['/', 'Home', 'hide-s'],
+  ['/lifts/', 'Lifts', ''],
   ['/support/', 'Support', ''],
   ['/privacy/', 'Privacy', ''],
 ].map(([href, label, cls]) =>
@@ -152,6 +153,7 @@ function home() {
 <h1>Know the line <em>before you ride.</em></h1>
 <p class="lede">Lift waits for Palisades and Alpine, timed by the phones of people actually standing in line. Check KT&#8209;22 before you ski down to it.</p>
 <div class="cta">${storeButton()}</div>
+<p class="web">Not on your phone? <a href="/lifts/">See today's lifts in your browser</a>.</p>
 </div>
 <img class="phone" src="/assets/hero.jpg" width="1264" height="933" alt="The KT Times lift list: Siberia Express 3 minutes, Shirley Lake Express 5, Headwall Express 12, KT-22 24 and Gold Coast Funitel 9." fetchpriority="high">
 </div></section>
@@ -183,13 +185,29 @@ ${markdown(md)}
   });
 }
 
+// The web edition at /lifts/ runs the app's own Web/ code with recording,
+// My day and traffic switched off (see webEdition in Web/board.js).
+function webEdition(out) {
+  const dir = join(out, 'lifts');
+  mkdirSync(dir);
+  for (const file of readdirSync(join(root, 'Web'))) {
+    if (file === 'index.html' || !/\.(js|css|json|jpg|svg|woff|txt)$/.test(file)) continue;
+    cpSync(join(root, 'Web', file), join(dir, file));
+  }
+  const config = JSON.stringify({ appStore: APP_STORE_URL });
+  const html = readFileSync(join(root, 'Web', 'index.html'), 'utf8')
+    .replace('<title>KT Times</title>', `<title>Lifts · KT Times</title><meta name="description" content="Lift status, waits and the trail map for Palisades Tahoe and Alpine."><link rel="canonical" href="https://${DOMAIN}/lifts/"><link rel="icon" href="/assets/logo.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">`)
+    .replace('<script src="boot.js">', `<script>window.KTTimesWeb=${config}</script><script src="boot.js">`);
+  if (!html.includes('window.KTTimesWeb')) throw new Error('Web/index.html changed: could not add the web edition flag.');
+  writeFileSync(join(dir, 'index.html'), html);
+}
+
 export function build(out = join(root, '_site')) {
   rmSync(out, { recursive: true, force: true });
   mkdirSync(out, { recursive: true });
   cpSync(join(here, 'assets'), join(out, 'assets'), { recursive: true });
-  writeFileSync(join(out, 'CNAME'), DOMAIN + '\n');
-  writeFileSync(join(out, '.nojekyll'), '');
   writeFileSync(join(out, 'index.html'), home());
+  webEdition(out);
   mkdirSync(join(out, 'privacy'));
   writeFileSync(join(out, 'privacy', 'index.html'), doc('PRIVACY.md', '/privacy/', 'Privacy policy · KT Times',
     'How KT Times handles your location, recordings and shared lift waits.'));

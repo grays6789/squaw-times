@@ -1,5 +1,6 @@
 async function act(action){
  let [k,v]=action.split(':');
+ if(webEdition&&(['record','start','import','sampleTrack','history','trafficHere','alerts','alertDemo','pushToggle','group','chooseDate'].includes(k)||k==='tab'&&(v==='traffic'||v==='day')))return appPrompt();
  switch(k){
   case 'dismiss':return hideModal();
   case 'home':return go('lifts');

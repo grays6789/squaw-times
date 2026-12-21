@@ -1,7 +1,9 @@
 
 'use strict';
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)], nativeApp=window.SquawNative, isFile=location.protocol==='file:', asset=window.resourcePath;
-let offline=!!nativeApp||isFile;
+// The kttimes.app web edition shows lifts and the map only. Recording, My day and traffic stay in the iPhone app.
+const webEdition=!nativeApp&&!!window.KTTimesWeb, appStoreURL=webEdition&&/^https:\/\/apps\.apple\.com\//.test(window.KTTimesWeb.appStore||'')?window.KTTimesWeb.appStore:'';
+let offline=!!nativeApp||isFile||webEdition;
 const allFeatures=[...mountain.lifts,...mountain.trails], feat=Object.fromEntries(allFeatures.map(f=>[f.id,f]));
 const small=()=>matchMedia('(max-width: 780px)').matches;
 const read=(name,fallback)=>{try{return JSON.parse(localStorage.getItem('st2-'+name))??fallback}catch{return fallback}}, write=(name,data)=>{try{localStorage.setItem('st2-'+name,JSON.stringify(data));return true}catch{return false}};
