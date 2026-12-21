@@ -553,7 +553,7 @@ header .brand img{border-radius:23%;outline:1px solid #ffffff3b}header .brand i{
 .tourArt svg{display:block}
 .tourCopy{padding:clamp(20px,4dvh,40px) var(--pad) 24px;flex:1}
 .tourDots{display:flex;gap:6px;margin-bottom:clamp(14px,2.8dvh,30px)}
-.tourDots i{width:7px;height:7px;border-radius:5px;background:#627b8c}
+.tourDots i{width:7px;height:7px;border-radius:5px;background:#627b8c;transition:width .45s cubic-bezier(.22,1,.36,1),background-color .45s}
 .tourDots .active{width:26px;background:#ff7933}
 #tourTitle{font:700 clamp(34px,10.6vw,54px)/1.07 Cond,sans-serif;letter-spacing:-.7px;text-transform:uppercase;outline:none}
 #tourBody{margin-top:12px;line-height:1.48;font-size:clamp(15px,4.2vw,18px);color:#e1ebf3;letter-spacing:-.16px}
@@ -562,6 +562,35 @@ header .brand img{border-radius:23%;outline:1px solid #ffffff3b}header .brand i{
 .tourActions button:last-child{flex:1;background:#ff853e;color:#0c2435}
 .tourActions [data-tour=back]{width:54px;border:1px solid #567283}
 #welcome button:focus-visible{outline-color:white}
+/* Slide motion: art eases in with a slow pan, lines draw, labels pop, copy follows the swipe direction. */
+#welcome[open]{animation:tourOpen .45s cubic-bezier(.22,1,.36,1) both}
+#welcome.closing{animation:tourClose .25s ease-in both}
+.tourScene{position:absolute;inset:0;animation:tourScene .6s cubic-bezier(.22,1,.36,1) both}
+.tourPan{animation:tourPan 14s ease-in-out infinite alternate;transform-box:fill-box;transform-origin:center}
+.tourDraw{stroke-dasharray:1;stroke-dashoffset:1;animation:tourDraw .9s cubic-bezier(.65,0,.35,1) forwards}
+.tourFade{opacity:0;animation:tourFadeIn .6s ease-out forwards}
+.tourPop{transform-box:fill-box;transform-origin:center;opacity:0;animation:tourPop .5s cubic-bezier(.34,1.56,.64,1) forwards}
+.tourGlide{animation:tourGlide 5s ease-in-out infinite alternate}.tourGlide.slow{animation-duration:6.5s;animation-delay:-2s}
+.tourText>*{animation:tourText .55s cubic-bezier(.22,1,.36,1) both}.tourText p{animation-delay:.07s}
+.tourActions button:last-child{transition:transform .15s,background-color .2s}.tourActions button:active{transform:scale(.97)}
+.tourCard{position:absolute;left:50%;bottom:14px;translate:-50% 0;display:grid;grid-template-columns:auto 1fr auto;align-items:center;column-gap:10px;width:min(330px,86%);padding:11px 14px;border-radius:16px;background:#ffffffee;color:#122b3d;box-shadow:0 10px 30px #0c243540;backdrop-filter:blur(8px)}
+.tourCard b{font-size:17px;letter-spacing:-.3px}.tourCard strong{font:700 34px/1 Cond,sans-serif;color:#c2410c;grid-row:span 2}.tourCard small{font:600 14px Body;margin-left:2px}
+.tourCard em{grid-column:1/3;font-style:normal;font-size:12.5px;color:#4b6273}
+.tourLive{display:flex;align-items:center;gap:5px;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;color:#15803d}
+.tourLive i{width:8px;height:8px;border-radius:50%;background:#16a34a;animation:tourPulse 1.8s ease-out infinite}
+.tourRise{animation:tourRise .7s cubic-bezier(.22,1,.36,1) 1.15s both}
+@keyframes tourOpen{from{opacity:0}}
+@keyframes tourClose{to{opacity:0;transform:scale(.98)}}
+@keyframes tourScene{from{opacity:0;transform:translateX(calc(var(--from,28px)*1.6)) scale(1.04)}}
+@keyframes tourText{from{opacity:0;transform:translateX(var(--from,28px))}}
+@keyframes tourPan{from{transform:scale(1)}to{transform:scale(1.07) translate(-1.5%,-1%)}}
+@keyframes tourDraw{to{stroke-dashoffset:0}}
+@keyframes tourFadeIn{to{opacity:1}}
+@keyframes tourPop{from{opacity:0;transform:scale(.6)}to{opacity:1;transform:scale(1)}}
+@keyframes tourGlide{to{transform:translate(14px,-5px)}}
+@keyframes tourRise{from{opacity:0;transform:translateY(18px)}}
+@keyframes tourPulse{0%{box-shadow:0 0 0 0 #16a34a88}100%{box-shadow:0 0 0 9px #16a34a00}}
+@media(prefers-reduced-motion:reduce){#welcome,#welcome *{animation:none!important;transition:none!important}.tourDraw{stroke-dashoffset:0}.tourFade,.tourPop{opacity:1}}
 @media(max-height:700px){
  .tourFrame{padding-bottom:calc(12px + var(--safe))}
  .tourArt{height:clamp(160px,35dvh,247px)}

@@ -18,7 +18,7 @@
     <key>UISupportedInterfaceOrientations</key>
     <array><string>UIInterfaceOrientationPortrait</string></array>
     <key>NSLocationWhenInUseUsageDescription</key>
-    <string>Record runs, speed, elevation and lift waits on this iPhone while the screen is locked. Optional sharing sends lift waits, queue and uphill activity, or trail and area visits by hour. Pause or finish to stop GPS.</string>
+    <string>Record runs, speed, elevation and lift waits on this iPhone while the screen is locked. Unless you turn it off before starting, KT Times anonymously shares lift waits, queue and lift activity, and hourly trail visits with the community board. Pause or finish to stop GPS.</string>
     <key>UIBackgroundModes</key>
     <array><string>location</string></array>
 </dict>

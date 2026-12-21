@@ -2,19 +2,19 @@
 
 Effective December 21, 2026 · [Contact support](mailto:Grayson@tigertail.design) · [Support](SUPPORT.md)
 
-KT Times is an independent ski tracker for Palisades Tahoe and Alpine. **You can view available lift waits without giving the app your location or sharing a recording.** Recording, sharing lift activity, sharing pass counts and enabling notifications are separate choices.
+KT Times is an independent ski tracker for Palisades Tahoe and Alpine. **You can view available lift waits without giving the app your location or sharing a recording.** Recording and enabling notifications are separate choices. When you record, sharing anonymous lift waits and pass counts is on by default, and you can turn either off before you start or at any time.
 
 ## Location and recording
 
-The iPhone welcome tour uses the map bundled with the app. It doesn’t start GPS, opt you into sharing or turn on notifications. The app remembers on your device when you finish or skip the tour.
+The iPhone welcome tour uses the map bundled with the app. It doesn’t start GPS, share anything or turn on notifications. You can replay it from **Map info** or **Privacy**. The app remembers on your device when you finish or skip the tour.
 
 **Record a day** opens setup. When you tap **Start GPS**, or start recording in **GPS controls & archive**, the same iPhone recorder uses precise location, timestamps, altitude, speed and GPS accuracy to identify runs, lifts and possible waits. Recording can continue when the app is in the background or your screen is locked. Pause or finish to stop recording. You can change location permission in iPhone Settings.
 
 The app keeps your GPS track and imported GPX data locally. **My day** and the iPhone recorder archive can each hold a copy. Community reports do not contain your raw GPS track. GPX files you export can include precise locations and timestamps. Device backups and exported copies are managed separately from the app.
 
-## Optional sharing
+## Sharing
 
-Sharing is off by default. Joining a ski group doesn’t share your history. You can choose which summaries to contribute during setup or change them in **Lifts → Privacy**. Turning sharing on partway through a recording may include earlier activity from that session. You can also contribute eligible summaries from a saved recording for today.
+Nothing is shared unless you record. **When you tap Start GPS, sharing GPS waits and lift activity and sharing hourly pass counts are both on by default.** The setup screen says so above the Start GPS button and has a checkbox for each, so you can turn either off before you start. You can also change them during a recording in **Lifts → Privacy**, or withdraw today’s reports there. Joining a ski group or the community board doesn’t share your history. Turning sharing on partway through a recording may include earlier activity from that session. You can also contribute eligible summaries from a saved recording for today.
 
 - **GPS waits and lift activity.** Your group server can receive a lift identifier, timing, seconds waited, measurement method and quality, possible stops, progress in line and summaries of distance, elevation gain and duration on a lift. These reports help estimate waits and detect changes in queues and lift activity. If enabled, queue reports can continue in the background while you record.
 - **Pass counts.** Your group server receives trail or 150 m area identifiers, the Tahoe date and hour, pass counts and a random recording identifier. This lets the service count repeat descents without counting a retry twice.
