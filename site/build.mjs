@@ -135,46 +135,32 @@ function storeButton() {
 }
 
 const features = [
-  ['01', 'Live lift waits', 'See the current line at every Palisades and Alpine lift, measured by skiers’ phones on the mountain rather than guessed.'],
-  ['02', 'Lift status at a glance', 'Open, on hold or closed for every chair, gondola and the Tram, with the time of each report so you know how fresh it is.'],
-  ['03', 'Offline trail map', 'Lifts, runs and terrain are built in, so the map works where cell service doesn’t. Tap a lift to see the runs that start at the top.'],
-  ['04', 'Record your day', 'Track every lift ride and descent with GPS, then replay the day on the map. Your route stays on your phone.'],
-  ['05', 'Know when it opens', 'Optional alerts when a lift opens, or when skiers start riding a lift that hasn’t been reported open yet.'],
-  ['06', 'Private by design', 'You can see waits without sharing your location. Contributing waits is off until you turn it on, and raw GPS never leaves the phone.'],
+  ['Lift waits', 'When people using the app ride a chair, it times how long they stood in line. Once three people have come through the same lift in the last 15 minutes, you get a number. A blank means not enough people yet, not a short line.'],
+  ['Lift status', 'Which lifts are running or on hold, and how old the report is. Anything older than 15 minutes gets dropped instead of left on screen.'],
+  ['The map', 'Lifts and trails for both sides are stored on the phone, so the map still works with one bar at the top of Siberia.'],
+  ['Your day', 'Record with GPS and see every chair and run afterwards, or replay it on the map. The track stays on your phone, and you can export it as GPX.'],
+  ['Alerts', 'Get a notification when a lift opens, so you are not refreshing the mountain report from the Gold Coast deck.'],
 ];
 
 function home() {
   return page({
     path: '/',
-    title: 'KT Times · Live lift lines for Palisades Tahoe',
-    description: 'Know the line before you ride. Live lift waits, lift status and an offline trail map for Palisades Tahoe and Alpine, on iPhone.',
-    body: `<section class="hero">
-<div class="wrap">
-<p class="eyebrow">Live lift lines · Palisades Tahoe</p>
+    title: 'KT Times · Lift waits for Palisades Tahoe',
+    description: 'Lift waits, lift status and an offline trail map for Palisades Tahoe and Alpine, on iPhone.',
+    body: `<section class="hero"><div class="wrap">
+<div class="pitch">
 <h1>Know the line <em>before you ride.</em></h1>
-<p class="lede">KT Times shows real lift waits, lift status and an offline trail map for Palisades and Alpine, so you spend the day skiing instead of standing in line.</p>
+<p class="lede">Lift waits for Palisades and Alpine, timed by the phones of people actually standing in line. Check KT&#8209;22 before you ski down to it.</p>
 <div class="cta">${storeButton()}</div>
 </div>
-<div class="shot"><img src="/assets/hero.jpg" width="2400" height="763" alt="The KT Times lift list showing Palisades lifts with live waits: Siberia Express 3 minutes, Shirley Lake Express 5, Headwall Express 12 and KT-22 24 minutes." fetchpriority="high"></div>
-</section>
-<section class="features"><div class="wrap">
-<h2>Everything you check on the chair, in one app.</h2>
-<p class="intro">Made for both sides of the mountain, from the Tram to Base to Base.</p>
-<div class="grid">
-${features.map(([n, h, p]) => `<article class="card"><span class="dot" aria-hidden="true">${n}</span><h3>${h}</h3><p>${p}</p></article>`).join('\n')}
-</div>
+<img class="phone" src="/assets/hero.jpg" width="1264" height="933" alt="The KT Times lift list: Siberia Express 3 minutes, Shirley Lake Express 5, Headwall Express 12, KT-22 24 and Gold Coast Funitel 9." fetchpriority="high">
 </div></section>
-<section class="band"><div class="wrap">
-<div>
-<h2>How waits are measured</h2>
-<p>When skiers record their day and choose to share, KT Times times how long each phone spends in line before the lift carries it uphill. A live wait appears once at least three different skiers have reported within the last 15 minutes.</p>
-<p>When there aren’t enough reports yet, the app can show a forecast and labels it clearly. <a href="/support/">Read what each number means</a>.</p>
-</div>
-<ul>
-<li><b>Measured, not guessed.</b> Waits come from GPS timing of real lift lines.</li>
-<li><b>Fresh or nothing.</b> Old reports expire, and a missing wait never shows as zero.</li>
-<li><b>Only summaries are shared.</b> Lift, timing and wait length. Never your route.</li>
-</ul>
+<section class="what"><div class="wrap">
+<h2>What's in it</h2>
+<dl>
+${features.map(([h, p]) => `<div><dt>${h}</dt><dd>${p}</dd></div>`).join('\n')}
+</dl>
+<p class="privacy-note">You don't have to share anything to see waits. Sharing is off until you turn it on, and only the lift and how long you waited get sent, never your route. The details are in the <a href="/privacy/">privacy policy</a>, and what each number means is on the <a href="/support/">support page</a>.</p>
 </div></section>`,
   });
 }
