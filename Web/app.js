@@ -179,6 +179,11 @@ function openSource(){
  <p>Counts include participating skiers only. ${offline?'This edition runs locally.':'The community board starts empty. At least three skiers must contribute before totals appear.'}</p>`)
 }
 function layers(){
+ if(state.tab==='day'&&state.track)return popup('layers','My day map',
+  check('layer-dayTrails','Mountain trails',state.layers.dayTrails!==false)+
+  check('layer-labels','Route names and lift landmarks',state.layers.labels)+
+  check('layer-terrain','Shaded terrain',state.layers.terrain)+
+  '<p>Gray lines show the mountain’s trails. Your descents are orange and your lift rides are dashed blue.</p>'+btn('dismiss','Done','','dark wide'));
  const choices=state.tab==='map'?`<div class="chips viewChips">${[['open','Open lifts'],['lifts','All lifts'],['runs','Runs'],['all','Both']].map(([key,title])=>btn('mapMode:'+key,title,'',key===state.mapMode?'pick':'')).join('')}</div>
  <p>Zoom in for nearby runs. Darker orange and red lines mean longer waits. A gray line has no current wait. A dashed line indicates a restriction. ~ marks an estimate.</p>`:'';
  popup('layers','Map layers',choices+Object.entries({terrain:'Shaded terrain',labels:'Names and wait markers',lifts:'Lift lines',trails:'Run lines',...grades}).map(([k,v])=>check('layer-'+k,(grades[k]?diff({level:k}):'')+v,state.layers[k])).join('')+`<p>In Traffic, colors show how many passes were recorded on a run or area. Tap a bar to filter by hour.</p>${btn('dismiss','Done','','dark wide')}`)

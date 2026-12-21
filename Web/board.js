@@ -29,7 +29,7 @@ function fakeBoard(){
  }
  counts.all=bucket('all',1842);
  for(const r of mountain.trails){
-   let vol=({'t-mountain-run':834,'t-gold-coast-face':483,'t-gold-coast':706,'t-siberia-bowl':387,'t-easy-slider':521})[r.id]||Math.round((.32+seeded(r.id)*.93)*({green:360,blue:305,black:187,double:88}[r.level]||190));
+   let vol=({'t-mountain-run':834,'t-gold-coast-face':483,'t-gold-coast':706,'t-siberia-bowl':387})[r.id]||Math.round((.32+seeded(r.id)*.93)*({green:360,blue:305,black:187,double:88}[r.level]||190));
    counts[r.id]=bucket(r.id,vol);
    r.path.slice(1).forEach((pt,j)=>{const pre=r.path[j],N=Math.ceil(distance(pt,pre)/45);for(let i=0;i<=N;i++){
     const id=SkiEngine.cell(pre[0]+(pt[0]-pre[0])*i/N,pre[1]+(pt[1]-pre[1])*i/N);density[id]=Math.max(density[id]||0,vol);

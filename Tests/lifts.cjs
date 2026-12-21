@@ -521,3 +521,28 @@ test('Combined replay follows the recorded order even with an unpaired descent o
  assert.match(run("dayInfo()"),/Run 1, Easy Slider/);
  assert.match(run("dayInfo()"),/Ride 1, Siberia Express/);
 });
+
+test('Lifts keeps descents visible, maps ride taps to the filtered list and opens descents in Both',()=>{
+ const run=reviewApp();
+ run("const q=new SkiEngine(mountain,samplePoints(mountain)).summary();state.track=q;state.dayMode='lifts';function act(action){return action}");
+ assert.equal(run("daySegments(q).length"),7);
+ assert.equal(run("dayMapSegments(q).length"),14);
+ assert.equal(run("selectDaySegment(2)"),'run:1');
+ assert.equal(run("state.dayMode"),'lifts');
+ assert.equal(run("state.cursor=315;dayPlayback(q)"),'Skiing');
+ assert.equal(run("selectDaySegment(11)"),'run:11');
+ assert.equal(run("state.dayMode"),'all');
+ assert.equal(run("q.runs.slice(-2).map(r=>r.primaryTrailId).join(',')"),'t-mountain-run,t-mountain-run');
+ assert.equal(run("state.dayMode='trails';dayMapSegments(q).length"),7);
+});
+test('Gold Coast Face has nearby lift station endpoints, independent of status',()=>{
+ const run=reviewApp();
+ run('class Image {}');
+ run(fs.readFileSync(path.resolve(__dirname,'../Web/map.js'),'utf8'));
+ run("const stations=nearbyStations(feat['t-gold-coast-face'].path,mountain.lifts)");
+ assert.equal(run('stations[0].lift.id'),'l-gold-coast-express');
+ assert.equal(run('stations[0].end'),'top');
+ assert.equal(run('stations[0].point===stations[0].lift.path.at(-1)'),true);
+ assert.equal(run("stations.some(s=>s.lift.id==='l-emigrant'&&s.end==='base')"),true);
+ assert.equal(run('stations.every(s=>s.nearest<=500)'),true);
+});

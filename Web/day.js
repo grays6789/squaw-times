@@ -4,18 +4,29 @@
 const riddenLifts=q=>(q.segments||[]).filter(s=>s.type==='lift'&&s.liftId);
 // The recording stores one point stream. Keep the original ranges for
 // focus, playback and hit testing, including separate laps on the same route.
-function daySegments(q){
- if(state.dayMode==='trails')return q.runs;
+function daySegments(q,mode=state.dayMode){
+ if(mode==='trails')return q.runs;
  const rides=riddenLifts(q);
- if(state.dayMode==='lifts')return rides;
+ if(mode==='lifts')return rides;
  return rides.concat(q.runs).sort((a,b)=>a.startIndex-b.startIndex)
+}
+// The Lifts filter shortens the list without removing downhill context.
+function dayMapSegments(q){
+ return daySegments(q,state.dayMode==='lifts'?'all':state.dayMode)
+}
+function selectDaySegment(index){
+ const q=state.track,entry=dayMapSegments(q)[index];
+ if(!entry)return;
+ if(state.dayMode==='lifts'&&entry.type==='ski')state.dayMode='all';
+ const target=daySegments(q).indexOf(entry);
+ if(target>=0)return act('run:'+target)
 }
 function dayLegend(){
  return (state.dayMode!=='trails'?'<span><i class="dayKey up"></i>Lifts</span>':'')+
-        (state.dayMode!=='lifts'?'<span><i class="dayKey down"></i>Trails</span>':'')
+        '<span><i class="dayKey down"></i>Trails</span>'
 }
 function dayPlayback(q){
- if(state.focus||state.dayMode!=='all'||state.cursor==null)return '';
+ if(state.focus||state.dayMode==='trails'||state.cursor==null)return '';
  const segment=q.segments.find(s=>s.startIndex<=state.cursor&&s.endIndex>=state.cursor);
  return ({lift:'On lift',ski:'Skiing',wait:'In line',rest:'Stopped'})[segment?.type]||''
 }
@@ -51,7 +62,7 @@ function dayInfo(){
    name=ride?ride.name:run?position:live?(paused?'Paused':'Recording'):sample?'Sample day':'My day',
    subtitle=live?(paused?'Tracking paused':!points.length?'Waiting for GPS…':({ski:'Skiing',rest:'Stopped',lift:'On lift',wait:'In line'})[q.state])+' · '+dur(q.elapsedSec)
     :run?((ride?position:run.name)+' · '+timeStr(run.start)):((q.start!=null?dateAt(q.start):'')+' · '+(sample?'Simulated':sessionName==='Imported GPX'?'Imported GPX':'Private')),
-   modes=`<div class="dayModes" role="group" aria-label="Show on map">
+   modes=`<div class="dayModes" role="group" aria-label="Review timeline">
     <button data-act="dayMode:all" aria-pressed="${both}">Both</button>
     <button data-act="dayMode:lifts" aria-pressed="${lifts}"><i class="dayKey up"></i>Lifts <span>${rides.length}</span></button>
     <button data-act="dayMode:trails" aria-pressed="${trails}"><i class="dayKey down"></i>Trails <span>${q.runs.length}</span></button>

@@ -120,6 +120,13 @@
     await until('next recorded ride', () => title() === 'Siberia Express');
     await click(action('dayMode:lifts'));
     await until('only rides', () => document.querySelectorAll('.lapRail button').length === 7);
+    await click('.topicons ' + action('layers'));
+    await until('mountain trail layer', () => find('#layer-dayTrails')?.checked);
+    await click('#pop .popbody ' + action('dismiss'));
+    const slider = find('#position');
+    slider.value = '315';
+    slider.dispatchEvent(new Event('input', { bubbles: true }));
+    await until('downhill playback in Lifts', () => find('#playingPart')?.textContent === 'Skiing');
     await click('.lapRail ' + action('run:1'));
     await until('same ride in lifts view', () => title() === 'Siberia Express');
     await click(action('dayMode:trails'));

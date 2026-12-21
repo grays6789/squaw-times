@@ -243,3 +243,36 @@ test('a stop after progress warns while waiting and remains in the boarded time'
  for(const sec of [2,4,6,8,10,22,36,48,60,70])e.add({...p[45],t:p[45].t+sec*1000,speed:0});
  assert.ok(!e.summary().queue?.stalled);
 });
+
+// Replay each approach at 8 m/s with irregular position error and 1–5 s samples.
+function trailTrack(coords,step,offset,phase){
+ const points=[];let d=0;
+ for(let j=1;j<coords.length;j++){
+  const a=coords[j-1],b=coords[j],len=Math.hypot((b[0]-a[0])*86200,(b[1]-a[1])*111195);
+  while(d<len){
+   let i=points.length,[lng,lat,alt]=a.map((v,k)=>v+(b[k]-v)*d/len);
+   points.push({lng:lng+offset*Math.sin(i*.68+phase)/86200,lat:lat+offset*Math.cos(i*.51+phase)/111195,alt,t:start+i*step*1000,speed:8,accuracy:8});d+=8*step;
+  }d-=len;
+ }return points;
+}
+
+test('Easy Slider and Mountain Run only count together on a connected descent',()=>{
+ const easy='t-easy-slider',mr='t-mountain-run';
+ const path=id=>mountain.trails.find(r=>r.id===id).path;
+ const end=path(easy).at(-1);
+ const junction=path(mr).findIndex(p=>p[0]===end[0]&&p[1]===end[1]);
+ assert.ok(junction>0);
+ const routes=[
+  [path(easy),[easy]],
+  [path(mr),[mr]],
+  [[...path(easy),...path(mr).slice(junction+1)],[easy,mr]]
+ ];
+ for(const [coords,expected] of routes){
+  for(const step of [1,2,3,4,5])for(const offset of [0,5,10,15])for(const phase of [0,1,2,3,4,5]){
+   const q=new SkiEngine(mountain,trailTrack(coords,step,offset,phase)).summary();
+   const ids=q.hits.map(h=>h.trailId).filter(id=>id===easy||id===mr);
+   assert.deepEqual(ids,expected,JSON.stringify({step,offset,phase,expected}));
+   assert.equal(q.runs[0].primaryTrailId,expected.at(-1));
+  }
+ }
+});

@@ -131,7 +131,7 @@
       if (q.cross > 41 || q.cross > bestScore + 8) continue;
       const bearing = d > 4 ? Math.abs((dx * l.dx + dy * l.dy) / d) : 1;
       const score = q.cross + (1 - bearing) * 31 - (lastId === l.route.id ? 7 : 0);
-      if (score < bestScore && score <= 44) { bestScore = score; bestId = l.route.id; }
+      if (score < bestScore && score <= 44) { bestScore = score; bestId = l.route.id; p.trailAlong = q.s; }
     }
     return bestId;
   }
@@ -582,7 +582,18 @@
         if (type === 'ski') {
           seg.distanceM += h.horiz;
           seg.maxMph = Math.max(seg.maxMph, h.mph);
-          if (h.trailId != null) support.set(h.trailId, (support.get(h.trailId) || 0) + h.horiz);
+          // A single fix at a junction can be a whole GPS interval away
+          // from the last fix. Only count progress along the same trail.
+          if (h.trailId != null && h.trailId === prev.trailId) {
+            const progress = Math.min(h.horiz, Math.abs(h.trailAlong - prev.trailAlong));
+            const match = support.get(h.trailId) || { meters: 0, intervals: 0, spans: [] };
+            const last = match.spans[match.spans.length - 1];
+            if (last && last[1] === i - 1) last[1] = i;
+            else match.spans.push([i - 1, i]);
+            match.meters += progress;
+            if (progress > 0) match.intervals++;
+            support.set(h.trailId, match);
+          }
           if (h.z != null) {
             if (high == null) high = low = h.z;
             if (h.z > high || h.z > low + 11) {
@@ -596,7 +607,9 @@
       if (type === 'lift' && climb != null && end.z != null) seg.verticalM = Math.max(0, end.z - climb);
       if (type === 'ski') {
         if (high != null && low != null && high - low >= 3) seg.verticalM += high - low;
-        for (const [id, meters] of support) if (meters >= 26) seg.trailIds.push(id);
+        for (const [id, match] of support) {
+          if (match.intervals >= 2 && match.meters >= 26) seg.trailIds.push(id);
+        }
         if ((seg.distanceM >= 25 && seg.durationSec >= 4) || seg.distanceM >= 55) {
           for (let i = startIndex + 1; i <= endIndex; i++) {
             const a = hist[i - 1], b = hist[i];
@@ -623,7 +636,7 @@
       seg.name = this.index.names.get(seg.liftId) || names.join(' / ') ||
         (seg.type === 'ski' ? 'Unnamed run' : seg.type === 'wait' ? 'Lift line' :
           seg.type === 'lift' ? 'Lift ride' : 'Break');
-      return { seg, events };
+      return { seg, events, support };
     }
     // Only rebuild the live tail. A confirmed boarding retroactively changes
     // a short portion of that tail from idle fixes to a measured queue.
@@ -659,7 +672,7 @@
       // the first hour of entry, even if a lap crosses a clock boundary.
       const unique = new Map();
       let lap = null, lastSki = null;
-      let current = null, lastIndex = -1;
+      let current = null, lastIndex = -1, runMeters;
       for (const part of this._pieces) {
         const s = part.seg;
         out.segments.push(s);
@@ -697,6 +710,20 @@
           } else {
             current = { ...s, trailIds: s.trailIds.slice() };
             out.runs.push(current);
+            runMeters = new Map();
+          }
+          // Preserve the itinerary, but use the longest matched trail for
+          // the single map label, including across short stops.
+          for (const id of s.trailIds) {
+            const match = part.support.get(id);
+            const total = runMeters.get(id) || { meters: 0, spans: [] };
+            total.meters += match.meters;
+            total.spans.push(...match.spans);
+            runMeters.set(id, total);
+            if (!current.primaryTrailId || total.meters > runMeters.get(current.primaryTrailId).meters) {
+              current.primaryTrailId = id;
+              current.primarySpans = total.spans;
+            }
           }
         } else if (s.type !== 'rest' || s.durationSec >= 180) {
           current = null;

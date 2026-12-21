@@ -81,7 +81,7 @@ async function act(action){
   case 'sampleTrack':case 'history':state.expanded=false;await viewTrack(k==='sampleTrack'?'sample':v);$('#info').scrollTop=0;return;
   case 'dayMode':
     state.dayMode=['trails','lifts'].includes(v)?v:'all';
-    if(isTracking())return refreshInfo(true);
+    if(isTracking()||(!state.focus&&state.cursor!=null))return refreshInfo(true);
     return act('run:-1');
   case 'run':state.expanded=false;runFocus(+v);$('#info').scrollTop=0;return;
   case 'play':return playDay();
