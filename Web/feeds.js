@@ -9,6 +9,12 @@ let resortFailed=false,operationsWake=null,calendarDay=today();
 const opsKey='ops-cache-v6';
 const canRide=r=>r?.status==='open'||r?.status==='partial';
 const stampMs=s=>{let v=Number(s)||Date.parse(s);return v<1e11?v*1000:v};
+// Icecoast's reported day window, in minutes after midnight Pacific.
+const minuteOfDay=v=>Number.isSafeInteger(v)&&v>=0&&v<1440;
+function withHours(out,x){
+ if(minuteOfDay(x?.opens)&&(x.closes==null||minuteOfDay(x.closes)&&x.closes>x.opens)){out.opens=x.opens;if(x.closes!=null)out.closes=x.closes}
+ return out
+}
 const validStamp=(time,now=Date.now(),ttl=15)=>Number.isFinite(time)&&time<=now+30000&&now-time<ttl*60000&&SkiEngine.clock(time).date===SkiEngine.clock(now).date;
 function parseStatus(data,now=Date.now()){
  const result={};
@@ -17,7 +23,7 @@ function parseStatus(data,now=Date.now()){
    if(!isLiftKey(id)||feat[id].side!==row.side||!validStamp(row.observedAt,now))continue;
    if(!['open','closed','scheduled','hold','delayed'].includes(row.status))continue;
    if(!result[id]||row.observedAt>result[id].time)
-     result[id]={status:row.status,time:row.observedAt,origin:'Icecoast',minutes:null}
+     result[id]=withHours({status:row.status,time:row.observedAt,origin:'Icecoast',minutes:null},row)
  }
  return result
 }
@@ -56,7 +62,7 @@ function filterSaved(items,now){
  for(const f of mountain.lifts){
    const x=items?.[f.id];
    if(!validStamp(x?.time,now)||x.origin!=='Icecoast'||!['open','closed','hold','scheduled','delayed'].includes(x.status))continue;
-   clean[f.id]={time:x.time,status:x.status,minutes:null,origin:'Icecoast'}
+   clean[f.id]=withHours({time:x.time,status:x.status,minutes:null,origin:'Icecoast'},x)
  }
  return clean
 }

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import worker,{MountainStatus} from "./status.mjs";
+import {clockMinutes,parseIcecoast} from "./ice.mjs";
 import {randomBytes} from "node:crypto";
 const savedFetch=globalThis.fetch, savedNow=Date.now;
 let now=Date.parse("2027-01-08T05:55:00-08:00");
@@ -35,5 +36,17 @@ try {
   assert.equal(calls,2);
   now+=300000;await tick();assert.deepEqual(await read(),initial);
   now+=600000;assert.deepEqual(await read(),{icecoast:[]});assert.equal(calls,4);
-  console.log("Status cache, call limits, public fields, failures and expiry passed.");
+  for (const [input,minutes] of [["09:00",540],["9:00",540],["08:30:00",510],["9:00 AM",540],["4:00 pm",960],["12:15 a.m.",15],
+    ["2027-01-08T09:00:00",540],["2027-01-08T17:30:00Z",570],["2027-01-08T09:00:00-08:00",540],
+    ["25:00",null],["9:75",null],["13:00 PM",null],["soon",null],[540,null],[null,null]])
+    assert.equal(clockMinutes(input),minutes,String(input));
+  const scheduled=parseIcecoast({success:true,data:[
+    {name:"KT-22",operating_status:"scheduled",open_time:"09:00",close_time:"16:00",last_observed_at:now},
+    {name:"Siberia Express",operating_status:"scheduled",open_time:"later",last_observed_at:now},
+    {name:"Headwall Express",operating_status:"scheduled",open_time:"10:00",close_time:"09:00",last_observed_at:now}
+  ]},"icecoastOlympic",now);
+  assert.deepEqual(scheduled.map(r=>[r.name,r.status,r.opens,r.closes]),
+    [["KT-22","scheduled",540,960],["Siberia Express","scheduled",undefined,undefined],["Headwall Express","scheduled",undefined,undefined]]);
+  assert.deepEqual(Object.keys(scheduled[1]).sort(),["name","observedAt","side","status"]);
+  console.log("Status cache, call limits, public fields, failures, expiry and opening times passed.");
 } finally {globalThis.fetch=savedFetch; Date.now=savedNow}

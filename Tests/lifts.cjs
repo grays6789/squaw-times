@@ -606,3 +606,39 @@ test('My Day preview leaves the selected date, saved recordings, waits and traff
  assert.equal(run('state.side'),'Alpine');
  assert.match(run('dayInfo()'),/Try sample[\s\S]*history:record-real/);
 });
+test('Morning lifts scheduled by Icecoast appear with their opening times',()=>{
+ const morning=Date.parse('2027-01-12T15:30:00Z');
+ const run=app({},morning);
+ const row=(name,status,extra={})=>({side:'Palisades',name,status,observedAt:morning,...extra});
+ receive(run,{icecoast:[
+  row('KT-22 Express','scheduled',{opens:540,closes:960}),
+  row('Funitel','scheduled',{opens:510}),
+  row('Siberia','delayed',{opens:540}),
+  row('Headwall','scheduled'),
+  row('Red Dog','closed',{opens:600,closes:960}),
+  row('Big Blue','open',{opens:510}),
+  row('Exhibition','scheduled',{opens:1500}),
+  row('Belmont','scheduled',{opens:700,closes:600})
+ ]});
+ assert.equal(run("reportFor('l-kt-22').opens"),540);
+ assert.equal(run("reportFor('l-kt-22').closes"),960);
+ assert.equal(run("reportFor('l-exhibition').opens"),undefined);
+ assert.equal(run("reportFor('l-belmont').opens"),undefined);
+ const html=run('liftList()');
+ const plan=html.match(/<section class="morningPlan"[\s\S]*?<\/section>/)?.[0]||'';
+ assert.match(plan,/Scheduled this morning/);
+ assert.match(plan,/7 lifts · first at 8:30 AM/);
+ const order=[...plan.matchAll(/<b>([^<]+)<\/b>/g)].map(m=>m[1]);
+ assert.deepEqual(order,['8:30 AM','9:00 AM','10:00 AM','Delayed','Time TBA']);
+ assert.match(plan,/data-act="pick:l-gold-coast-funitel"/);
+ assert.doesNotMatch(plan,/l-big-blue-express/);
+ assert.match(html,/Opens 9:00 AM/);
+ run("state.sort='open'");
+ assert.doesNotMatch(run('liftList()'),/morningPlan/);
+ run("state.sort='popular';state.side='Alpine'");
+ assert.doesNotMatch(run('liftList()'),/morningPlan/);
+ // The saved copy keeps the schedule across a relaunch.
+ const bag={};
+ receive(app(bag,morning),{icecoast:[row('KT-22 Express','scheduled',{opens:540})]});
+ assert.equal(app(bag,morning)("restoreOperations();reportFor('l-kt-22').opens"),540);
+});
