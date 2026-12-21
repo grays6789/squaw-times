@@ -70,20 +70,21 @@ assert.deepEqual(JSON.parse(JSON.stringify(requests)), [
   {action:'setLiftAlerts',host,enabled:false}
 ]);
 
-// Locked iPhones must suppress the same ambiguous line as the foreground.
+// Locked iPhones must hold back the same long standing start as the foreground.
 {
-  const start=points[1], shifted=points.slice(2).map(p=>({...p,t:p.t+180000}));
-  const meet=Array.from({length:36},(_,i)=>({...start,speed:0,t:start.t+(i+1)*5000}));
+  const start=points[1], shifted=points.slice(2).map(p=>({...p,t:p.t+600000}));
+  const meet=Array.from({length:120},(_,i)=>({...start,speed:0,t:start.t+(i+1)*5000}));
   const first=expected.waits[0];
-  const testPoints=[...points.slice(0,2),...meet,...shifted.filter(p=>p.t<first.end+180000+120000)];
+  const testPoints=[...points.slice(0,2),...meet,...shifted.filter(p=>p.t<first.end+600000+120000)];
   const replay=new context.SkiEngine(mountain,testPoints).summary();
-  assert.equal(replay.waits[0]?.unclearEntry,true);
+  assert.equal(replay.waits[0]?.personal,true);
+  assert.ok(replay.waits[0].verified && replay.waits[0].seconds>600);
   const track=factory(json);
   for(const p of testPoints){
     const payload=track(p,p.t);
     if(payload){
       const body=JSON.parse(payload);
-      assert.ok(!body.queue && !body.waits && !body.ascents);
+      assert.ok(!body.queue && !body.waits);
     }
   }
 }

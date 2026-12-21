@@ -118,7 +118,7 @@ final class QueueSharing {
         last = now;
         const {queue, ascents, waits} = tracker.summary();
         const body = {};
-        if (queue && !queue.partial && queue.quality >= 0.65 && queue.seconds >= 20 &&
+        if (queue && !queue.partial && !queue.personal && queue.quality >= 0.65 && queue.seconds >= 20 &&
             queue.seconds <= 5400 && now - queue.end < 90000) {
           const {liftId, start, end, seconds, quality, partial} = queue;
           body.queue = {liftId, start, end, seconds, quality, partial};
@@ -130,7 +130,7 @@ final class QueueSharing {
         const measured = waits[waits.length - 1];
         // Retry for a short time during intermittent coverage. The original
         // observation time is immutable so a retry cannot add a vote.
-        if (measured?.verified && measured.accepted && !measured.partial &&
+        if (measured?.verified && measured.accepted && !measured.partial && !measured.personal &&
             now - measured.end < (measured.liftId === 'l-base-to-base-alpine' ? 480000 : 240000)) {
           const {liftId, end, seconds, quality} = measured;
           body.waits = [{liftId, end, seconds, quality, method:'gps'}];

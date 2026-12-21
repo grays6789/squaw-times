@@ -114,7 +114,7 @@ function setBackgroundSharing(enabled){
 }
 function motionPayload(q,now,ending){
  const payload={},x=q?.queue;
- if(!ending&&x&&!x.partial&&x.quality>=.65&&x.seconds>=20&&recentSignal(x.end,now,90000)){
+ if(!ending&&x&&!x.partial&&!x.personal&&x.quality>=.65&&x.seconds>=20&&recentSignal(x.end,now,90000)){
    const {liftId,start,end,seconds,quality}=x;
    payload.queue={liftId,start:Math.round(start),end:Math.round(end),seconds,quality,partial:false,...(x.stalled===true?{stalled:true}:x.advancing===true?{advancing:true}:{})}
  }else if(queueShared)payload.queue=null;
