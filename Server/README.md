@@ -69,6 +69,8 @@ The deployment workflow uses the GitHub secrets `ICECOAST_API_KEY`, `CLOUDFLARE_
 
 The status Worker shares one durable cache across requests. The scheduler checks both sides once per five-minute slot from three hours before the planned opening through the planned close in `Web/hours.js`. Outside that window the endpoint returns an empty list. On deployment a separate diagnostic validates the key and mountain mapping. Neither failed fetches nor cache reads renew timestamps. Only observations less than 15 minutes old can appear.
 
+The resort's report time (`last_observed_at`) can stay the same for hours while the report is still current. Each check therefore requests the mountain record with its lifts, and uses Icecoast's `last_successful_sync_at` as the observation time when the resort report is from the same Tahoe day. If Icecoast stops syncing, statuses still expire after 15 minutes. The deployment diagnostic logs both ages and fails when no status is usable during lift hours.
+
 Run `node Server/status-test.mjs` and `node Server/test.mjs` from the repository root for offline coverage. The separate community Worker can also consume Icecoast reports for push alerts. Its D1 migration history is preserved and old provider rows are ignored.
 
 ## Joining now

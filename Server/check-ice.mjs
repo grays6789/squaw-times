@@ -1,6 +1,6 @@
 // One deployment diagnostic, independent of the scheduled cache. Only counts,
 // HTTP codes and names matched against our own map enter the Actions log.
-import {icecoastSources,parseIcecoast,clockMinutes} from './ice.mjs';
+import {icecoastSources,mountainLifts,parseIcecoast,clockMinutes} from './ice.mjs';
 import {readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
 const endpoint="https://kt-times-status.graysonflynn114.workers.dev/api/status";
@@ -12,14 +12,14 @@ console.log("Public status endpoint OK. Fresh rows:",publicFeed.icecoast.length)
 const {lifts}=JSON.parse(readFileSync(new URL('../Web/mountain.json',import.meta.url)));
 for(const lift of lifts) assert.equal(globalThis.IceLifts.find(lift.name,lift.side),lift.id);
 for(const [source,{side,slug}] of icecoastSources){
-  const resp=await fetch("https://api.icecoast.us/api/v1/lifts?mountain="+slug+"&limit=50",{
+  const resp=await fetch("https://api.icecoast.us/api/v1/mountains/"+slug+"?include=lifts",{
     headers:{"X-API-Key":process.env.ICECOAST_API_KEY,"Accept":"application/json"},
     redirect:"error",signal:AbortSignal.timeout(15000)
   });
   console.log(side,"upstream HTTP",resp.status);
   if(!resp.ok){process.exitCode=1;continue}
-  const data=await resp.json();
-  assert(data.success===true&&Array.isArray(data.data));
+  const data=mountainLifts(await resp.json(),source);
+  if(!data){console.log(side,"mountain record has no usable lifts");process.exitCode=1;continue}
   const all=data.data;
   const accepted=parseIcecoast(data,source,Date.now());
   // Exercise the real parser with a fixed clock for after-hours diagnostics.
@@ -36,6 +36,14 @@ for(const [source,{side,slug}] of icecoastSources){
   console.log(side,"operating_status counts",JSON.stringify(counts));
   console.log(side,"rows with a usable opening time",all.filter(r=>clockMinutes(r.open_time)!=null).length,"unreadable time formats",[...shapes].slice(0,5));
   console.log(side,"upstream rows",all.length,"validated",mapped.length,"distinct mapped lifts",ids.size,"fresh now",accepted.length);
+  // Ages in minutes tell a quiet resort report apart from a stalled sync.
+  const age=v=>v==null?null:Math.round((Date.now()-Date.parse(v))/60000);
+  const reported=all.map(r=>age(r.last_observed_at)).filter(Number.isFinite);
+  console.log(side,"minutes since sync",age(data.syncedAt),"since resort report",reported.length?Math.min(...reported)+" to "+Math.max(...reported):"none");
+  if(globalThis.TahoeHours.windowAt(Date.now()).active && !accepted.length){
+    console.log(side,"has no usable status during lift hours");
+    process.exitCode=1;
+  }
   if(!ids.size || mapped.length!==all.length){
     console.log("Rows with mountain, mountain_id and mountain_slug fields",["mountain","mountain_id","mountain_slug"].map(k=>all.filter(r=>r[k]!=null).length));
     process.exitCode=1;
