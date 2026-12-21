@@ -171,7 +171,7 @@
             INFOPLIST_FILE = SquawTimes/Info.plist;
             LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks",);
             MARKETING_VERSION = 0.1;
-            PRODUCT_BUNDLE_IDENTIFIER = com.squawtimes.mobile;
+            PRODUCT_BUNDLE_IDENTIFIER = design.tigertail.kttimes;
             PRODUCT_NAME = "$(TARGET_NAME)";
             SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
             SUPPORTS_MACCATALYST = NO;
@@ -193,7 +193,7 @@
             INFOPLIST_FILE = SquawTimes/Info.plist;
             LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks",);
             MARKETING_VERSION = 0.1;
-            PRODUCT_BUNDLE_IDENTIFIER = com.squawtimes.mobile;
+            PRODUCT_BUNDLE_IDENTIFIER = design.tigertail.kttimes;
             PRODUCT_NAME = "$(TARGET_NAME)";
             SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
             SUPPORTS_MACCATALYST = NO;
