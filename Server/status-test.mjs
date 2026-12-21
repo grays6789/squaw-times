@@ -19,6 +19,8 @@ let calls=0;
 globalThis.fetch=async (url,options)=>{
   assert.equal(new URL(url).hostname,"api.icecoast.us");
   assert.equal(options.headers["X-API-Key"],env.ICECOAST_API_KEY);
+  // Cloudflare throws on redirect:"error", which Node accepts.
+  assert.equal(options.redirect,"manual");
   calls++;
   if(calls>2) return new Response(null,{status:503});
   const {pathname,search}=new URL(url), slug=pathname.split("/").pop();
