@@ -177,6 +177,12 @@ final class Recorder: NSObject, ObservableObject, CLLocationManagerDelegate {
         } catch { alertMessage = error.localizedDescription }
     }
 
+    /// My day is the only list of days now. Deleting there removes this copy too.
+    func remove(id: String) {
+        guard let day = previous.first(where: { $0.id.uuidString.lowercased() == id.lowercased() }) else { return }
+        remove(day)
+    }
+
     func export(_ day: SkiDay?) {
         guard let day = day ?? today ?? previous.first else {
             alertMessage = "Record a track first."

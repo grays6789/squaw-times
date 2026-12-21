@@ -205,5 +205,5 @@ function privacy(){
  ${isTracking()&&!offline?`${check('toggleWait','Share GPS waits and lift activity for this session',shareWaits)}${check('toggleHits','Share pass counts for this session',shareHits)}<p>Turning sharing on includes earlier activity from this session.</p>`:''}
  ${nativeApp?btn('group',offline?'Community waits':'Manage test group','key-round','secondary wide'):''}
  ${!offline?btn('withdraw','Withdraw today’s shared reports','trash-2','secondary wide'):''}
- <p>${nativeApp?'An iPhone recording can have two copies. Delete it from both My day and GPS controls &amp; archive. ':''}You can delete a private recording by opening it in My day. GPX exports contain precise coordinates.</p>${typeof showWelcome==='function'?btn('replayIntro','Replay intro','play','secondary wide'):''}${btn('dismiss','Done','','dark wide')}`)
+ <p>You can delete a private recording by opening it in My day. GPX exports contain precise coordinates.</p>${typeof showWelcome==='function'?btn('replayIntro','Replay intro','play','secondary wide'):''}${btn('dismiss','Done','','dark wide')}`)
 }

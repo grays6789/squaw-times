@@ -6,10 +6,9 @@
 
 ## Recording on iPhone
 
-**Which button should I use?** For a normal ski day, choose **My day → Record a day**. The welcome tour’s **Record a day** button opens the same setup. Neither button starts GPS by itself.
+**Which button should I use?** For a normal ski day, choose **My day → Record a day**. The welcome tour’s **Start tracking** button opens the same setup. Neither button starts GPS by itself.
 
-- **Record a day** opens setup for tracking your lifts, runs, speed, vertical drop and time in line. Tap **Start GPS** before you reach the first line. Allow **While Using the App** and **Precise Location** if prompted. You can leave sharing off.
-- **GPS controls & archive** (called **Open iPhone recorder** in earlier builds) opens the same recorder’s timer, GPS accuracy and saved files. Use it to pause or resume a recording, reopen a saved track on the map or export a GPX file. You never need to start both.
+- **Record a day** opens setup for tracking your lifts, runs, speed, vertical drop and time in line. Tap **Start GPS** before you reach the first line. Allow **While Using the App** and **Precise Location** if prompted. Sharing anonymous waits and pass counts is checked by default. Uncheck either box to keep it on your phone.
 
 Once recording starts, you can lock your phone. Use **Pause** for a break. At the end of the day choose **End day → End and save**. If the app recovers a paused recording, resume it before skiing again.
 
@@ -65,7 +64,7 @@ To change sharing during a recording, open **Lifts → Privacy**. Enabling shari
 
 ## Deleting a day
 
-Finish the recording first. Open the saved day in **My day** and tap **Delete this day**. In **GPS controls & archive**, find the same day under **Recorded days**, tap the trash icon and confirm. Delete any GPX exports separately.
+Finish the recording first. Open the saved day in **My day** and tap **Delete this day**. That removes both copies on the phone. Delete any GPX exports separately.
 
 To remove today’s shared reports, choose **Lifts → Privacy → Withdraw today’s shared reports** before disconnecting and before midnight in Tahoe. Removing local files doesn’t withdraw shared reports. Turn off iPhone alerts separately under the bell.
 

@@ -8,9 +8,9 @@ KT Times is an independent ski tracker for Palisades Tahoe and Alpine. **You can
 
 The iPhone welcome tour uses the map bundled with the app. It doesn’t start GPS, share anything or turn on notifications. You can replay it from **Map info** or **Privacy**. The app remembers on your device when you finish or skip the tour.
 
-**Record a day** opens setup. When you tap **Start GPS**, or start recording in **GPS controls & archive**, the same iPhone recorder uses precise location, timestamps, altitude, speed and GPS accuracy to identify runs, lifts and possible waits. Recording can continue when the app is in the background or your screen is locked. Pause or finish to stop recording. You can change location permission in iPhone Settings.
+**Record a day** opens setup. When you tap **Start GPS**, the iPhone recorder uses precise location, timestamps, altitude, speed and GPS accuracy to identify runs, lifts and possible waits. Recording can continue when the app is in the background or your screen is locked. Pause or finish to stop recording. You can change location permission in iPhone Settings.
 
-The app keeps your GPS track and imported GPX data locally. **My day** and the iPhone recorder archive can each hold a copy. Community reports do not contain your raw GPS track. GPX files you export can include precise locations and timestamps. Device backups and exported copies are managed separately from the app.
+The app keeps your GPS track and imported GPX data locally. **My day** and a backup inside the iPhone recorder can each hold a copy. Community reports do not contain your raw GPS track. GPX files you export can include precise locations and timestamps. Device backups and exported copies are managed separately from the app.
 
 ## Sharing
 
@@ -43,7 +43,7 @@ KT Times does not sell your information, serve ads or use your skiing to track y
 
 ### Recordings on your iPhone
 
-Finish recording. In **My day**, open the saved day and tap **Delete this day**. In **GPS controls & archive** (previously **Open iPhone recorder**), find it under **Recorded days**, tap the trash icon and confirm. Delete exported files separately. Deleting a local copy doesn’t withdraw shared reports.
+Finish recording. In **My day**, open the saved day and tap **Delete this day**. This also removes the iPhone recorder’s backup copy of that day. Delete exported files separately. Deleting a local copy doesn’t withdraw shared reports.
 
 ### Shared reports
 

@@ -124,7 +124,7 @@
     steps.push('Map and zoom');
 
     await tab('day');
-    await until('My day with iPhone recorder', () => title() === 'My day' && find(action('native'))?.textContent.includes('GPS controls'));
+    await until('My day', () => title() === 'My day' && find(action('record')) && !find(action('native')));
     if (find(action('sampleTrack')) || find(action('sample')) || find(action('alertDemo'))) {
       throw new Error('Production UI exposed a demo control');
     }
