@@ -32,7 +32,7 @@ Record your ski day to review speed, vertical and repeat descents. Recording and
 
 Open Lifts to browse with location denied. Expand Upper Mountain or Lower Mountain, choose a lift and open its details. Live reports may be absent outside operating hours or without enough participants. Open Data sources to see how measurements and predictions work. Tap the bell to review settings without enabling notifications.
 
-In My day, choose Record a day to see setup or Import GPX to review a timed GPS recording from Palisades Tahoe. Review my passes shows repeated descents. A real recording uses precise location to distinguish nearby terminals and continues with the screen locked so a skier can put the phone in a pocket. Pause or finish to stop. Sharing waits and pass counts requires separate opt-ins. Lifts → Privacy contains withdrawal and deletion instructions.
+Choose My day → Try sample to explore the local replay without GPS. This preview is separate from the live board and saved days. In My day, choose Record a day to see setup or Import GPX to review a timed GPS recording from Palisades Tahoe. Review my passes shows repeated descents. A real recording uses precise location to distinguish nearby terminals and continues with the screen locked so a skier can put the phone in a pocket. Pause or finish to stop. Sharing waits and pass counts requires separate opt-ins. Lifts → Privacy contains withdrawal and deletion instructions.
 
 Supply a working test invitation privately in App Review Information for any remaining restricted features. Keep test submissions isolated from public statistics. Never publish reviewer credentials here.
 

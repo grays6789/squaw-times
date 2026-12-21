@@ -58,6 +58,7 @@ function scheduleExpiry(){
 function render(reset=false){header();refreshInfo(reset)}
 function stopHour(){clearInterval(autoHour);autoHour=null}
 function go(tab){
+ if(tab!=='day')exitPreview();
  if(webEdition&&(tab==='traffic'||tab==='day'))tab='lifts';
  hideModal();stopHour();stopPlay();state.expanded=false;state.sel=null;state.cellMode=false;state.hour=-1;
  if(tab==='day'&&!isTracking()){state.dayMode='all';state.focus=null;state.cursor=null}
@@ -68,6 +69,7 @@ function go(tab){
  render(true);if(tab==='day'&&state.track?.points.length)atlas.fit(state.track.points.map(p=>[p.lng,p.lat]));else atlas.home()
 }
 function selectFeature(id,fit=true){
+ exitPreview();
  hideModal();stopPlay();let f=feat[id];if(state.tab==='lifts'){state.listTop=$('#info').scrollTop;state.fromList=true}
  if(f&&state.tab!=='traffic'&&!isLift(id)&&['lifts','open'].includes(state.mapMode))state.mapMode='runs';
  if(!f){state.tab='traffic';state.cellMode=true}

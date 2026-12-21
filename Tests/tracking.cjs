@@ -1,7 +1,7 @@
 const assert = require('node:assert/strict');
 global.window = global;
 require('../Web/engine.js');
-require('./fixtures/track.js');
+require('../Web/day-preview.js');
 const mountain = require('../Web/mountain.json');
 const test = require('node:test');
 const start = Date.parse('2026-12-13T10:59:45-08:00');

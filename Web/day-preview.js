@@ -1,4 +1,4 @@
-/* Synthetic Test Track / 14 February 2026. Coordinates follow the bundled
+/* My Day preview / 14 February 2026. Coordinates follow the bundled
    community map, with interpolated connections, stops and sensor variation.
    The points never carry observations or status for the real mountain. */
 window.samplePoints = function samplePoints(mountain) {

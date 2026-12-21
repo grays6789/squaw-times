@@ -13,7 +13,7 @@ function dbEntry(method,key,value){
  }))
 }
 async function saveRecord(complete){
- const q=state.track;if(!q?.points.length||!sessionKey)return false;
+ const q=state.track;if(q?.preview||!q?.points.length||!sessionKey)return false;
  const rec={id:sessionKey,title:sessionName,t:q.start,vert:toFeet(q.verticalM),runs:q.runs.length,complete};
  try{
  await dbEntry('put',rec.id,q.points);
@@ -23,6 +23,7 @@ async function saveRecord(complete){
 // Keep precise lap start times local. Only cumulative counts per hour
 // and a random, date-scoped recording ID are eligible for upload.
 function passBuckets(q){
+ if(q?.preview)return [];
  const seen=new Set(), totals=new Map();
  function add(lap,spot,date,hour){
    const key=lap+'/'+spot;
@@ -56,7 +57,7 @@ function passPayload(q){
  return {hits,recording:keys[key]}
 }
 function localCount(q){
- if(!q?.points?.length)return;
+ if(q?.preview||!q?.points?.length)return;
  const cache=read('passLog',{});cache[q.start]=passBuckets(q);
  write('passLog',cache)
 }
@@ -69,6 +70,19 @@ async function rebuildPassLog(day){
    const points=await dbEntry('get',d.id);
    if(points?.length&&read('days',[]).some(a=>a.id===d.id))localCount(new SkiEngine(mountain,points).summary());
  }
+}
+// A replay has no recording key. Leave the selected Tahoe date, traffic
+// and live board untouched while the user explores the example.
+function tryDay(){
+ if(webEdition||state.tab!=='day'||state.track||isTracking())return;
+ const q=new SkiEngine(mountain,samplePoints(mountain)).summary();
+ state.expanded=false;
+ navigateTrack({...q,preview:true,previousSide:state.side},null,'Sample');
+}
+function exitPreview(){
+ if(!state.track?.preview)return;
+ stopPlay();state.side=state.track.previousSide;state.track=null;
+ state.focus=null;state.cursor=null;sessionName='';sessionKey=null
 }
 function navigateTrack(q,key,title){
  stopPlay();state.dayMode='all';sessionName=title;sessionKey=key;state.track=q;state.focus=null;state.cursor=null;state.sel=null;state.tab='day';state.open=true;
@@ -95,7 +109,7 @@ async function importTrack(data){
  }catch(e){toast('Import failed. '+e.message)}
 }
 function downloadGPX(){
- if(!state.track?.points?.length)return;
+ if(state.track?.preview||!state.track?.points?.length)return;
  const payload=SkiEngine.toGPX(state.track.points),filename=`KT-Times-${SkiEngine.clock(state.track.start).date}.gpx`;
  if(nativeApp)return nativeApp.share(filename,payload);
  const url=URL.createObjectURL(new Blob([payload],{type:'application/gpx+xml'})),a=document.createElement('a');a.href=url;a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000)
@@ -127,7 +141,7 @@ function snapshot(){
  if(state.tab==='day'||state.tab==='lifts'&&state.track.waits.filter(w=>w.verified).length!==previousWaits||state.sel?.startsWith('l-')&&state.track.waits.filter(w=>w.verified).length!==previousWaits)refreshInfo();else atlas.refresh()
 }
 async function submitTrack(q,force){
- if(!q||sessionName!=='Recorded day'||!sessionKey?.startsWith('record-')||!(shareWaits||shareHits)||offline)return;const sid=sessionKey;if(pending){if(!force)return;await pending;if(sid!==sessionKey||!shareWaits&&!shareHits)return;}
+ if(!q||q.preview||sessionName!=='Recorded day'||!sessionKey?.startsWith('record-')||!(shareWaits||shareHits)||offline)return;const sid=sessionKey;if(pending){if(!force)return;await pending;if(sid!==sessionKey||!shareWaits&&!shareHits)return;}
  const {hits,recording}=shareHits&&(force||q.state!=='ski')?passPayload(q):{hits:[]},waits=shareWaits?q.waits.filter(w=>w.accepted&&w.verified&&w.date===today()).slice(-128).map(gpsReport):[];
  const activity=shareWaits?motionPayload(q,Date.now(),force||mode!=='recording'):{};
  if(!hits.length&&!waits.length&&!Object.keys(activity).length)return;
@@ -187,7 +201,7 @@ function playDay(){
 
 
 function summaryPayload(q){
- if(!q||sessionName!=='Recorded day'||offline)return {hits:[],waits:[]};
+ if(!q||q.preview||sessionName!=='Recorded day'||offline)return {hits:[],waits:[]};
  let {hits,recording}=passPayload(q),waits=q.waits.filter(w=>w.accepted&&w.verified&&w.date===today()&&w.end<=Date.now()).map(gpsReport);
  return {hits,recording,waits}
 }

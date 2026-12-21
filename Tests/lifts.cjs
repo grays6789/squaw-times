@@ -282,7 +282,7 @@ test('GPS uploads omit old line choices, imported rides and unverified waits',()
 
 function reviewApp(){
  const run=app();
- run(fs.readFileSync(path.join(__dirname,'fixtures/track.js'),'utf8'));
+ run(fs.readFileSync(path.join(__dirname,'../Web/day-preview.js'),'utf8'));
  for(const file of ['record','day','app'])run(fs.readFileSync(path.resolve(__dirname,'../Web/'+file+'.js'),'utf8'));
  return run
 }
@@ -569,10 +569,38 @@ test('Joining now takes priority, retains the actual wait and expires back to me
    assert.equal(run("raw.lifts[id].prediction="+JSON.stringify(bad)+";betaCleanBoard(raw,today()).lifts[id].prediction"),undefined);
  }
 });
-test('release resources have no demo data or controls',()=>{
+test('the only sample content is the My Day replay',()=>{
  const dir=path.resolve(__dirname,'../Web');
  for(const name of fs.readdirSync(dir)){
    assert.doesNotMatch(name,/^(sample|track)\.js$|\.gpx$/i);
-   if(/\.(js|html)$/.test(name))assert.doesNotMatch(fs.readFileSync(path.join(dir,name),'utf8'),/state\.sample|samplePoints|sampleTrack|fakeBoard|alertDemo|try sample|sample day/i);
+   if(!/\.(js|html)$/.test(name))continue;
+   const source=fs.readFileSync(path.join(dir,name),'utf8');
+   assert.doesNotMatch(source,/state\.sample|sampleTrack|fakeBoard|alertDemo/i);
+   if(name!=='day.js')assert.doesNotMatch(source,/try sample|sample day/i);
+   if(!['record.js','day-preview.js'].includes(name))assert.doesNotMatch(source,/samplePoints/);
  }
+});
+test('My Day preview leaves the selected date, saved recordings, waits and traffic intact',async()=>{
+ const run=reviewApp();
+ run(`globalThis.atlas={fit(){}};
+   render=()=>{};stopPlay=()=>{};
+   state.tab='day';state.side='Alpine';offline=false;
+   state.day='2026-02-14';
+   const before=board;
+   write('days',[{id:'record-real',t:Date.now(),title:'Recorded day',runs:1,complete:true}]);
+   write('passLog',{earlier:[{date:state.day,hour:11,passes:2}]});
+   tryDay()`);
+ assert.equal(run("state.track.preview&&state.track.runs.length"),7);
+ assert.equal(run("state.day"),'2026-02-14');
+ assert.equal(run("before===board"),true);
+ assert.equal(run("countsFromDevice().counts.all.total"),2);
+ assert.equal(run("sessionKey"),null);
+ assert.equal(await run("saveRecord(true)"),false);
+ assert.equal(run("localCount(state.track);Object.keys(read('passLog',{})).length"),1);
+ assert.equal(run("summaryPayload(state.track).waits.length+passBuckets(state.track).length"),0);
+ assert.doesNotMatch(run("dayInfo()"),/Export GPX|Review my passes|Share summary|Delete this day|Saved days/);
+ run('exitPreview()');
+ assert.equal(run("state.track"),null);
+ assert.equal(run('state.side'),'Alpine');
+ assert.match(run('dayInfo()'),/Try sample[\s\S]*history:record-real/);
 });

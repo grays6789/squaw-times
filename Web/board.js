@@ -57,7 +57,7 @@ const getVisible=()=>liftByTraffic.filter(l=>l.side===state.side);
 let personalPasses={};
 function countsFromDevice(){
  const log=read('passLog',{}),counts={};
- if(state.track?.points?.length)log[state.track.start]=passBuckets(state.track);
+ if(!state.track?.preview&&state.track?.points?.length)log[state.track.start]=passBuckets(state.track);
  for(const entries of Object.values(log))for(const h of entries){
    if(h.date!==state.day)continue;
    const spot=h.trailId||h.cellId||'all',row=counts[spot]??={total:0,hours:{}};
