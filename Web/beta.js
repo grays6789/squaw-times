@@ -2,7 +2,7 @@
 // Only the server host is kept in preferences. The native bridge stores the
 // invitation in this iPhone's Keychain. It is never placed in a URL or markup.
 // Set this to the provisioned Worker hostname for distribution.
-const publicWaitHost='';
+const publicWaitHost='squaw-times-beta.graysonflynn114.workers.dev';
 const guestHost=()=>betaHost(read('guestHost',publicWaitHost));
 const beta={host:'',token:'',busy:false,revision:0};
 const betaToken=value=>typeof value==='string'&&/^[a-f0-9]{64}$/.test(value);

@@ -71,6 +71,6 @@ const run=s=>vm.runInContext(s,ctx);
  assert.equal(guest.activity['l-kt22'].queued.stalled,true);assert.equal(Object.keys(guest.counts).length,0);
  for(const method of ['POST','DELETE'])await assert.rejects(ctx.betaRequest(server,'',method,undefined,ctx.today(),true));
  await assert.rejects(ctx.betaRequest(server,token,'GET',undefined,ctx.today(),true));
- ctx.disconnectGroup();assert.equal(run('guestHost()'),'');
+ ctx.disconnectGroup();assert.equal(run('guestHost()'),run('publicWaitHost'));
  console.log('PASS guest read-only, group pairing, Keychain, strict host, response and outbound filters, disconnect, cold start')
 })().catch(e=>{console.log(e.stack?.replaceAll(token,'[REDACTED]'));process.exitCode=1})

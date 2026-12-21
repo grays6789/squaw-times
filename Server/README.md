@@ -8,6 +8,10 @@ Use Node.js 24 or newer. From this directory run `node test.mjs`. The tests crea
 
 ## Deploy the service
 
+The workflow `.github/workflows/group-server.yml` does steps 2 to 4 for you. It runs on every push to `main` that touches the Worker, and from the Actions tab with **Run workflow**. It uses the repository secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`. The token needs **Account → D1 → Edit** as well as Workers Scripts edit. The workflow finds the `squaw-times-beta` database by name, creating it on the first run, so the `database_id` placeholder in `wrangler.jsonc` can stay. If `ICECOAST_API_KEY` is set it is copied into the Worker for lift alerts. You still create `BETA_TOKENS` yourself, as in step 5, in the Worker's Cloudflare dashboard under **Settings → Variables and Secrets**.
+
+To deploy by hand instead:
+
 1. Open a terminal in this directory and sign in with `npx wrangler@4 login`.
 2. Run `npx wrangler@4 d1 create squaw-times-beta`. If the CLI asks to edit the configuration automatically, decline to avoid adding a second binding. Copy the returned database UUID into the existing `database_id` field in `wrangler.jsonc`. Keep the binding name `DB`.
 3. Apply the schema with `npx wrangler@4 d1 migrations apply squaw-times-beta --remote`. Existing installations need all pending migrations through `0009_resume.sql` before deploying this Worker.
