@@ -71,7 +71,7 @@ async function rebuildPassLog(day){
  }
 }
 function navigateTrack(q,key,title){
- stopPlay();state.dayMode='lifts';sessionName=title;sessionKey=key;state.track=q;state.focus=null;state.cursor=null;state.sel=null;state.tab='day';state.open=true;
+ stopPlay();state.dayMode='all';sessionName=title;sessionKey=key;state.track=q;state.focus=null;state.cursor=null;state.sel=null;state.tab='day';state.open=true;
  const anchor=q.segments?.find(s=>s.liftId||s.trailIds?.length);
  if(anchor)state.side=feat[anchor.liftId||anchor.trailIds[0]]?.side||state.side;
  render();const inside=q.points.filter(p=>inMap([p.lng,p.lat])).map(p=>[p.lng,p.lat]);if(inside.length)atlas.fit(inside,.5);else atlas.home()
@@ -147,7 +147,7 @@ function pauseGPS(){if(!engine)return;
 async function endGPS(stopNative=true){
  if(!engine)return;hideModal();clearTimeout(gpsTimer);
  if(watchId!==null)navigator.geolocation.clearWatch(watchId);watchId=null;mode='idle';
- const q=engine.summary(),finishedKey=sessionKey;if(typeof ownMeasurement==='function')ownMeasurement(q);engine=null;state.dayMode='lifts';state.track=q.points.length?q:null;state.tab='day';state.open=true;state.sel=null;state.fix=null;
+ const q=engine.summary(),finishedKey=sessionKey;if(typeof ownMeasurement==='function')ownMeasurement(q);engine=null;state.dayMode='all';state.focus=null;state.cursor=null;state.expanded=false;state.track=q.points.length?q:null;state.tab='day';state.open=true;state.sel=null;state.fix=null;
  if(nativeApp)setBackgroundSharing(false);
  if(stopNative&&nativeApp)nativeApp.stop();
  render(true);if(q.points.length){const geo=q.points.filter(p=>inMap([p.lng,p.lat])).map(p=>[p.lng,p.lat]);if(geo.length)atlas.fit(geo);else atlas.home();localCount(q);state.myPasses=true;const saved=await saveRecord(true);if(saved)toast('Day saved on this device.');if(sessionKey===finishedKey)await submitTrack(q,true);sync()}else toast('No GPS fixes to save.');
@@ -172,12 +172,17 @@ function runFocus(i){
  state.focus=r?[r.startIndex,r.endIndex]:null;state.cursor=null;
  refreshInfo();atlas.fit((r?q.points.slice(r.startIndex,r.endIndex+1):q.points).map(p=>[p.lng,p.lat]),.85)
 }
+function updatePlayback(q){
+ if($('#readout'))$('#readout').textContent=timeStr(q.points[state.cursor].t);
+ if($('#playingPart'))$('#playingPart').textContent=dayPlayback(q);
+ atlas.refresh()
+}
 function playDay(){
  if(replayer){stopPlay();return refreshInfo()}
  let q=state.track;if(!q)return;
  let [a,b]=state.focus||[0,q.points.length-1],step=Math.max(1,Math.ceil((b-a)/400));
  if(state.cursor==null||state.cursor>=b)state.cursor=a;
- replayer=setInterval(()=>{state.cursor=Math.min(b,(state.cursor??a)+step);if($('#position'))$('#position').value=state.cursor;if($('#readout'))$('#readout').textContent=timeStr(q.points[state.cursor].t);atlas.refresh();if(state.cursor>=b){stopPlay();refreshInfo()}},44);refreshInfo()
+ replayer=setInterval(()=>{state.cursor=Math.min(b,(state.cursor??a)+step);if($('#position'))$('#position').value=state.cursor;updatePlayback(q);if(state.cursor>=b){stopPlay();refreshInfo()}},44);refreshInfo()
 }
 
 

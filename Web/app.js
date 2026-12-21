@@ -18,7 +18,7 @@ function refreshInfo(reset=false){
    (noOpen?btn('mapMode:lifts','Show all','','dark'):btn('tab:lifts','List','list','dark')):'';
  $('.legend').innerHTML=mapping&&!state.open&&state.mapMode!=='runs'&&!noOpen?
    `<button data-act="sources" class="waitLegend" aria-label="Wait time colors and data sources"><b>MIN</b>${waitScale.map(([_,color,title])=>`<span><i style="background:${color}"></i>${title}</span>`).join('')}<span><i style="background:#607586"></i>—</span></button>`:
-   traffic?`<span>Quiet</span><b class="spectrum"></b><span>Busy</span>`:state.tab==='day'&&state.track?`<span class="drawkey"></span> ${state.dayMode==='trails'?'Trails skied':'Lifts taken'}`:mapping&&state.mapMode!=='runs'?'':Object.entries(grades).filter(([k])=>state.layers[k]&&state.layers.trails).map(([k,v])=>`<span>${diff({level:k})}${v}</span>`).join('');
+   traffic?`<span>Quiet</span><b class="spectrum"></b><span>Busy</span>`:state.tab==='day'&&state.track?dayLegend():mapping&&state.mapMode!=='runs'?'':Object.entries(grades).filter(([k])=>state.layers[k]&&state.layers.trails).map(([k,v])=>`<span>${diff({level:k})}${v}</span>`).join('');
  $('#mapSources').innerHTML=!mapping||state.open?'':state.sample?'Sample day':getVisible().some(x=>reportFor(x.id)?.origin==='Icecoast')?sourceLinks('Icecoast')+(getVisible().some(x=>reports(x.id)?.forecast)?' · '+snowLink():''):'';
  $('.topicons').innerHTML=focusLift?iconBtn('star:'+r.id,'star',state.fav.includes(r.id)?'Unsave lift':'Save lift',state.fav.includes(r.id)?'starred':''):iconBtn('layers','layers','Map layers');
  $('.regions').hidden=!!focusLift;
@@ -58,7 +58,7 @@ function render(reset=false){header();refreshInfo(reset)}
 function stopHour(){clearInterval(autoHour);autoHour=null}
 function go(tab){
  hideModal();stopHour();stopPlay();state.expanded=false;state.sel=null;state.cellMode=false;state.hour=-1;
- if(tab==='day'&&!isTracking()){state.dayMode='lifts';state.focus=null;state.cursor=null}
+ if(tab==='day'&&!isTracking()){state.dayMode='all';state.focus=null;state.cursor=null}
  if(tab==='map'&&state.tab!=='map')state.mapMode='open';
  if(tab==='map'&&!state.sample&&state.day!==today())source(false);
  if(tab==='day'&&sessionKey==='sample'&&!state.sample){state.track=null;state.focus=null;state.cursor=null;sessionKey=null}state.fromList=false;state.tab=tab;if(tab==='lifts'&&!state.sample&&state.day!==today())source(false);state.open=tab!=='map';state.expanded=tab==='lifts'||(tab==='day'&&!state.track);

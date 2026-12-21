@@ -310,6 +310,11 @@ test('sample shows repeat laps in the same and separate hours, once per place an
  assert.equal(run('atTime("t-easy-slider",9)'),2);
  assert.equal(run('atTime("t-mountain-run")'),2);
  for(const h of [10,11])assert.equal(run('atTime("t-mountain-run",'+h+')'),1);
+ assert.match(run('dayInfo()'),/Day timeline/);
+ assert.equal(run('daySegments(q).length'),14);
+ assert.equal(run("daySegments(q).map(s=>s.type).join(',')"),Array(7).fill('lift,ski').join(','));
+ assert.match(run('dayInfo()'),/myTraffic:t-mountain-run/);
+ run("state.dayMode='lifts'");
  assert.match(run('dayInfo()'),/Lifts taken/);
  assert.doesNotMatch(run('dayInfo()'),/chooseLane|tagWait|Regular|Singles|Edit line|Which line/);
  assert.equal(run('daySegments(q).length'),7);
@@ -444,13 +449,15 @@ test('guest delay flags suppress old medians, disappear on expiry and never over
  assert.equal(run('lastContact-=45000;queueWarning(id)'),'');
  assert.equal(run("lastContact=Date.now();remote[id]={status:'hold',time:Date.now(),origin:'Icecoast'};queueWarning(id)"),'');
 });
-test('My day defaults to actual lift segments, counts repeated rides and never invents a wait',()=>{
+test('My day combines rides and descents by default, counts repeated rides and never invents a wait',()=>{
  const run=reviewApp();
  run(`const day=new SkiEngine(mountain,samplePoints(mountain)).summary();
    const first=day.segments.find(s=>s.type==='lift');
    day.segments.push({...first,start:day.end+1,end:day.end+1+first.durationSec*1000});
    state.track=day;state.sample=true;sessionKey='sample';day.waits=[]`);
- assert.equal(run("state.dayMode"),"lifts");
+ assert.equal(run("state.dayMode"),"all");
+ assert.equal(run("daySegments(day).length"),15);
+ run("state.dayMode='lifts'");
  assert.equal(run("daySegments(day).length"),8);
  assert.match(run("dayInfo()"),/8 · Gold Coast Funitel/);
  assert.doesNotMatch(run("dayInfo()"),/Trails skied|Walk-on/);
@@ -497,4 +504,20 @@ test('Snowlist never opens a lift and a stale or wrong-side report cannot unlock
 test('Every name in the app resolves to one ID on its own mountain only',()=>{
  const run=app();
  assert.equal(run("mountain.lifts.every(l=>IceLifts.find(l.name,l.side)===l.id&&!IceLifts.find(l.name,l.side==='Alpine'?'Palisades':'Alpine'))"),true);
+});
+
+test('Combined replay follows the recorded order even with an unpaired descent or lift',()=>{
+ const run=reviewApp();
+ run("const q=new SkiEngine(mountain,samplePoints(mountain)).summary();state.track=q;sessionKey='sample';state.sample=true");
+ assert.equal(run("state.cursor=q.runs[0].startIndex+1;dayPlayback(q)"),'Skiing');
+ assert.equal(run("state.cursor=riddenLifts(q)[1].startIndex+1;dayPlayback(q)"),'On lift');
+ assert.equal(run("state.cursor=q.segments.find(s=>s.type==='wait').startIndex+1;dayPlayback(q)"),'In line');
+ assert.equal(run("daySegments({...q,segments:[]}).length"),7);
+ assert.equal(run("daySegments({...q,runs:[]}).length"),7);
+ run("q.segments=q.segments.filter(s=>s!==riddenLifts(q)[0]);q.runs.pop();state.cursor=null");
+ assert.equal(run("daySegments(q)[0].name"),"Easy Slider");
+ assert.equal(run("daySegments(q).at(-1).name"),"KT-22");
+ assert.equal(run("daySegments(q).length"),12);
+ assert.match(run("dayInfo()"),/Run 1, Easy Slider/);
+ assert.match(run("dayInfo()"),/Ride 1, Siberia Express/);
 });

@@ -104,34 +104,44 @@ const atlas=(()=>{
    }
  }
  function dayRoutes(q){
-   const list=daySegments(q),rides=state.dayMode!=='trails';
-   const focus=state.focus,drawn=new Set(),pins=[];
+   const list=daySegments(q),focus=state.focus,drawn=new Set(),pins=[];
+   const identity=s=>s.liftId||'run:'+s.name;
+   const counts=new Map();
+   for(const s of list)counts.set(identity(s),(counts.get(identity(s))||0)+1);
+   let cursorColor='#102d3e';
    for(const [index,s] of list.entries()){
+     const ride=s.type==='lift',ink=ride?'#186198':'#ed481c';
      if(focus&&(s.startIndex!==focus[0]||s.endIndex!==focus[1]))continue;
      if(state.cursor!=null&&s.startIndex>state.cursor)continue;
      const last=Math.min(s.endIndex,state.cursor??s.endIndex);
      const path=q.points.slice(s.startIndex,last+1).map(p=>xy(p.lng,p.lat));
      if(!path.length)continue;
-     stroke(path,'#fff',7);stroke(path,'#f34c23',4);
-     for(const pt of [path[0],path[path.length-1]])circle(...pt,4.2,'#102d3e','#fff',1.8);
-     if(!state.layers.labels||drawn.has(s.name)||path.length<2)continue;
-     drawn.add(s.name);
-     const count=focus||state.cursor!=null?1:list.filter(r=>r.name===s.name).length;
-     const name=(rides?s.name.replace(/ Express$/,''):s.name.split(' / ')[0])+(count>1?' ×'+count:'');
-     pins.push({index,path,name})
+     if(state.cursor!=null&&state.cursor<=s.endIndex)cursorColor=ink;
+     stroke(path,'#fff',7);stroke(path,ink,4,ride?[7,7]:[]);
+     for(const pt of [path[0],path[path.length-1]])circle(...pt,3.8,ink,'#fff',1.7);
+     const key=identity(s);
+     if(!state.layers.labels||drawn.has(key)||path.length<2)continue;
+     drawn.add(key);
+     const count=focus||state.cursor!=null?1:counts.get(key);
+     const name=(ride?s.name.replace(/ Express$/,''):s.name.split(' / ')[0])+(count>1?' ×'+count:'');
+     pins.push({index,path,name,ride})
    }
-   for(const {index,path,name} of pins){
+   const cursor=q.points[state.cursor];
+   if(cursor){
+     const [x,y]=xy(cursor.lng,cursor.lat);
+     occupied.push([x-12,x+12,y-12,y+12])
+   }
+   for(const {index,path,name,ride} of pins){
      const font='700 12px Body';g.font=font;
      const width=g.measureText(name).width+16;
      for(const portion of [.5,.8,.24,.1,.92]){
        const [x,y]=at(path,portion);
        if(!can(x,y,width+5,29))continue;
-       round(x-width/2,y-12,width,24,7,'#102d3ef5');
+       round(x-width/2,y-12,width,24,7,ride?'#124d78':'#a83814');
        text(name,x,y,font,'#fff');marks.push([x,y,width,24,index]);break
      }
    }
-   const cursor=q.points[state.cursor];
-   if(cursor)circle(...xy(cursor.lng,cursor.lat),6,'#f34c23','#fff',3)
+   if(cursor)circle(...xy(cursor.lng,cursor.lat),6,cursorColor,'#fff',3)
  }
  function route(){
    let q=state.track;if(!q)return;

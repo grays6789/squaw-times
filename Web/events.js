@@ -80,7 +80,7 @@ async function act(action){
   case 'closeLog':if(sessionKey==='sample'){state.myPasses=false;personalPasses={}}stopPlay();state.track=null;state.cursor=null;state.focus=null;sessionKey=null;return go('day');
   case 'sampleTrack':case 'history':state.expanded=false;await viewTrack(k==='sampleTrack'?'sample':v);$('#info').scrollTop=0;return;
   case 'dayMode':
-    state.dayMode=v==='trails'?'trails':'lifts';
+    state.dayMode=['trails','lifts'].includes(v)?v:'all';
     if(isTracking())return refreshInfo(true);
     return act('run:-1');
   case 'run':state.expanded=false;runFocus(+v);$('#info').scrollTop=0;return;
@@ -97,7 +97,7 @@ $('#ski').addEventListener('click',e=>{let a=e.target.closest('[data-act]');if(a
 $('#ski').addEventListener('input',e=>{
  const el=e.target;
  if(el.id==='query'){query=el.value;searchResults()}
- if(el.id==='position'){if(replayer){stopPlay();let b=$('[data-act="play"]');if(b)b.innerHTML=ico('play')+'Play'}state.cursor=Number(el.value);$('#readout').textContent=timeStr(state.track.points[state.cursor].t);atlas.refresh()}
+ if(el.id==='position'){if(replayer){stopPlay();let b=$('[data-act="play"]');if(b)b.innerHTML=ico('play')+'Play'}state.cursor=Number(el.value);updatePlayback(state.track)}
 });
 $('#ski').addEventListener('change',async e=>{
  let el=e.target;

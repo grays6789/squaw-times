@@ -31,7 +31,7 @@ vm.createContext(ctx);
 const fire = (name, detail) => listeners['squaw-' + name]({detail});
 const run = source => vm.runInContext(source, ctx);
 run(script);
-for (const file of ['data', 'engine', 'sample', 'board', 'activity', 'beta', 'record']) {
+for (const file of ['data', 'engine', 'sample', 'board', 'activity', 'beta', 'record', 'day']) {
   run(fs.readFileSync(path.join(web, file + '.js'), 'utf8'));
 }
 run('dbEntry = fakeStore; initNative()');
@@ -46,6 +46,7 @@ assert.equal(requests[0].action,'latest');
   fire('state', {status: 'recording', session, samples: 0, start: pts[0].t});
   assert.equal(run('mode'), 'recording');
   assert.equal(run('state.sample'), false);
+  assert.equal(run('state.dayMode'),'lifts');
   assert.equal(run('engine.points.length'), 0);
   for (const p of pts) {
     fire('gps',{...p,coords:{latitude:p.lat,longitude:p.lng,speed:p.speed,altitude:p.alt,accuracy:p.accuracy},timestamp:p.t});
@@ -66,7 +67,10 @@ assert.equal(requests[0].action,'latest');
   assert.equal(run('engine.points.length'), lastCount + 1);
   fire('state',{status:'recording',session});
   assert.equal(run('mode'), 'recording');
+  run("state.dayMode='trails'");
   await run('endGPS(false)');
+  assert.equal(run('state.dayMode'),'all');
+  assert.equal(run('daySegments(state.track).length'),14);
   assert.equal(run('mode'), 'idle');
   assert.equal(tracks.size, 1);
   assert.equal(tracks.has('sample'), false);
@@ -75,9 +79,17 @@ assert.equal(requests[0].action,'latest');
   assert.equal(run('state.sample'), true);
   assert.equal(tracks.size, 1);
   ctx.recordKey = key;
+  run("state.dayMode='lifts';state.focus=[3,7];state.cursor=5");
   await run('viewTrack(recordKey)');
   assert.equal(run('state.sample'), false);
   assert.equal(run('sessionKey'),key);
+  assert.equal(run('state.dayMode'),'all');
+  assert.equal(run('state.focus'),null);
+  assert.equal(run('state.cursor'),null);
+  assert.equal(run('daySegments(state.track).length'),14);
+  run('runFocus(1)');
+  assert.equal(run('state.focus[0]'),run('state.track.runs[0].startIndex'));
+  run('runFocus(-1)');
   assert.equal(run('state.track.points.length'),lastCount+1);
   console.log('Bridge checks passed. 7 descents, 7 waits, GPX export, paused recovery and separate sample and recorded data.');
 })().catch(error => { console.error(error); process.exitCode = 1 });
