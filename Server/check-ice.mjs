@@ -31,6 +31,9 @@ for(const [source,{side,slug}] of icecoastSources){
   const ids=new Set(mapped.map(r=>globalThis.IceLifts.find(r.name,side)));
   // Log only the shape of reported times (digits masked), never the values.
   const shapes=new Set(all.flatMap(r=>[r.open_time,r.close_time]).filter(v=>v!=null&&clockMinutes(v)==null).map(v=>String(v).slice(0,40).replace(/\d/g,"9")));
+  const counts={};
+  for (const r of all) {const k=String(r.operating_status??(r.open===true?"open(flag)":r.open===false?"closed(flag)":"none")).slice(0,20);counts[k]=(counts[k]||0)+1}
+  console.log(side,"operating_status counts",JSON.stringify(counts));
   console.log(side,"rows with a usable opening time",all.filter(r=>clockMinutes(r.open_time)!=null).length,"unreadable time formats",[...shapes].slice(0,5));
   console.log(side,"upstream rows",all.length,"validated",mapped.length,"distinct mapped lifts",ids.size,"fresh now",accepted.length);
   if(!ids.size || mapped.length!==all.length){
