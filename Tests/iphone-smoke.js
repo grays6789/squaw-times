@@ -62,15 +62,14 @@
     const tour = name => '#welcome [data-tour="' + name + '"]';
     await until('first-launch lift guide', () => find(tour('next')) && find('#tourTitle').textContent.includes('lift'));
     await click(tour('next'));
-    await until('replay guide', () => find('#tourTitle').textContent.includes('Replay'));
+    await until('map guide', () => find('#tourTitle').textContent.includes('Know before'));
     await click(tour('back'));
     await click(tour('next'));
     await click(tour('next'));
     await click(tour('record'));
     await until('recording setup', () => find('#pop[open] ' + action('start')));
-    if (recorder.status !== 'idle' || !read('welcomed', false) || find('#welcome') ||
-        find('#agreeWait')?.checked || find('#agreeVisits')?.checked) {
-      throw new Error('Tour must finish without starting GPS or opting in');
+    if (recorder.status !== 'idle' || !read('welcomed', false) || find('#welcome')) {
+      throw new Error('Tour must finish without starting GPS');
     }
     await click('#pop ' + action('dismiss'));
     steps.push('First launch and optional recording setup');

@@ -70,6 +70,7 @@ async function act(action){
   case 'trafficHelp':return popup('help','How passes work',`<p>Ski a run twice and it counts twice. Each descent counts once per named run and once per 150 m area it touches. Whole mountain counts the descent once.</p><p>We use the hour you first entered each place in Tahoe time. Stops and repeated GPS points on that descent add no passes.</p><p>Community totals need three different skiers per place and period. Hidden hours can make the daily total higher than the visible bars. Older reports labeled “unique skiers” have no lap data.</p>${btn('source','Change day','calendar-days','dark wide')}`);
   case 'about':return about();
   case 'privacy':return privacy();
+  case 'replayIntro':if(typeof showWelcome==='function'){hideModal();showWelcome()}return;
   case 'contribute':return contributionPreview();
   case 'shareReport':return shareSummary();
   case 'withdraw':return popup('remove','Withdraw reports?',`<p>Remove all your contributions for today and stop sharing. Your private recordings stay on this device.</p>${btn('yesWithdraw','Withdraw reports','trash-2','dark wide')}`);
