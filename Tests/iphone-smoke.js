@@ -86,7 +86,10 @@
     steps.push('Lifts and live Swift bridge');
     await click('#source');
     await until('Today and past traffic dates',()=>find('#pop[open] #pickDate')&&find('#pop '+action('live')));
-    if(/sample|simulated/i.test(find('#pop').textContent))throw Error('The day picker must use real dates only');
+    // The one sample entry is clearly labeled and opens the local My Day replay, never a fake board.
+    if(!/not real data/i.test(find('#pop '+action('sampleDay'))?.textContent||'')||
+       /sample|simulated/i.test([...find('#pop').querySelectorAll('button,label,p')].filter(e=>e.dataset.act!=='sampleDay'&&!e.closest('[data-act=sampleDay]')).map(e=>e.textContent).join(' ')))
+      throw Error('The day picker must label its only sample entry as not real data');
     await click('#pop '+action('dismiss'));
 
     for (const section of ['upper', 'lower']) {
