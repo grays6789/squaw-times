@@ -133,7 +133,7 @@ final class QueueSharing {
         if (measured?.verified && measured.accepted && !measured.partial &&
             now - measured.end < (measured.liftId === 'l-base-to-base-alpine' ? 480000 : 240000)) {
           const {liftId, end, seconds, quality} = measured;
-          body.waits = [{liftId, end, seconds, quality, method:'gps', lane:'all'}];
+          body.waits = [{liftId, end, seconds, quality, method:'gps'}];
         }
         if (proof && now - proof.observedAt < 240000) {
           const {liftId, boardedAt, observedAt, riseM, progressM, durationSec, quality, queueSec} = proof;

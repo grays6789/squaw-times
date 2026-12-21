@@ -89,12 +89,10 @@ function dayInfo(){
    if(laps.length)html+='<h3>Repeat laps</h3>'+laps.map(([id,n])=>row('myTraffic:'+id,'route',feat[id].name,n+' passes · View by hour')).join('');
   }
   if(lifts&&q.waits.length){
-   html+='<h3>Lift waits</h3>'+q.waits.map((w,i)=>{
+   html+='<h3>Lift waits</h3>'+q.waits.map(w=>{
     if(w.unclearEntry)return line(w.name,timeStr(w.end)+' · Unclear line entry','Excluded');
-    const lane=gpsLane(w),canLabel=sessionName==='Recorded day'&&w.verified&&w.accepted&&!w.partial&&validStamp(w.end);
-    const tag=w.partial?'Partial':!w.accepted?'Low confidence':!w.verified?'Unconfirmed':lane!=='all'?laneName(lane):'GPS';
-    return line(w.name,timeStr(w.end)+' · '+tag,w.seconds===0?'Walk-on':dur(w.seconds).slice(w.seconds>=3600?0:3))+
-      (canLabel?btn('chooseLane:'+i,lane==='all'?'Regular or singles?':'Edit line','','bare'):'')
+    const tag=w.partial?'Partial':!w.accepted?'Low confidence':!w.verified?'Unconfirmed':'GPS';
+    return line(w.name,timeStr(w.end)+' · '+tag,w.seconds===0?'Walk-on':dur(w.seconds).slice(w.seconds>=3600?0:3))
    }).join('');
   }
   if(!live){

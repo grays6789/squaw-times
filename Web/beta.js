@@ -46,18 +46,9 @@ function betaCleanBoard(raw,date){
   if(!band||raw.unlocked&&!betaInteger(m.minutes,0,180))return null;
   return {n:m.n,age:m.age,minutes:raw.unlocked?m.minutes:null,band,...(betaInteger(m.ttlMs,1,300000)?{ttlMs:m.ttlMs}:{})};
  }
- function report(row){
-  const valid=metric(row);if(!valid)return null;
-  valid.lanes={};
-  for(const name of ['single','regular']){
-   const lane=metric(row.lanes?.[name]);
-   if(lane&&lane.n<=valid.n)valid.lanes[name]=lane;
-  }
-  return valid;
- }
  for(const [id,row] of Object.entries(raw.lifts)){
   if(!betaLiftIDs.has(id))continue;
-  const gps=report(row);
+  const gps=metric(row);
   if(gps)lifts[id]=gps;
  }
  const resort=Array.isArray(raw.snowyLifts)||raw.palisades||raw.alpine||Array.isArray(raw.icecoast)||Array.isArray(raw.palisadesReport)?parseStatus(raw):{};
@@ -91,7 +82,7 @@ function betaBody(input){
   if(!w||!betaLiftIDs.has(w.liftId)||w.method!=='gps'||!Number.isFinite(w.end)||
      !Number.isFinite(w.seconds)||w.seconds<0||w.seconds>10800||w.partial||w.accepted===false||w.verified===false)continue;
   if(!(Number.isFinite(w.quality)&&w.quality>=0.65&&w.quality<=1))continue;
-  const item={liftId:w.liftId,lane:['regular','single'].includes(w.lane)?w.lane:'all',method:w.method,end:Math.round(w.end),seconds:Math.round(w.seconds)};
+  const item={liftId:w.liftId,method:w.method,end:Math.round(w.end),seconds:Math.round(w.seconds)};
   item.quality=w.quality;
   waits.push(item);
  }

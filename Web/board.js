@@ -41,33 +41,25 @@ function fakeBoard(){
    if(i%5===1||i%6===5)return;
    const min=[14,6,22,3,11,5,8,4,16,10,6,12,5,2,4,7][i]??(2+Math.floor(seeded(r.id)*8));
    let n=8+Math.floor(seeded('n'+r.id)*28),age=1+Math.floor(seeded('f'+r.id)*4);
-   lifts[r.id]={minutes:min,n,age,lanes:{single:{minutes:Math.max(1,min-4),n:Math.floor(n*.45),age:age+1},regular:{minutes:min+1,n:Math.ceil(n*.55),age}}};
+   lifts[r.id]={minutes:min,n,age};
  });
  return sampleCache={date:sampleDate,counts,lifts,unlocked:true};
 }
 const current=()=>state.sample?fakeBoard():board;
 const aliases=new Map(mountain.trails.map(f=>[f.id,mountain.trails.find(v=>v.name===f.name&&v.side===f.side).id])); const canonical=id=>aliases.get(id)||id;
 const atTime=(id,h=state.hour)=>{let record=trafficCounts()[canonical(id)];return h<0?record?.total:record?.hours[h]};
-const laneName=k=>k==='single'?'Singles':k==='regular'?'Regular':'All lines';
-const cohort=r=>['regular','single'].find(k=>r?.lanes?.[k]?.n===r.n)||'all';
+// Remove obsolete per-ride tags on upgrade. Recorded tracks remain private.
+try{localStorage.removeItem('st2-lineChoices')}catch{}
 function community(id){
  const raw=current().lifts[id],elapsed=state.sample?0:Date.now()-lastContact;
  if(!raw||!state.sample&&(state.day!==today()||board.date&&board.date!==state.day||elapsed<0||elapsed>=120000))return null;
- function fresh(row){
-   if(!row||!Number.isInteger(row.n)||row.n<3||!Number.isInteger(row.age)||row.age<0||row.age>5)return null;
-   if(!state.sample&&elapsed>=Math.min((5-row.age)*60000,row.ttlMs??300000))return null;
-   if(row.minutes==null?!['0–4 min','5–9 min','10–19 min','20+ min'].includes(row.band):
-      !Number.isInteger(row.minutes)||row.minutes<0||row.minutes>180)return null;
-   return {...row,age:row.age+Math.floor(elapsed/60000)};
- }
- const value=fresh(raw);
- if(!value)return null;
- const lanes={};
- for(const k of ['regular','single']){
-   const lane=fresh(raw.lanes?.[k]);
-   if(lane&&lane.n<=value.n)lanes[k]=lane
- }
- return {...value,lanes,lane:cohort({...value,lanes})}
+ // Only use the lift aggregate, including when reading an older board.
+ const {n,age,minutes,band,ttlMs}=raw;
+ if(!Number.isInteger(n)||n<3||!Number.isInteger(age)||age<0||age>5)return null;
+ if(!state.sample&&elapsed>=Math.min((5-age)*60000,ttlMs??300000))return null;
+ if(minutes==null?!['0–4 min','5–9 min','10–19 min','20+ min'].includes(band):
+    !Number.isInteger(minutes)||minutes<0||minutes>180)return null;
+ return {n,minutes,band,ttlMs,age:age+Math.floor(elapsed/60000)}
 }
 // Never derive an exact value from a locked range. Gray means no recent time.
 const waitScale=[

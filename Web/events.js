@@ -72,9 +72,7 @@ async function act(action){
   case 'contribute':return contributionPreview();
   case 'shareReport':return shareSummary();
   case 'withdraw':return popup('remove','Withdraw reports?',`<p>Remove all your contributions for today and stop sharing. Your private recordings stay on this device.</p>${btn('yesWithdraw','Withdraw reports','trash-2','dark wide')}`);
-  case 'yesWithdraw':write('lineChoices',{});shareHits=shareWaits=false;setBackgroundSharing(false);queueShared=false;hideModal();try{if(pending)await pending;await sendApi('DELETE');await sync();toast('Today’s shared reports removed.')}catch(e){toast('Could not confirm deletion. '+e.message)}return;
-  case 'chooseLane':return chooseLane(+v);
-  case 'tagWait':return tagWait(v);
+  case 'yesWithdraw':shareHits=shareWaits=false;setBackgroundSharing(false);queueShared=false;hideModal();try{if(pending)await pending;await sendApi('DELETE');await sync();toast('Today’s shared reports removed.')}catch(e){toast('Could not confirm deletion. '+e.message)}return;
   case 'record':stopHour();stopPlay();return launch();
   case 'start':return startGPS();
   case 'pause':return pauseGPS();
@@ -92,7 +90,7 @@ async function act(action){
   case 'import':hideModal();state.expanded=false;if(nativeApp)return nativeApp.importGPX();$('#importer').click();return;
   case 'export':return downloadGPX();
   case 'deleteDay':return popup('confirm','Delete from this device?',`<p>This removes the selected recording from My day. Shared reports are managed separately in Privacy.</p>${btn('delete:'+k,'Delete','trash-2','dark wide')}`);
-  case 'delete':hideModal();if(v==='deleteDay'){ownRides={};write('lineChoices',{});stopPlay();await dbEntry('delete',sessionKey);write('days',read('days',[]).filter(d=>d.id!==sessionKey));state.track=null;state.focus=null;sessionKey=null;write('own',{});write('passLog',{});personalPasses={};sync()}return render(true);
+  case 'delete':hideModal();if(v==='deleteDay'){ownRides={};stopPlay();await dbEntry('delete',sessionKey);write('days',read('days',[]).filter(d=>d.id!==sessionKey));state.track=null;state.focus=null;sessionKey=null;write('own',{});write('passLog',{});personalPasses={};sync()}return render(true);
   case 'fold':state.expanded=!state.expanded;render();return
  }
 }

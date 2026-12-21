@@ -54,7 +54,7 @@ Date.now=()=>now
 const lift=ids.lifts[4], trail=ids.trails[3], cell=ids.cells[3]
 const hit=(hour,spot=trail)=>({date:day,hour,trailId:spot})
 const tile=(hour)=>({date:day,hour,cellId:cell})
-const wait=(minutes,type="gps",extra={})=>({liftId:lift,method:type,quality:1,lane:'regular',end:now-60000,seconds:minutes*60,...extra})
+const wait=(minutes,type="gps",extra={})=>({liftId:lift,method:type,quality:1,end:now-60000,seconds:minutes*60,...extra})
 async function call(method,person,body,query='',status=200,opts={}){
  const headers={'content-type':'application/json',origin:'null'}
  if (person) headers.authorization='Bearer '+tokens[typeof person==='number'?person-1:0]
@@ -117,29 +117,31 @@ await call('GET','a',null,'?date=2026-02-30',400)
  now=baseTime;
  console.log('PASS: repeat laps, retransmission, stale uploads, multiple recordings, contributor privacy, withdrawal and rollover')
 }
-// Update a GPS classification without moving its boarding time or duplicating a skier.
-const laneLift=ids.lifts[6]
-const laneVote=(lane,minutes=4,extra={})=>wait(minutes,'gps',{liftId:laneLift,lane,...extra})
-for(const p of [1,2,3])await post(p,{waits:[laneVote('all')]})
-const obtain=async()=> (await get(1)).lifts[laneLift]
-assert.deepEqual((await obtain()).lanes,{})
-for(const p of [1,2,3]){
-  await post(p,{waits:[laneVote('single')]})
-  await post(p,{waits:[laneVote('all'),laneVote('regular',172)]})
-}
-assert.equal((await obtain()).lanes.single.minutes,4)
-assert.equal((await obtain()).n,3)
-assert.equal((await obtain()).ttlMs,240000)
-await post(2,{waits:[laneVote('regular',6,{end:now})]})
-assert.deepEqual((await obtain()).lanes,{})
-assert.equal((await obtain()).n,3)
-await call('POST',2,{waits:[laneVote('vip'),laneVote('regular',6,{verified:false})]},'',422)
-const original=now
-now+=300000
-assert.equal(await obtain(),undefined)
-now=original
-for(const p of [1,2,3])await call('DELETE',p)
-console.log('PASS: labeled boarding updates, stale GPS replay, corrections, duplicates, bad lanes and exact expiration')
+// Mix old tagged clients with a current one. A retry or relabel cannot
+// create a second vote, move its timestamp, or change its duration.
+const mixedLift=ids.lifts[6];
+const vote=(minutes,extra={})=>wait(minutes,'gps',{liftId:mixedLift,...extra});
+const obtain=async()=> (await get(1)).lifts[mixedLift];
+await post(1,{waits:[vote(3,{lane:'single'})]});
+await post(2,{waits:[vote(14,{lane:'regular'})]});
+await post(3,{waits:[vote(8)]});
+assert.equal((await obtain()).minutes,8);
+assert.equal((await obtain()).n,3);
+assert.equal((await obtain()).lanes,undefined);
+assert.equal((await obtain()).ttlMs,240000);
+assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM ski_waits WHERE lift=? AND lane!='all'").get(mixedLift).n,0);
+await post(3,{waits:[vote(99,{lane:'single'}),vote(1,{end:now-120000})]});
+assert.equal((await obtain()).minutes,8);
+await post(3,{waits:[vote(6,{end:now})]});
+assert.equal((await obtain()).minutes,6);
+assert.equal((await obtain()).n,3);
+await call('POST',2,{waits:[vote(6,{lane:'regular',verified:false})]},'',422);
+const original=now;
+now+=300000;
+assert.equal(await obtain(),undefined);
+now=original;
+for(const p of [1,2,3])await call('DELETE',p);
+console.log('PASS: one median per lift, legacy clients, duplicate and stale GPS uploads, expiration')
 for (let p=1;p<=3;p++) {
   const obs={hits:[hit(11),hit(12),hit(12),tile(12),...(p<3?[hit(10)]:[])],waits:[wait(p===3 ? 20 : p*5)]}
   const result=await post(p,obs)
@@ -167,17 +169,17 @@ assert.deepEqual(board.counts[cell],{total:3,hours:{12:3}})
 assert.equal(board.lifts[lift].n,3)
 assert.equal(board.lifts[lift].minutes,10)
 assert.equal(board.lifts[lift].age,1)
-assert.equal(board.lifts[lift].lanes.regular.minutes,10)
+assert.equal(board.lifts[lift].lanes,undefined)
 assert.equal((await get(4)).lifts[lift].minutes,10)
 assert.equal((await get()).lifts[lift].band,'10–19 min')
-assert.equal((await get()).lifts[lift].lanes.regular.minutes,10)
+assert.equal((await get()).lifts[lift].lanes,undefined)
 await call('POST',4,{waits:[wait(2,'manual')]},'',422)
 assert.equal((await get(4)).unlocked,true)
 assert.equal((await get(1)).lifts[lift].manual,undefined)
 assert.equal((await get(1)).lifts[lift].minutes,10)
 await post(3,{waits:[wait(8,'gps',{lane:'single',end:now})]})
 assert.equal((await get(3)).lifts[lift].minutes,8)
-assert.deepEqual((await get(1)).lifts[lift].lanes,{})
+assert.equal((await get(1)).lifts[lift].lanes,undefined)
 await call('DELETE',3)
 assert.deepEqual(await get(3),{date:day,counts:{},passes:{},lifts:{},unlocked:true})
 await post(3,{hits:[hit(12),tile(12)],waits:[wait(12,'manual')]})

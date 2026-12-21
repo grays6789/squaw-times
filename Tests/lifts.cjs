@@ -359,30 +359,29 @@ test('Wait colors use the same boundaries on the map, including a real zero and 
  assert.equal(run("waitColor({minutes:null,band:'20+ min'})"),colors[4]);
 });
 
-test('Freshness is independent for each lane, method and cohort, with no silent substitution',()=>{
- const run=app();
+test('Old board responses display only the lift-wide estimate until it expires',()=>{
+ const run=reviewApp();
  run(`lastContact=Date.now()-4000;
    board.lifts['l-kt-22']={n:8,minutes:11,age:1,ttlMs:10000,lanes:{
     regular:{n:5,minutes:14,age:1,ttlMs:10000},single:{n:3,minutes:3,age:4,ttlMs:4000}},
     manual:{n:7,minutes:9,age:0,lanes:{single:{n:4,minutes:5,age:2},regular:{n:3,minutes:16,age:0}}}};`);
  assert.equal(run("measured('l-kt-22').minutes"),11);
- assert.equal(run("measured('l-kt-22').lane"),'all');
- const html=run("lineReadings(measured('l-kt-22'))");
- assert.match(html,/Regular.*5 skiers · GPS.*14 min/);
- assert.doesNotMatch(html,/Singles|Timers/);
- assert.doesNotMatch(html,/>3 min<|>16 min</);
+ assert.equal(run("measured('l-kt-22').lanes"),undefined);
+ const html=run("state.fromList=true; liftInfo(feat['l-kt-22'])");
+ assert.match(html,/Live Wait Time/);
+ assert.doesNotMatch(html,/Regular|Singles|All lines|Unlabeled|>14 min<|>3 min<|>16 min</);
  run("lastContact=Date.now()-10000");
  assert.equal(run("measured('l-kt-22')"),null);
  run("lastContact=Date.now()-120000");
  assert.equal(run("measured('l-kt-22')"),null);
 });
 
-test('Only labeled cohorts earn a lane name, and pending or held queues cannot color lift waits',()=>{
+test('Legacy line details never appear, and held queues cannot color lift waits',()=>{
  const run=app();
  run(`lastContact=Date.now(); const rec={minutes:0,age:0,n:3};
    board.lifts['l-kt-22']={...rec,lanes:{single:rec,regular:{...rec,n:2}}}`);
- assert.equal(run("measured('l-kt-22').lane"),'single');
- assert.equal(run("lineReadings(measured('l-kt-22')).includes('Regular')"),false);
+ assert.equal(run("measured('l-kt-22').lane"),undefined);
+ assert.doesNotMatch(run("liftList()"),/Singles|Regular|All lines/);
  assert.equal(run("reports('l-kt-22').minutes"),0);
  run("remote['l-kt-22']={status:'hold',origin:'Palisades',time:Date.now()}");
  assert.equal(run("waitColor(reports('l-kt-22'))"),'#607586');
@@ -391,18 +390,15 @@ test('Only labeled cohorts earn a lane name, and pending or held queues cannot c
  assert.equal(run("reports('l-kt-22')"),null);
 });
 
-test('GPS lane labels are per boarding and private until explicitly shared. Imports cannot contribute',()=>{
+test('GPS uploads omit old line choices, imported rides and unverified waits',()=>{
  const run=app();
  run(fs.readFileSync(path.resolve(__dirname,'../Web/record.js'),'utf8'));
  run(`const ride={liftId:'l-kt-22',end:Date.now(),seconds:240,quality:.9,date:today(),accepted:true,verified:true};
  const data={hits:[],waits:[ride]};offline=false;sessionName='Imported GPX';sessionKey='import-1'`);
  assert.equal(run('summaryPayload(data).waits.length'),0);
- run("sessionName='Recorded day';sessionKey='record-1';write('lineChoices',{[laneKey(ride)]:{lane:'single',share:false}})");
- assert.equal(run('gpsLane(ride)'),'single');
- assert.equal(run('summaryPayload(data).waits[0].lane'),'all');
- run("write('lineChoices',{[laneKey(ride)]:{lane:'single',share:true}})");
- assert.equal(run('summaryPayload(data).waits[0].lane'),'single');
- assert.equal(run('gpsReport({...ride,end:ride.end-1}).lane'),'all');
+ run("sessionName='Recorded day';sessionKey='record-1';ride.lane='single';write('lineChoices',{[ride.liftId+'@'+ride.end]:{lane:'single',share:true}})");
+ assert.deepEqual(JSON.parse(run("JSON.stringify(summaryPayload(data).waits)")),[{liftId:'l-kt-22',end:winterNoon,seconds:240,quality:.9,method:'gps'}]);
+ assert.equal(run("typeof chooseLane"),'undefined');
  run('ride.verified=false');
  assert.equal(run('summaryPayload(data).waits.length'),0);
 });
@@ -435,6 +431,7 @@ test('sample shows repeat laps in the same and separate hours, once per place an
  assert.equal(run('atTime("t-mountain-run")'),2);
  for(const h of [10,11])assert.equal(run('atTime("t-mountain-run",'+h+')'),1);
  assert.match(run('dayInfo()'),/Lifts taken/);
+ assert.doesNotMatch(run('dayInfo()'),/chooseLane|tagWait|Regular|Singles|Edit line|Which line/);
  assert.equal(run('daySegments(q).length'),7);
  assert.match(run('dayInfo()'),/1 · Gold Coast Funitel/);
  assert.doesNotMatch(run('dayInfo()'),/Trails skied/);

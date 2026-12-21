@@ -34,7 +34,7 @@ Start recording before reaching the line. Allow **While Using the App** and **Pr
 
 At Base to Base on the Alpine side, the first part of the ride may not climb enough to confirm a wait. The app can check again farther along the cable. A delayed result keeps the original boarding time.
 
-To contribute, connect with your personal invitation and choose **Share GPS waits and lift activity**. The app times waits automatically. If you used one lane, label your verified wait in **My day** within 15 minutes. Leave a mixed or uncertain lane unlabeled. All lanes contribute to the overall result. Singles and regular each need three recent participants for separate results.
+To contribute, connect with your personal invitation and choose **Share GPS waits and lift activity**. The app times waits automatically. Each skier’s latest verified wait counts once per lift. Actual waits can vary between lines.
 
 ## How do I test it or delete my day?
 

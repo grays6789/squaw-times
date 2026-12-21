@@ -28,6 +28,7 @@ for (const point of points) {
   assert.ok(text.length < 4096);
   assert.doesNotMatch(text,/"(latitude|longitude|lat|lng|alt|altitude|speed|accuracy|name|points|trailId|hits|userId|token|device)"/);
   assert.ok(Object.keys(report).every(k=>['ascents','queue','waits'].includes(k)));
+  if (report.waits) assert.ok(report.waits.every(w=>!("lane" in w)));
   if (report.queue) assert.equal(report.queue.partial,false);
   if (report.ascents) assert.ok(report.ascents.every(a => a.queueSec >= 15 && a.durationSec >= 30 && a.riseM >= 12));
   reports.push(report);

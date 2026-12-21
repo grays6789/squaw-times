@@ -99,17 +99,6 @@ function estimate(rows, now, show) {
   const band=minutes<5 ? "0–4 min" : minutes<10 ? "5–9 min" : minutes<20 ? "10–19 min" : "20+ min";
   return {minutes: show ? minutes : null, band,ttlMs,n:rows.length, age:Math.max(0,Math.floor((now-last)/minute))};
 }
-function gpsEstimate(rows,now,show) {
-  const pooled=estimate(rows,now,show);
-  if (!pooled) return null;
-  const lanes ={};
-  for (const lane of ["single","regular"]) {
-    const group=estimate(rows.filter(row=>row.lane===lane),now,show);
-    if (group) lanes[lane]=group;
-  }
-  return {...pooled,lanes};
-}
-
 async function readDay(db,request,now,today,_key,waitsOnly=false) {
   const date=new URL(request.url).searchParams.get("date") || today;
   if(!/^\d{4}-\d{2}-\d{2}$/.test(date) || date>today ||
@@ -121,7 +110,7 @@ async function readDay(db,request,now,today,_key,waitsOnly=false) {
     waitsOnly?{results:[]}:db.prepare(date===today ? passesSQL("=") : "SELECT spot,total,hours FROM ski_pass_totals WHERE day=?").bind(date).all(),
     waitsOnly?{results:[]}:db.prepare(date===today ? countsSQL("=") : "SELECT spot,total,hours FROM ski_totals WHERE day=?").bind(date).all(),
     date===today
-      ? db.prepare("SELECT lift,lane,boarded,seconds FROM ski_waits WHERE day=? AND method='gps' AND boarded > ? AND boarded <= ?").bind(today,now-15*minute,now).all()
+      ? db.prepare("SELECT lift,boarded,seconds FROM ski_waits WHERE day=? AND method='gps' AND boarded > ? AND boarded <= ?").bind(today,now-15*minute,now).all()
       : Promise.resolve({results:[]            }),
   ]);
   function unpack(rows){
@@ -141,7 +130,7 @@ async function readDay(db,request,now,today,_key,waitsOnly=false) {
   }
   const board ={};
   for (const [lift,rows] of groups) {
-    const gps=gpsEstimate(rows,now,open);
+    const gps=estimate(rows,now,open);
     if(gps)board[lift]=gps;
   }
   const activity=date===today ? await readActivity(db,today,now,open) : {};
@@ -179,9 +168,8 @@ async function contribute(db, body, key, now, day, hour) {
        w.end<now-26*3600000 || stamp(w.end).day!==day || !Number.isFinite(w.seconds) ||
        w.seconds<0 || w.seconds>10800 || w.accepted===false || w.verified===false || w.partial || stamp(w.end-w.seconds*1000).day!==day) continue;
     if(w.method!=="gps" || !Number.isFinite(w.quality) || w.quality<0.65 || w.quality>1)continue;
-    const lane=w.lane ?? "all";
-    if (!["all","single","regular"].includes(lane)) continue;
-    samples.push({lift:w.liftId,method:"gps",lane,boarded:Math.min(Math.round(w.end),now),seconds:Math.round(w.seconds)});
+    // Older clients may send a line choice. Discard it before storage.
+    samples.push({lift:w.liftId,method:"gps",boarded:Math.min(Math.round(w.end),now),seconds:Math.round(w.seconds)});
   }
   const writes=activityWrites(db,body,key,now,day,lifts,stamp);
   if(buckets.size){
@@ -204,15 +192,13 @@ async function contribute(db, body, key, now, day, hour) {
     `).bind(day,key,JSON.stringify(entries)));
   }
   if(samples.length) {
+    // The existing schema requires a value in the legacy lane column.
     writes.push(db.prepare(`
       INSERT INTO ski_waits(day,person,lift,method,lane,boarded,seconds)
-      SELECT ?,?,json_extract(value,'$.lift'),json_extract(value,'$.method'),json_extract(value,'$.lane'),
+      SELECT ?,?,json_extract(value,'$.lift'),json_extract(value,'$.method'),'all',
              json_extract(value,'$.boarded'),json_extract(value,'$.seconds') FROM json_each(?) WHERE 1
       ON CONFLICT(day,person,lift,method) DO UPDATE SET lane=excluded.lane,boarded=excluded.boarded,seconds=excluded.seconds
       WHERE excluded.boarded>ski_waits.boarded
-         OR (excluded.method='gps' AND excluded.boarded=ski_waits.boarded
-             AND excluded.seconds=ski_waits.seconds AND excluded.lane IN ('regular','single')
-             AND ski_waits.lane!=excluded.lane)
     `).bind(day,key,JSON.stringify(samples)));
   }
   if(!writes.length) return send({error:"No valid reports for today in Tahoe."},422);

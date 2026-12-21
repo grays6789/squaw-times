@@ -16,7 +16,7 @@ Sharing is off by default. Turning it on during a recording may include earlier 
 
 | Choice | What the server receives | Why |
 | --- | --- | --- |
-| GPS waits and lift activity | Lift identifier, timing, seconds waited, optional lane, measurement method and quality, a possible stop and subsequent progress toward the lift, and summaries of uphill progress, elevation gain and duration | Estimate waits, identify changing lines and check for uphill movement |
+| GPS waits and lift activity | Lift identifier, timing, seconds waited, measurement method and quality, a possible stop and subsequent progress toward the lift, and summaries of uphill progress, elevation gain and duration | Estimate waits, identify changing lines and check for uphill movement |
 | Pass counts | Trail or 150 m area, Tahoe date and hour, number of passes and a random recording identifier | Count repeated descents and avoid counting retries twice |
 | iPhone lift alerts | Apple push notification token, subscription settings and a code derived from the invitation | Deliver and manage alerts through Apple Push Notification service |
 

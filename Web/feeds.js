@@ -67,7 +67,7 @@ function measured(id){
  if(!state.sample&&state.day===today()){
    const w=ownRides[id];
    if(!validStamp(w?.end))return null;
-   if(w&&Number.isFinite(w.seconds)&&w.seconds>=0&&w.seconds<=10800)return {own:true,lane:w.lane||'all',minutes:Math.round(w.seconds/60),age:Math.floor((Date.now()-w.end)/60000),n:1}
+   if(w&&Number.isFinite(w.seconds)&&w.seconds>=0&&w.seconds<=10800)return {own:true,minutes:Math.round(w.seconds/60),age:Math.floor((Date.now()-w.end)/60000),n:1}
  }
  return null
 }
@@ -80,7 +80,7 @@ function reports(id){
 }
 function ownMeasurement(q){
  if(!q||sessionName!=='Recorded day'||sessionKey==='sample')return;
- for(const w of q.waits)if(w.accepted&&w.verified&&!w.partial&&validStamp(w.end))ownRides[w.liftId]={...w,lane:gpsLane(w)}
+ for(const w of q.waits)if(w.accepted&&w.verified&&!w.partial&&validStamp(w.end))ownRides[w.liftId]={end:w.end,seconds:w.seconds}
 }
 
 function filterSaved(items,now){
@@ -120,7 +120,6 @@ function rollDate(){
  if(date===calendarDay)return;
  const rollover=state.day===calendarDay&&!state.sample;
  calendarDay=date;runSheet=null;forecasts={};remote={};resortStarted=receivedAt=0;ownRides={};
- write('lineChoices',{});
  if(rollover){state.day=date;personalPasses={};board={counts:{},lifts:{}};requestNo++;render()}
 }
 function scheduleOperations(){

@@ -37,7 +37,7 @@ function liftList(){
   const hours=TahoeHours.schedule(f.id,clock),name=liftName(f);
   const signal=activityLabel(f.id);
   const tag=r?statusHtml(r):known?'<span class="status unknown">No report</span>':'';
-  const reading=value?`<span class="reading"><b class="bigwait">${esc(waitNumber(value))}<i>min</i></b><small>${sourceName(value)}${value.lane==='single'?' · Singles':value.lane==='regular'?' · Regular':''}</small></span>`:'';
+  const reading=value?`<span class="reading"><b class="bigwait">${esc(waitNumber(value))}<i>min</i></b><small>${sourceName(value)}</small></span>`:'';
   return `<div class="liftItem ${r?.status||'unknown'} ${value?'hasTime':''}">
     <button type="button" data-act="pick:${f.id}" class="liftRow" data-lift="${f.id}">
       <span class="rowtext"><strong>${esc(name)}</strong>${value?tag:''}${signal?`<small class="rideSignal">${esc(signal)}</small>`:''}</span>
@@ -99,13 +99,6 @@ function renderRuns(openOnly){
    return link?`<button class="dayRow" data-act="pick:${id}">${contents}</button>`:`<div class="dayRow">${contents}</div>`
  }).join('')||'<p>No matching runs.</p>'
 }
-function lineReadings(a){
- if(!a||a.own)return '';
- return ['regular','single'].map(k=>{
-   const v=a.lanes?.[k];
-   return v?`<div class="line"><span>${laneName(k)}<small>${v.n} skiers · GPS · ${labelAgo(v.age)}</small></span><strong>${waitText(v)}</strong></div>`:''
- }).join('')
-}
 function nearList(r){
  const rows=atlas.nearby(r);
  if(!rows.length)return '';
@@ -116,10 +109,9 @@ function liftInfo(r){
  const forecast=b?.minutes==null?forecastFor(id,b):null;
  const reportOrigin=demo?'Simulated':b?.origin==='Palisades'?'Resort feed':'';
  const main=reports(id);
- const lane=a?.lane&&a.lane!=='all'?laneName(a.lane):a?.own?'My wait':'All lines';
  const nearby=typeof atlas!=='undefined'&&!off?nearList(r):'';
  if(small()&&!state.fromList&&!state.expanded){
-   const label=main?.forecast||main?.resort?sourceName(main):a?(a.own?'My wait · '+(a.lane==='all'?'Unlabeled':lane):'Live Wait Time'):'';
+   const label=main?sourceName(main):'';
    return `<div class="focusCard">
     <div class="spread"><h1>${esc(liftName(r))}</h1><strong>${main?esc(waitText(main)):esc(queueWarning(id)||'—')}</strong></div>
     <div class="spread"><span>${statusHtml(b)||'No report'} · ${toFeet(r.verticalM)} ft</span><small>${esc(label||'No estimate')}</small></div>
@@ -137,11 +129,10 @@ function liftInfo(r){
  ${b?.status==='partial'?'<div class="reportNote">Open to mid-station only. The upper section is not reported open.</div>':''}
  ${off?'<div class="reportNote">'+(b.status==='wind'?'The resort reports windy conditions. Public access is unconfirmed.':'No wait estimate for this status.')+'</div>':`<div class="waitBoard">
 
-   <div class="${a?'myMain':''}"><strong>${title}</strong><b style="color:${waitHue(a?.minutes)}">${a?waitText(a):'—'}</b><small>${a&&!a.own?lane+' · ':a?.lane&&a.lane!=='all'?lane+' · ':''}${message}</small></div>
+   <div class="${a?'myMain':''}"><strong>${title}</strong><b style="color:${waitHue(a?.minutes)}">${a?waitText(a):'—'}</b><small>${message}</small></div>
    <div><strong>${forecast?'Forecast':demo||b?.ikon?'Ikon Estimate':'Resort Estimate'}</strong><b>${forecast||b?.minutes!=null?esc(waitText(forecast||{minutes:b.minutes,resort:true})):'—'}</b><small>${forecast?snowLink()+' · '+timeStr(forecast.time):b?.minutes!=null?reportOrigin+' · '+(demo?'Estimate':timeStr(b.time)):'No estimate'}</small></div>
  </div>`}
  ${demo?'<div class="demonote">Sample day · All values are simulated</div>':''}
- ${lineReadings(a)}
  ${nearby}
 
  <p class="note">${b?.time?sourceLinks(b.origin)+' · '+timeStr(b.time)+' PT. ':''}${providerNames[id]?'Carpet location is approximate. ':''}Confirm access with the resort.${forecast?'<br>Forecast by '+snowLink()+' · '+weatherCredit():''}</p>
@@ -156,7 +147,7 @@ function dataSources(){
  ${btn('alerts','Lift alerts','bell','secondary wide')}
  <h3>Forecasts</h3><p>${snowLink()} models line lengths. Forecasts appear only for lifts reported open. We round forecasts and resort estimates to the nearest five minutes. Estimates that round to zero appear as &lt;5 min. Live waits keep their one-minute precision. ${weatherCredit()}.</p>
  <h3>Resort estimates</h3><p>${Object.values(board.resort||remote).some(r=>r.origin==='Palisades'&&validStamp(r.time))?'Estimates come from the resort feed.':'No current resort wait feed.'}</p>
- <h3>Live Wait Time</h3><p>We show the median of completed waits from at least three different skiers in 15 minutes. At least one must be from the last five minutes. Waits are detected automatically while you record your ski day. All lines includes unlabeled waits. Each lane needs three skiers of its own. You can label a verified GPS ride in My day within 15 minutes. Leave mixed lines unlabeled.</p>
+ <h3>Live Wait Time</h3><p>We show the median of completed waits from at least three different skiers in 15 minutes. At least one must be from the last five minutes. Waits are detected automatically while you record your ski day. Each skier’s latest verified wait counts once per lift. Your wait may vary depending on which line you join.</p>
  <p>Viewing waits does not require GPS. Three people reporting from the line can show how long they’ve waited so far. If that median exceeds recent completed waits by at least three minutes, we flag a possible increase. We flag a possible stop when at least three skiers and two thirds of reporters stop for a minute after making progress. Neither warning confirms a closure.</p>
  <p>If you stop to meet friends before joining a line, GPS can’t always tell when you joined. We exclude waits with a stationary start of 30 seconds or more. Stops after you’re moving in line still count.</p>
  <p>On the map, waits darken from orange to red. Gray means no time. A ~ marks an estimate. A dashed lift has an access restriction.</p>

@@ -123,43 +123,8 @@ function receive(point){
  geoError='';state.fix=[result.lng,result.lat];if(engine.points.length===1){if(inMap(state.fix))atlas.center(state.fix);else toast('Outside the resort map. Only private GPS stats are available.')}
  if(Date.now()-lastSummary<900){clearTimeout(gpsTimer);gpsTimer=setTimeout(snapshot,950)}else snapshot()
 }
-// An explicit per-boarding choice is the only lane signal. Parallel corrals
-// are closer together than a typical GPS fix. Never infer a lane from speed.
-const laneKey=w=>w.liftId+'@'+w.end;
-function gpsLane(w){return read('lineChoices',{})[laneKey(w)]?.lane||'all'}
-function gpsReport(w){
- const {liftId,end,seconds,quality}=w;
- return {liftId,end,seconds,quality,method:'gps',lane:read('lineChoices',{})[laneKey(w)]?.share?gpsLane(w):'all'}
-}
-function chooseLane(index){
- const w=state.track?.waits[index];
- if(sessionName!=='Recorded day'||!w?.verified||!w.accepted||w.partial||!validStamp(w.end))return toast('This wait is no longer current.');
- const opt=!offline&&!state.sample&&state.day===today();
- popup('lineChoice','Which line?',`<h3>${esc(w.name)} · ${dur(w.seconds)}</h3><p>Choose only if you stayed in that line. Leave it unlabeled if you switched.</p>
- ${['regular','single'].map(k=>btn('tagWait:'+k,laneName(k),gpsLane(w)===k?'check':'','secondary wide')).join('')}
- ${opt?check('alsoShare','Include this GPS wait and lane in community estimates',isTracking()&&shareWaits):''}
- <p>Shared choices apply to this boarding only.</p>`);
- $('#pop').dataset.wait=laneKey(w)
-}
-async function tagWait(lane){
- const w=state.track?.waits.find(v=>laneKey(v)===$('#pop').dataset.wait);
- if(!['single','regular'].includes(lane)||sessionName!=='Recorded day'||!w?.verified||!w.accepted||w.partial||!validStamp(w.end))return toast('This wait is no longer current.');
- const choices=Object.fromEntries(Object.entries(read('lineChoices',{})).filter(([k])=>validStamp(Number(k.split('@')[1]))));
- const share=!!$('#alsoShare')?.checked&&!offline&&!state.sample&&state.day===today();
- choices[laneKey(w)]={lane,share};
- if(!write('lineChoices',choices))return toast('Could not save your choice.');
- hideModal();ownMeasurement(state.track);refreshInfo();
- if(share){
-   let finish;const previous=pending;
-   pending=new Promise(resolve=>finish=resolve);
-   const request=pending;
-   try{
-     if(previous)await previous;
-     if(gpsLane(w)==='all'||offline||state.sample||state.day!==today())return;
-     await sendApi('POST',{waits:[gpsReport(w)]});sync();toast('Line shared.')
-   }catch{toast('Saved locally. Unable to share this wait.')}
-   finally{if(pending===request)pending=false;finish()}
- }
+function gpsReport({liftId,end,seconds,quality}){
+ return {liftId,end,seconds,quality,method:'gps'}
 }
 function snapshot(){
  if(!engine)return;const previousWaits=state.track?.waits?.filter(w=>w.verified).length||0;lastSummary=Date.now();state.track=engine.summary();if(typeof ownMeasurement==='function')ownMeasurement(state.track);

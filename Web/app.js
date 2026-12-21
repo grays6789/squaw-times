@@ -38,10 +38,8 @@ function scheduleExpiry(){
  const now=Date.now();
  let next=Infinity;
  function include(t){if(t>now)next=Math.min(next,t)}
- for(const group of Object.values(board.lifts)){
-   for(const row of [group,...Object.values(group.lanes||{})]){
-     if(row.n>=3)include(lastContact+Math.min(120000,(5-row.age)*60000,row.ttlMs??300000))
-   }
+ for(const row of Object.values(board.lifts)){
+   if(row.n>=3)include(lastContact+Math.min(120000,(5-row.age)*60000,row.ttlMs??300000))
  }
  for(const item of Object.values(board.activity||{})){
    const q=item.queued;
@@ -196,7 +194,7 @@ function launch(){
 function privacy(){
  popup('privacy','Your location data',`<p>${external('https://github.com/grays6789/squaw-times/blob/main/PRIVACY.md','Privacy policy')} &nbsp; · &nbsp; ${external('https://github.com/grays6789/squaw-times/blob/main/SUPPORT.md','Contact support')}</p>
  <p>You can view community waits without recording or sharing. Full GPS routes and imported GPX files stay on this device. Only explicitly shared summaries leave it. Status and forecast checks contact Snowy Roads, Snowlist and, as a fallback, Liftie. They receive network information such as your IP address. We send them no GPS points or ski reports. Your map position is never shown to other skiers.</p>
- ${offline?'<p>Your recordings stay local. </p>':`<p>Aggregate waits and queue warnings can be public. If you opt in, lift reports contain a lift, lane, duration, method, boarding time, queue progress and possible stops, distance traveled along the lift, altitude gain and quality. A queued report expires after 90 seconds, a ride signal after four minutes. Traffic reports include hourly pass counts, trail or area IDs and a random recording code. Both use a daily account code to avoid duplicates. These observations may still describe your movement.</p><p>After the Tahoe day ends, the next board request converts visits into totals and removes the daily records. Shared counts require three different skiers.</p>`}
+ ${offline?'<p>Your recordings stay local. </p>':`<p>Aggregate waits and queue warnings can be public. If you opt in, lift reports contain a lift, duration, method, boarding time, queue progress and possible stops, distance traveled along the lift, altitude gain and quality. A queued report expires after 90 seconds, a ride signal after four minutes. Traffic reports include hourly pass counts, trail or area IDs and a random recording code. Both use a daily account code to avoid duplicates. These observations may still describe your movement.</p><p>After the Tahoe day ends, the next board request converts visits into totals and removes the daily records. Shared counts require three different skiers.</p>`}
  ${isTracking()&&!offline?`${check('toggleWait','Share GPS waits and lift activity for this session',shareWaits)}${check('toggleHits','Share pass counts for this session',shareHits)}<p>Turning sharing on includes earlier activity from this session.</p>`:''}
  ${nativeApp?btn('group',offline?'Community waits':'Manage test group','key-round','secondary wide'):''}
  ${!offline?btn('withdraw','Withdraw today’s shared reports','trash-2','secondary wide'):''}
