@@ -1,3 +1,4 @@
+import {predict} from "./prediction.mjs";
 import ids from "./ids.mjs";
 import {activityWrites,readActivity,validActivityBody} from "./activity.mjs";
 
@@ -110,7 +111,7 @@ async function readDay(db,request,now,today,_key,waitsOnly=false) {
     waitsOnly?{results:[]}:db.prepare(date===today ? passesSQL("=") : "SELECT spot,total,hours FROM ski_pass_totals WHERE day=?").bind(date).all(),
     waitsOnly?{results:[]}:db.prepare(date===today ? countsSQL("=") : "SELECT spot,total,hours FROM ski_totals WHERE day=?").bind(date).all(),
     date===today
-      ? db.prepare("SELECT lift,boarded,seconds FROM ski_waits WHERE day=? AND method='gps' AND boarded > ? AND boarded <= ?").bind(today,now-15*minute,now).all()
+      ? db.prepare("SELECT person,lift,boarded,seconds FROM ski_waits WHERE day=? AND method='gps' AND boarded > ? AND boarded <= ?").bind(today,now-15*minute,now).all()
       : Promise.resolve({results:[]            }),
   ]);
   function unpack(rows){
@@ -133,7 +134,12 @@ async function readDay(db,request,now,today,_key,waitsOnly=false) {
     const gps=estimate(rows,now,open);
     if(gps)board[lift]=gps;
   }
-  const activity=date===today ? await readActivity(db,today,now,open) : {};
+  const lines=new Map();
+  const activity=date===today ? await readActivity(db,today,now,open,lines) : {};
+  for(const [id,m] of Object.entries(board)){
+    const prediction=predict(groups.get(id),lines.get(id)||[],now,m,activity[id]?.queued);
+    if(prediction)m.prediction=prediction;
+  }
   if (waitsOnly) {
     for (const [id,entry] of Object.entries(activity)) {
       if (entry.queued) activity[id]={queued:entry.queued};

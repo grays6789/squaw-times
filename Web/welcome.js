@@ -1,5 +1,5 @@
 'use strict';
-// The iPhone tour is independent of the live board. Draw the examples from
+// The iPhone tour is independent of the live board. Draw the map from
 // bundled geometry so onboarding never needs network access or a GPS fix.
 function tourMap(page){
  const replay=page===1;
@@ -14,24 +14,23 @@ function tourMap(page){
      <polyline points="${points}" stroke="${color}" stroke-width="4.5" stroke-dasharray="${dash||'none'}"/>
      ${[path[0],path.at(-1)].map(p=>{const [x,y]=xy(p);return `<circle cx="${x}" cy="${y}" r="5.5" stroke="white" stroke-width="2.5" fill="${color}"/>`}).join('')}</g>`
  }
- function label(x,y,width,name,color,minutes){
-   const wait=minutes?57:0;
+ function label(x,y,width,name,color){
    return `<g transform="translate(${x} ${y})" font-family="Body" font-weight="700" font-size="14" text-anchor="middle">
-     <rect x="-2" y="-2" width="${width+wait+4}" height="38" rx="10" fill="white"/>
-     <rect width="${width+wait}" height="34" rx="8" fill="${color}"/>
+     <rect x="-2" y="-2" width="${width+4}" height="38" rx="10" fill="white"/>
+     <rect width="${width}" height="34" rx="8" fill="${color}"/>
      <text x="${width/2}" y="22" fill="white">${name}</text>
-     ${minutes?`<rect x="${width}" width="${wait}" height="34" rx="7" fill="white"/><text x="${width+wait/2}" y="22" fill="${color}">${minutes} min</text>`:''}</g>`
+</g>`
  }
  const kt=feat['l-kt-22'].path;
  const overlay=replay?
    line(kt,'#165987','8 9')+
    line([...feat['t-the-saddle'].path,...feat['t-mountain-run'].path.slice(42)],'#dc431d')+
    label(246,139,70,'KT-22','#165987')+label(37,103,127,'Mountain Run','#ac3716'):
-   line(feat['l-headwall-express'].path,'#cd411d')+line(kt,'#15604a')+
-   label(53,166,92,'Headwall','#b82e12',15)+label(215,92,68,'KT-22','#126247',5);
+   line(feat['l-headwall-express'].path,'#165987')+line(kt,'#165987')+
+   label(78,166,92,'Headwall','#122b3d')+label(245,92,68,'KT-22','#122b3d');
  return `<svg viewBox="0 0 390 300" preserveAspectRatio="xMidYMid slice" width="100%" height="100%">
    <image href="${asset}terrain.jpg" x="${left}" y="${top}" width="${.115*dx}" height="${.099*dy}" preserveAspectRatio="none"/>
-   ${overlay}</svg><span class="tourSample">Sample ${replay?'lap':'waits'}</span>`
+   ${overlay}</svg>`
 }
 function tourLift(){
  // Echo the orange cable and cabin from the KT mark.

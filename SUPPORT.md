@@ -13,7 +13,7 @@
 
 Once recording starts, you can lock your phone. Use **Pause** for a break. At the end of the day choose **End day → End and save**. If the app recovers a paused recording, resume it before skiing again.
 
-Want to explore first? Choose **My day → Try sample**. The sample uses simulated lifts, waits and runs and doesn’t use GPS or send reports.
+To review a track without starting GPS, choose **My day → Import GPX** and open a timed recording from Palisades or Alpine. Imported tracks stay on your device and never contribute to live waits.
 
 ## Lift waits
 
@@ -21,16 +21,23 @@ Choose **Palisades** or **Alpine** in **Lifts**. Tap an Upper or Lower Mountain 
 
 | Display | What it means |
 | --- | --- |
+| Joining now | KT Times predicts the full wait if you enter now. The ~ marks a prediction. Tap the lift to see how long recent riders actually waited. |
 | Live Wait Time | The median completed wait from at least three different skiers in the last 15 minutes. At least one must have boarded within five minutes. Each person’s latest verified wait counts once per lift. |
 | Palisades estimate | Snowlist models this wait for an open lift. The resort doesn’t supply it. We round to the nearest five minutes and show **&lt;5 min** when it rounds to zero. A ~ on the map marks an estimate. |
 | My wait | Your own recent GPS measurement. |
 | Reporting · minutes so far | Time already spent in line by skiers who are still waiting. Their final waits may be longer. |
 | Line may be stopped | At least three skiers and two thirds of those reporting showed little movement for a minute after making progress. This alone doesn’t confirm a lift hold. |
-| Wait may be growing | The median time already spent in line is at least three minutes longer than the median completed wait. |
+| Wait may be growing | People still in line have already waited at least three minutes longer at the median than the prediction or, if unavailable, the recent measured wait. |
 | Icecoast | The source of lift status. Reports expire after 15 minutes. |
 | Likely open | Several devices detected movement in line or uphill. Staff may be riding. Check the mountain report and posted signs before assuming public access. |
 
 A dash can mean too few reports, stale information or restricted access. KT Times is independent of Palisades Tahoe and Ikon Pass. Check the [mountain report](https://www.palisadestahoe.com/mountain-information/mountain-report) and follow patrol instructions.
+
+### How are growing lines handled?
+
+On a connected community server, KT Times compares when people entered the line with how long they waited before boarding. A prediction needs at least four recent riders who entered at different times and enough consistent evidence of how the line is changing. With enough reports, the app also checks for a rush of new arrivals compared with recent boarding activity. A prediction expires within a minute unless refreshed. A possible stop replaces the headline time with a warning.
+
+If one skier boarded after 15 minutes while two others have waited 5 and 10 minutes, only the first skier has a completed wait. A new arrival hasn’t finished waiting either. Those four reports alone cannot establish the wait for someone joining now.
 
 ### Why didn’t my wait count?
 

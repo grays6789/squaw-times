@@ -13,7 +13,7 @@ const ctx={
  write(key,v){m.set(key,v);return true},read(key,fallback){return m.get(key)??fallback},
  esc:String,btn:()=>'',popup(d,t,h){ctx.dialogName=d;assert.equal(h.includes(token),false)},
  hideModal(){ctx.dialogName='';dom['#pop'].dispatchEvent(new Event('close'))},
- render(){},toast(t){assert.equal(t.includes(token),false)},source(){},dialogName:'',state:{sample:false,day:'2026-12-20'},
+ render(){},toast(t){assert.equal(t.includes(token),false)},source(){},dialogName:'',state:{day:'2026-12-20'},
  $:i=>dom[i],today:()=>'2026-12-20',offline:true,shareWaits:true,shareHits:true,
  nativeApp:{saveBoardToken(h,t){stored[h]=t;keyResponse(h,t)},openBoardToken(h){keyResponse(h,stored[h]||'')},removeBoardToken(h){delete stored[h]}},
  mountain:{lifts:[{id:'l-kt22'}],trails:[{id:'t-1'}]},

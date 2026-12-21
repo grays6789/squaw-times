@@ -6,7 +6,7 @@ KT Times is an independent ski tracker for Palisades Tahoe and Alpine. **You can
 
 ## Location and recording
 
-The iPhone welcome tour uses sample data. It doesn’t start GPS, opt you into sharing or turn on notifications. The app remembers on your device when you finish or skip the tour.
+The iPhone welcome tour uses the map bundled with the app. It doesn’t start GPS, opt you into sharing or turn on notifications. The app remembers on your device when you finish or skip the tour.
 
 **Record a day** opens setup. When you tap **Start GPS**, or start recording in **GPS controls & archive**, the same iPhone recorder uses precise location, timestamps, altitude, speed and GPS accuracy to identify runs, lifts and possible waits. Recording can continue when the app is in the background or your screen is locked. Pause or finish to stop recording. You can change location permission in iPhone Settings.
 
@@ -24,7 +24,7 @@ Sharing is off by default. Joining a ski group doesn’t share your history. You
 
 A lift and boarding time can identify a precise location. Trail and area summaries can reveal where and when you skied. Even in a group result, someone may be able to infer that you participated.
 
-Group results require at least three qualifying participant codes. **Anyone can read aggregate lift waits and queue warnings** on servers that enable public access. The public waits endpoint excludes pass histories, individual reports and uphill events. Other skiers can’t see your live position or full route through the board.
+Group results require at least three qualifying participant codes. A community server can use these reports to compare arrival and boarding patterns and predict the wait for a new arrival. **Anyone can read aggregate lift waits, predictions and queue warnings** on servers that enable public access. The public waits endpoint excludes pass histories, individual reports and uphill events. Other skiers can’t see your live position or full route through the board.
 
 The iPhone group service uses HTTPS and is designed for Cloudflare Workers and D1. Only connect to a server you trust. Its operator manages invitations and can access the summaries it receives. Your invitation is saved in the iPhone Keychain. The server uses a daily code derived from that invitation to prevent duplicate votes. A group organizer may know which invitation belongs to you.
 

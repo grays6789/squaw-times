@@ -12,10 +12,15 @@ require_file() {
 }
 
 for resource in index.html style.css boot.js data.js engine.js hours.js board.js icecoast.js feeds.js operations.js activity.js beta.js lifts.js map.js record.js \
-    events.js welcome.js app.js icons.js sample.js day.js panels.js mountain.json terrain.jpg \
+    events.js welcome.js app.js icons.js day.js panels.js mountain.json terrain.jpg \
     base.woff bold.woff display.woff logo.woff mono.woff logo.svg; do
     require_file "Web/$resource"
 done
+
+if [[ -e Web/sample.js || -e Web/track.js || -e Web/Example.gpx ]]; then
+    echo "error: Test tracks must stay outside the app bundle." >&2
+    exit 1
+fi
 
 # A Git LFS pointer or a truncated upload must not become the distributed offline map.
 if (( $(wc -c < Web/terrain.jpg) < 100000 || $(wc -c < Web/mountain.json) < 10000 )); then

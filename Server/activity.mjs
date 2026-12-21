@@ -162,9 +162,14 @@ export function summarizeActivity(rows,now,show) {
   return result;
 }
 
-export async function readActivity(db,day,now,show) {
+export async function readActivity(db,day,now,show,lines) {
   const {results}=await db.prepare(
-    "SELECT lift,kind,observed,seconds,stalled,resumed FROM ski_activity WHERE day=? AND observed>? AND observed<=?"
+    "SELECT person,lift,kind,observed,seconds,stalled,resumed FROM ski_activity WHERE day=? AND observed>? AND observed<=?"
   ).bind(day,now-ascentTTL,now).all();
+  if(lines) for(const row of results){
+    if(row.kind!=="queued" || !recent(row.observed,now,queueTTL)) continue;
+    if(!lines.has(row.lift)) lines.set(row.lift,[]);
+    lines.get(row.lift).push(row);
+  }
   return summarizeActivity(results,now,show);
 }

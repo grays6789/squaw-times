@@ -35,7 +35,8 @@ function appPrompt(){popup('app','Get KT Times for iPhone',`<p>This web version 
 function navButton(id,i,label,yes){return `<button class="${yes?'selected':''}" data-act="tab:${id}" aria-pressed="${yes}">${ico(i,19)}<span>${label}</span></button>`}
 function header(){
  for(const nav of ['#mobile','#desktop'])$(nav).innerHTML=[['lifts','chair','Lifts'],['map','map','Map'],['traffic','chart-column','Traffic'],['day','route','My day']].filter(([id])=>!webEdition||id==='lifts'||id==='map').map(([id,i,l])=>navButton(id,i,l,id===state.tab)).join('');
- $('#source').innerHTML=`${ico('calendar-days',16)} ${state.sample?'Sample day':state.day===today()?'Today':labelDate(state.day).split(',')[0]} ${ico('chevron-down',13)}`;
+ $('#source').hidden=webEdition;
+ $('#source').innerHTML=`${ico('calendar-days',16)} ${state.day===today()?'Today':labelDate(state.day).split(',')[0]} ${ico('chevron-down',13)}`;
  $('#record').innerHTML=webEdition?appStoreLink('rec appstore',small()?'Get the app':'Get the iPhone app'):isTracking()?btn('tab:day',mode==='paused'?'Paused':'Recording','circle-dot','rec ongoing'):btn('record','Record','circle-dot','rec');
 }
 function trailInfo(r){
@@ -45,7 +46,7 @@ function trailInfo(r){
  return `<div class="railhead"><div class="spread"><span class="back">${diff(r)}${grades[r.level]} · ${r.side}</span>${iconBtn('back','x','Close')}</div><h1>${esc(r.name)}</h1></div>
  <div class="pad"><div class="stats">${stat(miles(r.lengthM),'Distance','mi')}${stat(toFeet(r.verticalM),'Vertical','ft')}</div>
  <div class="profile"><svg viewBox="0 0 296 65" preserveAspectRatio="none" width="100%" height="64"><polygon fill="#e5edf2" points="0,65 ${shape} 296,65"/><polyline fill="none" stroke="#2a5067" stroke-width="2" points="${shape}"/></svg><div class="spread muted"><span>${toFeet(ys[0])} ft</span><span>${toFeet(ys.at(-1))} ft</span></div></div>
- ${webEdition?'':`<div class="line">${legacyTraffic()?'Unique skiers':privateTraffic()?'My passes':'Tracked passes'} · ${state.sample?'Sample':state.day===today()?'Today':labelDate(state.day)}<b>${numOrDash(atTime(r.id,-1))}</b></div>
+ ${webEdition?'':`<div class="line">${legacyTraffic()?'Unique skiers':privateTraffic()?'My passes':'Tracked passes'} · ${state.day===today()?'Today':labelDate(state.day)}<b>${numOrDash(atTime(r.id,-1))}</b></div>
  ${btn('trafficHere','Hourly traffic','chart-column','dark wide')}`}
  <p class="note">Community mapping. Check signs and patrol instructions for access.</p>${officialLink()}</div>`
 }
@@ -60,11 +61,11 @@ function trafficInfo(){
  const id=state.sel||'all',r=feat[id],area=id!=='all'&&!r,hr=state.hour,n=atTime(id),data=trafficCounts()[canonical(id)]?.hours||{},hi=Math.max(1,...Object.values(data));
  const mine=privateTraffic(),old=legacyTraffic(),hrs=trafficHours();
  const unit=old?(n===1?'unique skier':'unique skiers'):id==='all'?(n===1?'descent':'descents'):(n===1?'pass':'passes');
- const scope=mine?'My passes':state.sample?'Sample day':'Community',canSwitch=state.sample?typeof sessionKey!=='undefined'&&sessionKey==='sample':!offline;
+ const scope=mine?'My passes':'Community',canSwitch=!offline;
  const hour=h=>fmtHr(h%24);
- const hint=loadError&&!state.sample&&!mine?esc(loadError):!n?(mine?'No recorded passes here for this period.':'No published count. Community totals need three different skiers.'):old?'This earlier report only counted unique skiers.':'Repeat laps count separately. Times are local to Tahoe.';
+ const hint=loadError&&!mine?esc(loadError):!n?(mine?'No recorded passes here for this period.':'No published count. Community totals need three different skiers.'):old?'This earlier report only counted unique skiers.':'Repeat laps count separately. Times are local to Tahoe.';
  return `<div class="railhead trafficHead">
- <div class="spread"><h1>Traffic</h1>${btn('source',(state.sample?'Sample · ':'')+labelDate(state.sample?sampleDate:state.day),'calendar-days','datePick')}</div>
+ <div class="spread"><h1>Traffic</h1>${btn('source',labelDate(state.day),'calendar-days','datePick')}</div>
  <div class="trafficModes"><div class="chips wide">${btn('runsMode','Runs','route',!state.cellMode?'pick':'')}${btn('areaMode','Areas','square-dashed',state.cellMode?'pick':'')}</div>
  ${btn('search','Find run','search','findRun')}</div></div>
  <div class="pad trafik">

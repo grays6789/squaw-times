@@ -316,6 +316,40 @@ for(const change of [{liftId:'l-nonexistent'},{method:'manual'},{quality:0.64},{
   await noVote({queue:queued(300,change)});
 }
 await noVote({queue:queued(19)});
+// The same measured wait stays available for old clients and guests.
+{
+ for(let i=0;i<5;i++){
+   await post(i+1,{waits:[wait(8+i*.5,'gps',{liftId:wa,end:now-(11-i*2.5)*60000})]});
+ }
+ const item=(await get(1)).lifts[wa];
+ assert.equal(item.minutes,9);
+ assert.equal(item.prediction.minutes,12);
+ assert.deepEqual(item.prediction,{minutes:12,ttlMs:60000});
+ assert.deepEqual((await (await view()).json()).lifts[wa],item);
+ for(const who of [1,2,3])await post(who,{queue:queued(150,{stalled:true})});
+ assert.equal((await get(1)).lifts[wa].prediction,undefined);
+ for(const who of [1,2,3,4,5])await call('DELETE',who);
+}
+await import('../Tests/prediction-replay.mjs');
+// One verified boarding, two ongoing waits and a newcomer. Only the
+// three fresh in-line observations can form a provisional reading.
+{
+ const start=now;
+ await post(4,{waits:[wait(15,'gps',{liftId:wa,end:now-30000})]});
+ await post(2,{queue:queued(300)});
+ await post(3,{queue:queued(600)});
+ assert.equal((await get(1)).lifts[wa],undefined);
+ assert.equal((await activity())[wa],undefined);
+ now+=30000;
+ for(const [who,seconds] of [[1,30],[2,330],[3,630]])await post(who,{queue:queued(seconds)});
+ const current=await get(1);
+ assert.equal(current.activity[wa].queued.n,3);
+ assert.equal(current.activity[wa].queued.minutes,5);
+ assert.equal(current.lifts[wa],undefined);
+ for(const who of [1,2,3])await post(who,{queue:null});
+ await call('DELETE',4);
+ now=start;
+}
 await noVote({queue:queued(89,{stalled:true})});
 await noVote({queue:queued(125,{stalled:"true"})});
 await noVote({queue:queued(5401)});

@@ -122,8 +122,11 @@
 
     await tab('day');
     await until('My day with iPhone recorder', () => title() === 'My day' && find(action('native'))?.textContent.includes('GPS controls'));
-    await click(action('sampleTrack'));
-    await until('seven sample runs', () => title() === 'Sample day' &&
+    if (find(action('sampleTrack')) || find(action('sample')) || find(action('alertDemo'))) {
+      throw new Error('Production UI exposed a demo control');
+    }
+    await importTrack(SkiEngine.toGPX(samplePoints(mountain)));
+    await until('seven imported runs', () => title() === 'My day' &&
       find('#info .stats.trip > div:nth-child(3) b')?.textContent.trim() === '7', 12000);
     await until('combined day overview', () => find(action('dayMode:all')+'[aria-pressed=true]') &&
       document.querySelectorAll('.lapRail button').length === 14);
@@ -152,10 +155,10 @@
     await click(action('dayMode:all'));
     await click('.lapRail ' + action('run:1'));
     await click(action('run:-1'));
-    await until('back to overview', () => title() === 'Sample day');
+    await until('back to overview', () => title() === 'My day');
     await click('#info ' + action('play'));
     await until('moving replay', () => Number(find('#position')?.value) > 0);
-    steps.push('My day, seven sample runs and replay');
+    steps.push('My day, seven imported runs and replay');
 
     await click(action('myTraffic:t-mountain-run'));
     const count = () => Number(find('.trafik .number b')?.textContent.replace(/\D/g, ''));
@@ -168,7 +171,7 @@
     await until('previous hour', () => find(action('hour:10') + '.cur'));
     steps.push('Repeat laps and Tahoe entry hours');
     await tab('traffic');
-    const daily = await until('sample traffic', count);
+    const daily = await until('recorded traffic', count);
     await click(action('hour:11'));
     await until('11 AM counts', () => find(action('hour:11') + '.cur') && count() > 0 && count() < daily);
     await click(action('hour:-1'));
@@ -177,10 +180,17 @@
 
     await tab('lifts');
     await until('Lifts after navigation', () => title() === 'Lifts' && find('#info [data-lift]'));
-    const wait = await until('sample lift wait', () => find('.liftItem .bigwait'));
+    // Check layout using a temporary row detached from the live data sources.
+    const host = document.createElement('div');
+    host.className = 'liftHome';
+    host.style.cssText = 'position:fixed;visibility:hidden;width:100%';
+    host.innerHTML = '<div class="liftItem"><button class="liftRow"><span class="rowtext"><strong>KT-22</strong></span><span class="reading"><b class="bigwait">12</b></span></button></div>';
+    document.body.append(host);
+    const wait = find('.liftItem .bigwait');
     if (size(wait) < 1.7 * size(wait.closest('.liftItem').querySelector('.rowtext strong'))) {
       throw new Error('Lift wait lost its emphasis');
     }
+    host.remove();
     if (TahoeHours.windowAt().active && !received) {
       // Allow the existing request to finish before writing diagnostics.
       const deadline = Date.now() + 15000;

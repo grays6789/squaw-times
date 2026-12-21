@@ -1,6 +1,6 @@
 async function act(action){
  let [k,v]=action.split(':');
- if(webEdition&&(['record','start','import','sampleTrack','history','trafficHere','alerts','alertDemo','pushToggle','group','chooseDate'].includes(k)||k==='tab'&&(v==='traffic'||v==='day')))return appPrompt();
+ if(webEdition&&(['record','start','import','history','trafficHere','alerts','pushToggle','group','chooseDate'].includes(k)||k==='tab'&&(v==='traffic'||v==='day')))return appPrompt();
  switch(k){
   case 'dismiss':return hideModal();
   case 'home':return go('lifts');
@@ -11,7 +11,6 @@ async function act(action){
   case 'refresh':if(!resortPending){syncResort(true);sync();refreshInfo()}return;
   case 'section':return toggleSection(v);
   case 'alerts':return alertsPanel();
-  case 'alertDemo':return sampleAlert();
   case 'pushToggle':return togglePush();
   case 'sources':return dataSources();
   case 'group':return groupModal();
@@ -20,10 +19,10 @@ async function act(action){
   case 'disconnectGroup':return disconnectGroup();
   case 'tab':if(v==='traffic'&&state.tab==='map'&&state.sel?.startsWith('t-'))return act('trafficHere');return go(v);
   case 'source':stopHour();return openSource();
-  case 'sample':case 'live':case 'chooseDate':{
+  case 'live':case 'chooseDate':{
     let d=k==='chooseDate'?$('#pickDate').value:today();if(!d||d>today()){let field=$('#pickDate');field.setCustomValidity('Choose today or a past date.');field.reportValidity();field.oninput=()=>field.setCustomValidity('');return}
-    if(['open','hold'].includes(state.sort))state.sort='popular';source(k==='sample',d);hideModal();stopHour();state.hour=-1;
-    if(k==='chooseDate')go('traffic');else if(state.tab==='day'&&sessionKey==='sample'&&k==='live')go('map');else render();return}
+    if(['open','hold'].includes(state.sort))state.sort='popular';source(d);hideModal();stopHour();state.hour=-1;
+    if(k==='chooseDate')go('traffic');else render();return}
   case 'search':stopHour();return search();
   case 'foldRuns':{
    const group=$('#group-'+v);group.hidden=!group.hidden;
@@ -45,15 +44,15 @@ async function act(action){
   case 'side':state.fromList=false;state.side=v;state.sel=null;hideModal();if(state.tab==='map'){state.open=false;state.expanded=false}render(true);return atlas.home();
   case 'filters':return popup('sort','Sort lifts',`${btn('sort:popular','Open lifts first','chair','secondary wide')}${btn('sort:az','Alphabetical','list','secondary wide')}${btn('sort:short','Shortest reported waits','clock-3','secondary wide')}${btn('sort:saved','Saved lifts','star','secondary wide')}<p>Sorting applies within each mountain section.</p>${btn('sources','Data sources','info','bare')}`);
   case 'listSide':state.side=v;hideModal();render(true);return atlas.home();
-  case 'sort':hideModal();state.sort=v;refreshInfo(true);if(v==='short'&&!getVisible().some(r=>reports(r.id)))toast('No recent waits to sort. Try the sample day.');return;
+  case 'sort':hideModal();state.sort=v;refreshInfo(true);if(v==='short'&&!getVisible().some(r=>reports(r.id)))toast('No recent waits to sort.');return;
   case 'myTraffic':{
-    const date=SkiEngine.clock(state.track.start).date;source(sessionKey==='sample',date);
-    state.myPasses=true;personalPasses=countsFromDevice(state.sample).counts;
+    const date=SkiEngine.clock(state.track.start).date;source(date);
+    state.myPasses=true;personalPasses=countsFromDevice().counts;
     go('traffic');if(v&&feat[v])selectFeature(v);return
   }
   case 'trafficScope':
     state.myPasses=!state.myPasses;
-    if(state.myPasses)personalPasses=countsFromDevice(state.sample).counts;
+    if(state.myPasses)personalPasses=countsFromDevice().counts;
     return refreshInfo();
   case 'trafficHere':state.tab='traffic';state.cellMode=false;state.hour=-1;state.expanded=false;render(true);if(feat[state.sel])atlas.fit(feat[state.sel].path);return;
   case 'clear':state.sel=null;state.expanded=false;render(true);return atlas.home();
@@ -78,8 +77,8 @@ async function act(action){
   case 'end':return popup('end','End this day?',`<p>Stop location tracking and save this recording privately on this device.</p>${btn('finish','End and save','check','dark wide')}${btn('dismiss','Keep recording','','secondary wide')}`);
   case 'finish':return endGPS();
   case 'native':return nativeApp?.openRecorder();
-  case 'closeLog':if(sessionKey==='sample'){state.myPasses=false;personalPasses={}}stopPlay();state.track=null;state.cursor=null;state.focus=null;sessionKey=null;return go('day');
-  case 'sampleTrack':case 'history':state.expanded=false;await viewTrack(k==='sampleTrack'?'sample':v);$('#info').scrollTop=0;return;
+  case 'closeLog':stopPlay();state.track=null;state.cursor=null;state.focus=null;sessionKey=null;return go('day');
+  case 'history':state.expanded=false;await viewTrack(v);$('#info').scrollTop=0;return;
   case 'dayMode':
     state.dayMode=['trails','lifts'].includes(v)?v:'all';
     if(isTracking()||(!state.focus&&state.cursor!=null))return refreshInfo(true);
@@ -119,10 +118,10 @@ document.addEventListener('keydown',e=>{if(e.key==='/'&&!$('#pop').open){e.preve
 let handle=$('.handle');handle.onpointerdown=e=>{dragY=e.clientY;handle.setPointerCapture(e.pointerId)};handle.onpointerup=e=>{const offset=e.clientY-dragY;if(Math.abs(offset)>18){handle.onclick=ev=>ev.stopPropagation();setTimeout(()=>handle.onclick=null,200);if(offset>0&&!state.expanded)return go('map');state.expanded=offset<0;render()}};
 restoreOperations();
 render(true);atlas.start();initNative();initAlerts();initGroup();sync();scheduleOperations();
-setInterval(()=>{if(!document.hidden){rollDate();if(!state.sample&&state.day===today())sync()}},30000);
+setInterval(()=>{if(!document.hidden){rollDate();if(state.day===today())sync()}},30000);
 document.addEventListener('visibilitychange',()=>{
  if(document.hidden){clearTimeout(operationsWake);if(engine)saveRecord(false)}
- else{rollDate();scheduleOperations();if(!state.sample){render();sync()}}
+ else{rollDate();scheduleOperations();render();sync()}
 });
-window.addEventListener('online',()=>{if(!document.hidden&&!state.sample){if(resortFailed)resortStarted=0;sync()}});
+window.addEventListener('online',()=>{if(!document.hidden){if(resortFailed)resortStarted=0;sync()}});
 window.addEventListener('resize',()=>{atlas.render()});

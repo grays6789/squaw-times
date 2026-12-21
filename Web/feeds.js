@@ -24,11 +24,6 @@ function parseStatus(data,now=Date.now()){
 // Preserve original feed values in storage. Measurements bypass this rule.
 const estimateMinutes=minutes=>Math.round(minutes/5)*5;
 function reportFor(id){
- if(state.sample){
-   const i=priority(feat[id]),closed=['l-silverado','l-broken-arrow'].includes(id),hold=['l-siberia-express','l-alpine-bowl'].includes(id),scheduled=feat[id].type==='magic_carpet';
-   const status=closed?'closed':hold?'hold':scheduled?'scheduled':'open';
-   return {status,origin:'Sample',minutes:status==='open'?[15,5,20,5,10,10,10,5,15,10,5,15,5,5,5,10][i]??5:null}
- }
  if(state.day!==today())return null;
  const candidates=[board.resort?.[id],remote[id]].filter(r=>r?.origin==='Icecoast'&&validStamp(r.time));
  return candidates.sort((a,b)=>b.time-a.time)[0]??null
@@ -38,7 +33,7 @@ function measured(id){
  if(isUnavailable(reportFor(id)))return null;
  const r=community(id);
  if(r)return r;
- if(!state.sample&&state.day===today()){
+ if(state.day===today()){
    const w=ownRides[id];
    if(!validStamp(w?.end))return null;
    if(w&&Number.isFinite(w.seconds)&&w.seconds>=0&&w.seconds<=10800)return {own:true,minutes:Math.round(w.seconds/60),age:Math.floor((Date.now()-w.end)/60000),n:1}
@@ -48,11 +43,11 @@ function measured(id){
 function reports(id){
  if(typeof queueWarning==='function'&&queueWarning(id))return null;
  const m=measured(id),r=reportFor(id);
- if(m)return m;
+ if(m)return m.prediction||m;
  return forecastFor(id,r)
 }
 function ownMeasurement(q){
- if(!q||sessionName!=='Recorded day'||sessionKey==='sample')return;
+ if(!q||sessionName!=='Recorded day')return;
  for(const w of q.waits)if(w.accepted&&w.verified&&!w.partial&&validStamp(w.end))ownRides[w.liftId]={end:w.end,seconds:w.seconds}
 }
 
@@ -87,7 +82,7 @@ function updateOperations(data,now=Date.now()){
 function rollDate(){
  const date=today();
  if(date===calendarDay)return;
- const rollover=state.day===calendarDay&&!state.sample;
+ const rollover=state.day===calendarDay;
  calendarDay=date;forecasts={};remote={};resortStarted=receivedAt=0;ownRides={};
  if(rollover){state.day=date;personalPasses={};board={counts:{},lifts:{}};requestNo++;render()}
 }
@@ -98,13 +93,13 @@ function scheduleOperations(){
  const now=Date.now(),next=300000-now%300000+12000;
  operationsWake=setTimeout(()=>{
    rollDate();
-   if(!document.hidden&&!state.sample&&state.day===today())syncResort();
+   if(!document.hidden&&state.day===today())syncResort();
    scheduleOperations()
  },next)
 }
 async function syncResort(force=false){
  const now=Date.now(),clock=TahoeHours.windowAt(now);
- if(state.sample||state.day!==clock.date||resortPending)return;
+ if(state.day!==clock.date||resortPending)return;
  if(!clock.active){
    if(Object.keys(forecasts).length||Object.keys(remote).length){remote={};forecasts={};write(opsKey,{})}
    if(force)toast(clock.season?'Automatic checks run from '+TahoeHours.time(clock.open-180)+' to '+TahoeHours.time(clock.close)+' PT.':'Outside the winter checking season.');
@@ -120,10 +115,8 @@ async function syncResort(force=false){
  finally{
    resortPending=false;
    updateOperations(data);
-   if(!state.sample){
-     announceActivity();
-     refreshInfo();
-     if(force)toast(resortFailed?'No new status received. Check the Mountain Report.':'Lift status updated.')
-   }
+   announceActivity();
+   refreshInfo();
+   if(force)toast(resortFailed?'No new status received. Check the Mountain Report.':'Lift status updated.')
  }
 }

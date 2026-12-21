@@ -31,7 +31,7 @@ function dayPlayback(q){
  return ({lift:'On lift',ski:'Skiing',wait:'In line',rest:'Stopped'})[segment?.type]||''
 }
 function dayInfo(){
- const q=state.track, live=isTracking(), paused=mode==='paused', sample=sessionKey==='sample',
+ const q=state.track, live=isTracking(), paused=mode==='paused',
   saved=read('days',[]).filter(d=>!q||d.id!==sessionKey),
   dateAt=t=>labelDate(SkiEngine.clock(t).date), at=t=>dateAt(t)+' · '+timeStr(t),
   duration=s=>s<60?Math.floor(s)+' sec':s<3600?Math.floor(s/60)+' min':Math.floor(s/3600)+'h '+Math.floor(s%3600/60)+'m',
@@ -41,7 +41,7 @@ function dayInfo(){
   buttons=(a,b)=>`<div class="btnrow">${a}${b}</div>`,
   head=(h,s)=>`<div class="railhead"><h1>${esc(h)}</h1><div class="subline">${esc(s)}</div></div>`,
   start=()=>btn('record','Record a day','circle-dot','rec wide'),
-  other=()=>buttons(btn('import','Import GPX','upload','secondary'),btn('sampleTrack','Try sample','play','secondary'));
+  other=()=>btn('import','Import GPX','upload','secondary wide');
  let html='';
  if(!q){
   html=head('My day','Private ski log')+'<div class="pad">';
@@ -59,9 +59,9 @@ function dayInfo(){
    kind=lifts?'lift rides':trails?'downhill runs':'rides or runs',
    waitFor=r=>q.waits.find(w=>w.liftId===r.liftId&&w.end===r.start),
    waitTextFor=r=>{const w=waitFor(r);return w?.verified&&w.accepted&&!w.unclearEntry&&!w.partial?(w.seconds?duration(w.seconds):'Walk-on'):'—'},
-   name=ride?ride.name:run?position:live?(paused?'Paused':'Recording'):sample?'Sample day':'My day',
+   name=ride?ride.name:run?position:live?(paused?'Paused':'Recording'):'My day',
    subtitle=live?(paused?'Tracking paused':!points.length?'Waiting for GPS…':({ski:'Skiing',rest:'Stopped',lift:'On lift',wait:'In line'})[q.state])+' · '+dur(q.elapsedSec)
-    :run?((ride?position:run.name)+' · '+timeStr(run.start)):((q.start!=null?dateAt(q.start):'')+' · '+(sample?'Simulated':sessionName==='Imported GPX'?'Imported GPX':'Private')),
+    :run?((ride?position:run.name)+' · '+timeStr(run.start)):((q.start!=null?dateAt(q.start):'')+' · '+(sessionName==='Imported GPX'?'Imported GPX':'Private')),
    modes=`<div class="dayModes" role="group" aria-label="Review timeline">
     <button data-act="dayMode:all" aria-pressed="${both}">Both</button>
     <button data-act="dayMode:lifts" aria-pressed="${lifts}"><i class="dayKey up"></i>Lifts <span>${rides.length}</span></button>
@@ -118,7 +118,7 @@ function dayInfo(){
    if(live)html+=btn('privacy','Privacy and sharing','lock-keyhole','secondary wide');
    else html+=buttons(btn('export','Export GPX','download','secondary'),btn('record','New day','circle-dot','secondary'));
   }
-  if(!live&&!sample&&!offline&&sessionName==='Recorded day'&&q.end&&SkiEngine.clock(q.end).date===today()&&(q.hits.length||q.waits.some(w=>w.accepted)))html+=btn('contribute','Share summary with board','share-2','secondary wide');
+  if(!live&&!offline&&sessionName==='Recorded day'&&q.end&&SkiEngine.clock(q.end).date===today()&&(q.hits.length||q.waits.some(w=>w.accepted)))html+=btn('contribute','Share summary with board','share-2','secondary wide');
   if(!live&&!run&&!lifts&&q.hits.length){
    html+=btn('myTraffic','Review my passes','chart-column','secondary wide');
    const repeated=new Map();
@@ -136,8 +136,8 @@ function dayInfo(){
   }
   if(!live){
    if(run)html+=btn('export','Export full GPX','download','secondary wide');
-   if(!sample)html+=btn('deleteDay','Delete this day','trash-2','bare');
-   html+=sample?btn('import','Import GPX','upload','secondary wide'):other();
+   html+=btn('deleteDay','Delete this day','trash-2','bare');
+   html+=other();
   }
  }
  if(!live&&saved.length){

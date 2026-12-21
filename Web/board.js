@@ -7,61 +7,38 @@ let offline=!!nativeApp||isFile||webEdition;
 const allFeatures=[...mountain.lifts,...mountain.trails], feat=Object.fromEntries(allFeatures.map(f=>[f.id,f]));
 const small=()=>matchMedia('(max-width: 780px)').matches;
 const read=(name,fallback)=>{try{return JSON.parse(localStorage.getItem('st2-'+name))??fallback}catch{return fallback}}, write=(name,data)=>{try{localStorage.setItem('st2-'+name,JSON.stringify(data));return true}catch{return false}};
-const today=()=>SkiEngine.clock(Date.now()).date, sampleDate='2026-02-14',num=n=>Number(n).toLocaleString('en-US'),clamp=(n,a,b)=>Math.min(b,Math.max(a,n)), fmtHr=(h)=>`${h%12||12} ${h%24<12?'AM':'PM'}`;
+const today=()=>SkiEngine.clock(Date.now()).date,num=n=>Number(n).toLocaleString('en-US'),clamp=(n,a,b)=>Math.min(b,Math.max(a,n)), fmtHr=(h)=>`${h%12||12} ${h%24<12?'AM':'PM'}`;
 const labelDate=day=>new Date(day+'T12:00:00-08:00').toLocaleDateString('en-US',{timeZone:'America/Los_Angeles',month:'short',day:'numeric',year:'numeric'});
 const timeStr=t=>new Date(t).toLocaleTimeString('en-US',{timeZone:'America/Los_Angeles',hour:'numeric',minute:'2-digit'});
 const esc=(v='')=>String(v).replace(/[&<>"']/g,s=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[s]));
 const ico=(n,size=20,cl='')=>`<svg class="ico ${cl}" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${glyphs[n]||glyphs.info}</svg>`;
 const iconBtn=(a,i,t,cl='')=>`<button type="button" class="ib ${cl}" data-act="${a}" title="${t}" aria-label="${t}">${ico(i)}</button>`;
 const distance=(a,b)=>Math.hypot((a[0]-b[0])*86200,(a[1]-b[1])*111195);
-const state={side:'Palisades',tab:'lifts',open:true,expanded:true,mapMode:'open',fromList:false,sel:null,sample:false,day:today(),hour:-1,cellMode:false,myPasses:false,sort:'popular',fav:read('fav',[]),dayMode:'all',layers:read('layers',{trails:true,lifts:true,labels:true,green:true,blue:true,black:true,double:true,terrain:true}),track:null,focus:null,fix:null,elev:false};
+const state={side:'Palisades',tab:'lifts',open:true,expanded:true,mapMode:'open',fromList:false,sel:null,day:today(),hour:-1,cellMode:false,myPasses:false,sort:'popular',fav:read('fav',[]),dayMode:'all',layers:read('layers',{trails:true,lifts:true,labels:true,green:true,blue:true,black:true,double:true,terrain:true}),track:null,focus:null,fix:null,elev:false};
 const grades={green:'Beginner',blue:'Intermediate',black:'Advanced',double:'Expert'}, trailColor={green:'#138553',blue:'#1769cc',black:'#242e3c',double:'#192535'};
-function seeded(str){let val=191;for(let c of str)val=(Math.imul(val,31)+c.charCodeAt(0))>>>0;return Math.abs(Math.sin(val*51.74)*999)%1}
 const popular=['kt-22','headwall-express','gold-coast-express','siberia-express','shirley-lake-express','red-dog-express','gold-coast-funitel','big-blue-express','granite-chief','summit-six','roundhouse','sherwood-express','treeline-cirque','scott','alpine-bowl','lakeview','resort-chair','silverado','solitude','emigrant','far-east-express','aerial-tram','olympic-lady','wa-she-shu'].map(n=>'l-'+n);
 const priority=f=>popular.includes(f.id)?popular.indexOf(f.id):50-(f.lengthM||0)/1000;
-let board={counts:{},lifts:{}},lastContact=0,loadError='',sampleCache;
+let board={counts:{},lifts:{}},lastContact=0,loadError='';
 const liftByTraffic=mountain.lifts.slice().sort((a,b)=>priority(a)-priority(b));
-function fakeBoard(){
- if(sampleCache)return sampleCache;
- const counts={},lifts={},density={};
- function bucket(k,n){
-   n=Math.round(n);let hours={};
-   [0.061,.195,.347,.31,.217,.238,.18,.103,.022].forEach((v,j)=>{let count=Math.round(n*v*(.62+seeded(k+j)*.78));if(count>=3)hours[j+8]=count});
-   return {total:Object.values(hours).reduce((a,b)=>a+b,0),hours}
- }
- counts.all=bucket('all',1842);
- for(const r of mountain.trails){
-   let vol=({'t-mountain-run':834,'t-gold-coast-face':483,'t-gold-coast':706,'t-siberia-bowl':387})[r.id]||Math.round((.32+seeded(r.id)*.93)*({green:360,blue:305,black:187,double:88}[r.level]||190));
-   counts[r.id]=bucket(r.id,vol);
-   r.path.slice(1).forEach((pt,j)=>{const pre=r.path[j],N=Math.ceil(distance(pt,pre)/45);for(let i=0;i<=N;i++){
-    const id=SkiEngine.cell(pre[0]+(pt[0]-pre[0])*i/N,pre[1]+(pt[1]-pre[1])*i/N);density[id]=Math.max(density[id]||0,vol);
-   }})
- }
- for(const [key,v] of Object.entries(density))counts[key]=bucket(key,Math.round(v*(.35+.64*seeded(key))));
- liftByTraffic.forEach((r,i)=>{
-   if(r.type==='magic_carpet'||r.id==='l-silverado')return;
-   if(i%5===1||i%6===5)return;
-   const min=[14,6,22,3,11,5,8,4,16,10,6,12,5,2,4,7][i]??(2+Math.floor(seeded(r.id)*8));
-   let n=8+Math.floor(seeded('n'+r.id)*28),age=1+Math.floor(seeded('f'+r.id)*4);
-   lifts[r.id]={minutes:min,n,age};
- });
- return sampleCache={date:sampleDate,counts,lifts,unlocked:true};
-}
-const current=()=>state.sample?fakeBoard():board;
 const aliases=new Map(mountain.trails.map(f=>[f.id,mountain.trails.find(v=>v.name===f.name&&v.side===f.side).id])); const canonical=id=>aliases.get(id)||id;
 const atTime=(id,h=state.hour)=>{let record=trafficCounts()[canonical(id)];return h<0?record?.total:record?.hours[h]};
 // Remove obsolete per-ride tags on upgrade. Recorded tracks remain private.
 try{localStorage.removeItem('st2-lineChoices')}catch{}
 function community(id){
- const raw=current().lifts[id],elapsed=state.sample?0:Date.now()-lastContact;
- if(!raw||!state.sample&&(state.day!==today()||board.date&&board.date!==state.day||elapsed<0||elapsed>=120000))return null;
+ const raw=board.lifts[id],elapsed=Date.now()-lastContact;
+ if(!raw||state.day!==today()||board.date&&board.date!==state.day||elapsed<0||elapsed>=120000)return null;
  // Only use the lift aggregate, including when reading an older board.
- const {n,age,minutes,band,ttlMs}=raw;
+ const {n,age,minutes,band,ttlMs,prediction:p}=raw;
  if(!Number.isInteger(n)||n<3||!Number.isInteger(age)||age<0||age>5)return null;
- if(!state.sample&&elapsed>=Math.min((5-age)*60000,ttlMs??300000))return null;
+ if(elapsed>=Math.min((5-age)*60000,ttlMs??300000))return null;
  if(minutes==null?!['0–4 min','5–9 min','10–19 min','20+ min'].includes(band):
     !Number.isInteger(minutes)||minutes<0||minutes>180)return null;
- return {n,minutes,band,ttlMs,age:age+Math.floor(elapsed/60000)}
+ const result={n,minutes,band,ttlMs,age:age+Math.floor(elapsed/60000)};
+ if(board.unlocked&&minutes!=null&&n>=4&&age<3&&Number.isInteger(p?.minutes)&&p.minutes>=0&&p.minutes<=180&&
+    Number.isInteger(p.ttlMs)&&p.ttlMs<=60000&&elapsed<p.ttlMs){
+   result.prediction={minutes:p.minutes,predicted:true}
+ }
+ return result
 }
 // Never derive an exact value from a locked range. Gray means no recent time.
 const waitScale=[
@@ -74,54 +51,53 @@ function waitColor(r){
 }
 const waitHue=n=>n==null?'#536674':n<=5?'#007457':n<=10?'#12344d':n<20?'#bc460c':'#b42122';
 const underFive=r=>!!r?.forecast&&r.minutes===0;
-const waitNumber=r=>r?.minutes==null?r?.band?.split(' ')[0]:underFive(r)?'<5':(r.forecast?'~':'')+r.minutes;
+const waitNumber=r=>r?.minutes==null?r?.band?.split(' ')[0]:underFive(r)?'<5':r.predicted&&!r.minutes?'<1':(r.forecast||r.predicted?'~':'')+r.minutes;
 const waitText=r=>r?.minutes!=null?waitNumber(r)+' min':r?.band||'No estimate';
 const getVisible=()=>liftByTraffic.filter(l=>l.side===state.side);
 let personalPasses={};
-function countsFromDevice(sampleOnly=false){
- const log=sampleOnly?{}:read('passLog',{}),counts={};
- if(state.track?.points?.length&&(sessionKey==='sample')===sampleOnly)log[state.track.start]=passBuckets(state.track);
+function countsFromDevice(){
+ const log=read('passLog',{}),counts={};
+ if(state.track?.points?.length)log[state.track.start]=passBuckets(state.track);
  for(const entries of Object.values(log))for(const h of entries){
-   if(h.date!==(sampleOnly?sampleDate:state.day))continue;
+   if(h.date!==state.day)continue;
    const spot=h.trailId||h.cellId||'all',row=counts[spot]??={total:0,hours:{}};
    row.total+=h.passes;row.hours[h.hour]=(row.hours[h.hour]||0)+h.passes
  }
  return {date:state.day,counts,lifts:{},unlocked:false}
 }
-const privateTraffic=()=>state.myPasses||(!state.sample&&offline);
+const privateTraffic=()=>state.myPasses||offline;
 // The map looks up every visible spot per frame. Check each board just once.
 let checkedBoard,uniqueOnly=false;
 function legacyTraffic(){
- if(state.sample||privateTraffic())return false;
+ if(privateTraffic())return false;
  if(checkedBoard!==board){
    checkedBoard=board;
    uniqueOnly=!Object.keys(board.passes||{}).length&&Object.keys(board.counts||{}).length>0
  }
  return uniqueOnly
 }
-const trafficCounts=()=>privateTraffic()?personalPasses:state.sample?fakeBoard().counts:legacyTraffic()?board.counts:board.passes||{};
+const trafficCounts=()=>privateTraffic()?personalPasses:legacyTraffic()?board.counts:board.passes||{};
 let requestNo=0;
 async function sync(){
- if(state.sample)return;
  if(state.day===today()&&typeof syncResort==='function')syncResort();
  const n=++requestNo,started=Date.now();
  try{
  if(typeof rebuildPassLog==='function'){
    try{await rebuildPassLog(state.day)}catch{}
-   if(n!==requestNo||state.sample)return;
+   if(n!==requestNo)return;
  }
  personalPasses=countsFromDevice().counts;
  if(!offline&&state.tab==='traffic'&&state.myPasses)refreshInfo();
  const host=nativeApp&&offline&&state.day===today()&&guestHost();
  const next=host?await betaRequest(host,'','GET',undefined,state.day,true):offline?{date:state.day,counts:personalPasses,lifts:{},unlocked:false}:await sendApi('GET');
- if(n!==requestNo||state.sample)return;
+ if(n!==requestNo)return;
  board=next;loadError='';lastContact=started;
  announceActivity();
  }catch(e){
- if(n!==requestNo||state.sample)return;
+ if(n!==requestNo)return;
  loadError=e.message;board={counts:{},lifts:{}};
  }
- if(!state.sample)refreshInfo();
+ refreshInfo();
 }
 async function sendApi(method,payload){
  if(nativeApp){if(!beta.token)throw Error('Connect your group first.');return betaRequest(beta.host,beta.token,method,payload,state.day)}
@@ -129,7 +105,7 @@ async function sendApi(method,payload){
  if(!res.ok)throw new Error(res.status===401?'Sign in to contribute.':res.status===400?'Report outside the allowed time or location.':'Community board unavailable.');
  return res.json()
 }
-function source(isSample,day=today()){
- state.sample=isSample;state.day=day;personalPasses={};state.myPasses=false;requestNo++;board={counts:{},lifts:{}};loadError='';lastContact=0;
- if(!isSample)sync();
+function source(day=today()){
+ state.day=day;personalPasses={};state.myPasses=false;requestNo++;board={counts:{},lifts:{}};loadError='';lastContact=0;
+ sync();
 }

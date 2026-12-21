@@ -49,7 +49,11 @@ function betaCleanBoard(raw,date){
  for(const [id,row] of Object.entries(raw.lifts)){
   if(!betaLiftIDs.has(id))continue;
   const gps=metric(row);
-  if(gps)lifts[id]=gps;
+  if(!gps)continue;
+  const p=row.prediction;
+  if(raw.unlocked&&gps.n>=4&&gps.age<3&&betaInteger(p?.minutes,0,180)&&betaInteger(p.ttlMs,1,60000))
+    gps.prediction={minutes:p.minutes,ttlMs:p.ttlMs};
+  lifts[id]=gps;
  }
  const resort=Array.isArray(raw.icecoast)?parseStatus(raw):{};
  const activity={};
@@ -160,7 +164,7 @@ async function initGroup(){
   const token=await betaKey(host);
   if(ticket!==beta.revision)return;
   beta.token=token;offline=false;nativeApp.getLiftAlerts?.(host);
-  if(!state.sample)source(false,state.day);
+  source(state.day);
   render();
  }catch{if(ticket===beta.revision)toast('Group access paused. Reconnect from Privacy.')}
  finally{
@@ -219,7 +223,7 @@ async function pairGroup(guest=false){
    betaStopSharing();
    if(beta.host)nativeApp.removeBoardToken(beta.host);
    write('betaHost','');beta.host='';offline=true;
-   hideModal();source(false);render();toast('Viewing community waits. Sharing is off.');
+   hideModal();source();render();toast('Viewing community waits. Sharing is off.');
    return;
   }
   await betaKey(host,token);
@@ -228,7 +232,7 @@ async function pairGroup(guest=false){
   if(beta.host&&beta.host!==host)nativeApp.removeBoardToken(beta.host);
   write('guestHost','');betaStopSharing();beta.host=host;beta.token=token;offline=false;nativeApp.getLiftAlerts?.(host);field.value='';
   if(dialogName==='group')hideModal();
-  source(false);render();toast('Group connected. Your recordings stay private unless you share them.');
+  source();render();toast('Group connected. Your recordings stay private unless you share them.');
  }catch(e){
   if(ticket===beta.revision&&field.isConnected)feedback.textContent=e.message;
  }finally{
@@ -246,5 +250,5 @@ function disconnectGroup(){
  beta.host='';beta.token='';offline=true;
  write('betaHost','');write('guestHost',publicWaitHost);
  if(host)nativeApp.removeBoardToken(host);
- hideModal();source(false);render();toast('Disconnected. You’re viewing this phone’s passes.');
+ hideModal();source();render();toast('Disconnected. You’re viewing this phone’s passes.');
 }

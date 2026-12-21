@@ -11,7 +11,7 @@ const factory = vm.runInContext(script, context);
 const json = read('Web/mountain.json');
 const mountain = JSON.parse(json);
 context.window = context;
-vm.runInContext(read('Web/sample.js'), context);
+vm.runInContext(read('Tests/fixtures/track.js'), context);
 const points = context.samplePoints(mountain);
 const step = factory(json);
 const reports = [], silent = factory(json), noisy = factory(json), stale = factory(json);

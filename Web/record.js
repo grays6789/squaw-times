@@ -1,6 +1,6 @@
 
 'use strict';
-let engine=null,mode='idle',watchId=null,replayer=null,dbPromise=null,shareWaits=false,shareHits=false,sessionName='',sessionKey=null,lastPush=0,pending=false,lastSaveAt=0,savedRecords=[],demoDay,geoError='',lastSummary=0,gpsTimer;
+let engine=null,mode='idle',watchId=null,replayer=null,dbPromise=null,shareWaits=false,shareHits=false,sessionName='',sessionKey=null,lastPush=0,pending=false,lastSaveAt=0,savedRecords=[],geoError='',lastSummary=0,gpsTimer;
 function isTracking(){return mode!=='idle'}
 const toFeet=n=>num(Math.round((n||0)*3.28084)), miles=n=>(n/1609.34).toFixed(2), mins=n=>Math.round(n/60),dur=n=>[Math.floor(n/3600),Math.floor(n%3600/60),Math.floor(n%60)].map(c=>String(c).padStart(2,'0')).join(':');
 function dbEntry(method,key,value){
@@ -13,7 +13,7 @@ function dbEntry(method,key,value){
  }))
 }
 async function saveRecord(complete){
- const q=state.track;if(!q?.points.length||!sessionKey||sessionKey==='sample')return false;
+ const q=state.track;if(!q?.points.length||!sessionKey)return false;
  const rec={id:sessionKey,title:sessionName,t:q.start,vert:toFeet(q.verticalM),runs:q.runs.length,complete};
  try{
  await dbEntry('put',rec.id,q.points);
@@ -80,13 +80,8 @@ async function viewTrack(key){
  if(isTracking())return toast('Finish your active day first.');
  hideModal();
  try{
- if(key==='sample'){
- demoDay??=new SkiEngine(mountain,samplePoints(mountain)).summary();
- source(true);navigateTrack(demoDay,'sample','Sample day');
- }else{
   const p=await dbEntry('get',key);if(!p?.length)throw Error('Day unavailable.');
-  const q=new SkiEngine(mountain,p).summary();source(false,SkiEngine.clock(q.start).date);navigateTrack(q,key,read('days',[]).find(d=>d.id===key)?.title||'Saved day');localCount(q);state.myPasses=true;sync()
- }
+  const q=new SkiEngine(mountain,p).summary();source(SkiEngine.clock(q.start).date);navigateTrack(q,key,read('days',[]).find(d=>d.id===key)?.title||'Saved day');localCount(q);state.myPasses=true;sync()
  }catch(e){toast(e.message)}
 }
 async function importTrack(data){
@@ -96,18 +91,18 @@ async function importTrack(data){
  if(!pts.some(p=>inMap([p.lng,p.lat])))throw Error('The file does not intersect the Tahoe map.');
  const q=new SkiEngine(mountain,pts).summary();
  if(q.points.length<2)throw Error('Not enough usable GPS fixes.');
- hideModal();source(false,SkiEngine.clock(q.start).date>today()?today():SkiEngine.clock(q.start).date);navigateTrack(q,'import-'+Date.now(),'Imported GPX');if(await saveRecord(true)){localCount(q);state.myPasses=true;sync();toast('Saved privately on this device.')}
+ hideModal();source(SkiEngine.clock(q.start).date>today()?today():SkiEngine.clock(q.start).date);navigateTrack(q,'import-'+Date.now(),'Imported GPX');if(await saveRecord(true)){localCount(q);state.myPasses=true;sync();toast('Saved privately on this device.')}
  }catch(e){toast('Import failed. '+e.message)}
 }
 function downloadGPX(){
  if(!state.track?.points?.length)return;
- const payload=SkiEngine.toGPX(state.track.points),filename=`KT-Times-${sessionKey==='sample'?'sample-':''}${SkiEngine.clock(state.track.start).date}.gpx`;
+ const payload=SkiEngine.toGPX(state.track.points),filename=`KT-Times-${SkiEngine.clock(state.track.start).date}.gpx`;
  if(nativeApp)return nativeApp.share(filename,payload);
  const url=URL.createObjectURL(new Blob([payload],{type:'application/gpx+xml'})),a=document.createElement('a');a.href=url;a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000)
 }
 function inMap(p){return p[0]>=-120.321&&p[0]<-120.21&&p[1]>=39.126&&p[1]<39.225}
 function readySession(){
- stopPlay();state.dayMode='lifts';queueShared=false;engine=new SkiEngine(mountain);sessionKey='record-'+Date.now();sessionName='Recorded day';state.track=engine.summary();state.focus=null;state.cursor=null;state.sel=null;state.fix=null;lastPush=lastSummary=lastSaveAt=0;geoError='';mode='recording';state.open=true;state.expanded=false;state.tab='day';source(false);
+ stopPlay();state.dayMode='lifts';queueShared=false;engine=new SkiEngine(mountain);sessionKey='record-'+Date.now();sessionName='Recorded day';state.track=engine.summary();state.focus=null;state.cursor=null;state.sel=null;state.fix=null;lastPush=lastSummary=lastSaveAt=0;geoError='';mode='recording';state.open=true;state.expanded=false;state.tab='day';source();
 }
 function startGPS(){
  shareWaits=!!$('#agreeWait')?.checked;shareHits=!!$('#agreeVisits')?.checked;hideModal();readySession();render(true);if(nativeApp){nativeApp.start();setBackgroundSharing(shareWaits)}else beginWatch()
@@ -137,7 +132,7 @@ async function submitTrack(q,force){
  const activity=shareWaits?motionPayload(q,Date.now(),force||mode!=='recording'):{};
  if(!hits.length&&!waits.length&&!Object.keys(activity).length)return;
  let done;pending=new Promise(resolve=>done=resolve);const sending=pending;lastPush=Date.now();
- try{await sendApi('POST',{hits,recording,waits,...activity});if(sessionKey===sid&&shareWaits)queueShared=!!activity.queue;if(!state.sample)sync()}catch(e){toast('Saved locally. '+e.message)}finally{if(pending===sending)pending=false;done()}
+ try{await sendApi('POST',{hits,recording,waits,...activity});if(sessionKey===sid&&shareWaits)queueShared=!!activity.queue;sync()}catch(e){toast('Saved locally. '+e.message)}finally{if(pending===sending)pending=false;done()}
 }
 function pauseGPS(){if(!engine)return;
  if(mode==='recording'){mode='paused';engine.pause();if(nativeApp)nativeApp.pause();else if(watchId!==null)navigator.geolocation.clearWatch(watchId);watchId=null;snapshot()}
@@ -192,7 +187,7 @@ function playDay(){
 
 
 function summaryPayload(q){
- if(!q||sessionName!=='Recorded day'||sessionKey==='sample'||offline||state.sample)return {hits:[],waits:[]};
+ if(!q||sessionName!=='Recorded day'||offline)return {hits:[],waits:[]};
  let {hits,recording}=passPayload(q),waits=q.waits.filter(w=>w.accepted&&w.verified&&w.date===today()&&w.end<=Date.now()).map(gpsReport);
  return {hits,recording,waits}
 }
@@ -206,5 +201,5 @@ async function shareSummary(){
  if(!$('#shareW')?.checked)waits=[];
  if(!$('#shareH')?.checked)hits=[];
  if(!hits.length&&!waits.length){$('#feedback').textContent='Choose which observations to share.';return}
- try{await sendApi('POST',{hits,recording:hits.length?recording:undefined,waits});hideModal();source(false);render();toast('Shared with today’s board.')}catch(e){if($('#feedback'))$('#feedback').textContent=e.message}
+ try{await sendApi('POST',{hits,recording:hits.length?recording:undefined,waits});hideModal();source();render();toast('Shared with today’s board.')}catch(e){if($('#feedback'))$('#feedback').textContent=e.message}
 }

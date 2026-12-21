@@ -19,7 +19,7 @@ function refreshInfo(reset=false){
  $('.legend').innerHTML=mapping&&!state.open&&state.mapMode!=='runs'&&!noOpen?
    `<button data-act="sources" class="waitLegend" aria-label="Wait time colors and data sources"><b>MIN</b>${waitScale.map(([_,color,title])=>`<span><i style="background:${color}"></i>${title}</span>`).join('')}<span><i style="background:#607586"></i>—</span></button>`:
    traffic?`<span>Quiet</span><b class="spectrum"></b><span>Busy</span>`:state.tab==='day'&&state.track?dayLegend():mapping&&state.mapMode!=='runs'?'':Object.entries(grades).filter(([k])=>state.layers[k]&&state.layers.trails).map(([k,v])=>`<span>${diff({level:k})}${v}</span>`).join('');
- $('#mapSources').innerHTML=!mapping||state.open?'':state.sample?'Sample day':getVisible().some(x=>reportFor(x.id)?.origin==='Icecoast')?sourceLinks('Icecoast')+(getVisible().some(x=>reports(x.id)?.forecast)?' · '+snowLink():''):'';
+ $('#mapSources').innerHTML=!mapping||state.open?'':getVisible().some(x=>reportFor(x.id)?.origin==='Icecoast')?sourceLinks('Icecoast')+(getVisible().some(x=>reports(x.id)?.forecast)?' · '+snowLink():''):'';
  $('.topicons').innerHTML=focusLift?iconBtn('star:'+r.id,'star',state.fav.includes(r.id)?'Unsave lift':'Save lift',state.fav.includes(r.id)?'starred':''):iconBtn('layers','layers','Map layers');
  $('.regions').hidden=!!focusLift;
  $('#mapBack').hidden=!focusLift;
@@ -34,11 +34,12 @@ function refreshInfo(reset=false){
 let expiryTimeout;
 function scheduleExpiry(){
  clearTimeout(expiryTimeout);
- if(state.sample||state.day!==today()||!['lifts','map'].includes(state.tab))return;
+ if(state.day!==today()||!['lifts','map'].includes(state.tab))return;
  const now=Date.now();
  let next=Infinity;
  function include(t){if(t>now)next=Math.min(next,t)}
  for(const row of Object.values(board.lifts)){
+   if(row.prediction)include(lastContact+row.prediction.ttlMs);
    if(row.n>=3)include(lastContact+Math.min(120000,(5-row.age)*60000,row.ttlMs??300000))
  }
  for(const item of Object.values(board.activity||{})){
@@ -61,8 +62,8 @@ function go(tab){
  hideModal();stopHour();stopPlay();state.expanded=false;state.sel=null;state.cellMode=false;state.hour=-1;
  if(tab==='day'&&!isTracking()){state.dayMode='all';state.focus=null;state.cursor=null}
  if(tab==='map'&&state.tab!=='map')state.mapMode='open';
- if(tab==='map'&&!state.sample&&state.day!==today())source(false);
- if(tab==='day'&&sessionKey==='sample'&&!state.sample){state.track=null;state.focus=null;state.cursor=null;sessionKey=null}state.fromList=false;state.tab=tab;if(tab==='lifts'&&!state.sample&&state.day!==today())source(false);state.open=tab!=='map';state.expanded=tab==='lifts'||(tab==='day'&&!state.track);
+ if(tab==='map'&&state.day!==today())source();
+ state.fromList=false;state.tab=tab;if(tab==='lifts'&&state.day!==today())source();state.open=tab!=='map';state.expanded=tab==='lifts'||(tab==='day'&&!state.track);
  
  render(true);if(tab==='day'&&state.track?.points.length)atlas.fit(state.track.points.map(p=>[p.lng,p.lat]));else atlas.home()
 }
@@ -171,11 +172,10 @@ function searchResults(){
  }).join('')||'<p>No matches. Try a shorter name.</p>'
 }
 const check=(key,label,on=false)=>`<label class="tick"><input type="checkbox" id="${key}" ${on?'checked':''}><span>${label}</span></label>`;
-function about(){popup('about','Mountain guide',`<p>KT Times is an independent tracker for Palisades Tahoe and Alpine. The sample day uses simulated pass counts, wait times and GPS tracks.</p><h3>Map coverage</h3><p>${mountain.trails.length} named trail segments and ${mountain.lifts.length} lift segments, including carpets and both parts of the gondola. Community data may be incomplete. This map does not establish access. Follow signs, ropes and patrol directions.</p>${officialLink()}
+function about(){popup('about','Mountain guide',`<p>KT Times is an independent tracker for Palisades Tahoe and Alpine.</p><h3>Map coverage</h3><p>${mountain.trails.length} named trail segments and ${mountain.lifts.length} lift segments, including carpets and both parts of the gondola. Community data may be incomplete. This map does not establish access. Follow signs, ropes and patrol directions.</p>${officialLink()}
  <h3>Map credits</h3><p><a href="https://www.openstreetmap.org/copyright" target="_blank">© OpenStreetMap contributors</a> via <a href="https://openskimap.org" target="_blank">OpenSkiMap</a> · ${mountain.snapshot}. Adapted geometry under <a href="${mountain.licenseUrl}" target="_blank">ODbL 1.0</a>. Terrain from <a href="https://www.usgs.gov/3d-elevation-program" target="_blank">USGS 3DEP</a>. Contours at 50 ft intervals.</p><a href="${asset}mountain.json" download="mountain.json">Download mountain data</a><p>Barlow Condensed, Inter and DM Mono · SIL Open Font License. Icons from Lucide.</p>${btn('privacy','Privacy and controls','lock-keyhole','secondary wide')}`)}
 function openSource(){
- popup('source','Choose a ski day',`<button class="option" data-act="sample">${ico('play')}<span><b>Sample day</b><small>Simulated waits${webEdition?'':' and traffic'} · Feb 14, 2026</small></span>${state.sample?ico('check'):''}</button>
- <button class="option" data-act="live">${ico('calendar-days')}<span><b>Today in Tahoe</b><small>${webEdition?'Current lift status and forecasts':offline?'Your recorded passes on this device':'Only reports shared with your group'}</small></span>${!state.sample&&state.day===today()?ico('check'):''}</button>
+ popup('source','Choose a ski day',`<button class="option" data-act="live">${ico('calendar-days')}<span><b>Today in Tahoe</b><small>${webEdition?'Current lift status and forecasts':offline?'Your recorded passes on this device':'Only reports shared with your group'}</small></span>${state.day===today()?ico('check'):''}</button>
  ${webEdition?'':`<h3>Past skier traffic</h3><label class="field">Date in Tahoe<input id="pickDate" type="date" max="${today()}" value="${state.day}"></label>${btn('chooseDate','View traffic','chart-column','dark wide')}
  <p>Counts include participating skiers only. ${offline?'This edition runs locally.':'The community board starts empty. At least three skiers must contribute before totals appear.'}</p>`}`)
 }
@@ -194,7 +194,7 @@ function launch(){
  popup('record','Record a ski day',`<p>Use precise location for your runs, vertical, speed and lift waits. Your full route stays on this device.</p><div class="notice">${nativeApp?'Your iPhone can continue recording with the screen locked.':'Keep this page visible and your screen awake while recording. A locked phone can interrupt browser GPS.'}</div>
  ${nativeApp&&offline?btn('group','Join a ski group','key-round','secondary wide'):''}
  ${!offline?`<h3>Optional contributions</h3>${check('agreeWait','Share GPS waits and lift activity')}${check('agreeVisits','Share hourly pass counts for runs and 150 m areas')}<p>Shared waits contribute to public lift estimates and line warnings. We send the lift ID, queue duration, timing, possible stops, GPS quality, distance and elevation gain. Grouped movement can trigger a lift alert. Your route stays private. ${btn('privacy','Data and privacy','','link')}</p>`:''}
- ${btn('start','Start GPS','circle-dot','rec wide')}<div class="btnrow">${btn('import','Import GPX','upload')}${btn('sampleTrack','Try sample','play')}</div>`)
+ ${btn('start','Start GPS','circle-dot','rec wide')}${btn('import','Import GPX','upload','secondary wide')}`)
 }
 function privacy(){
  popup('privacy','Your location data',`<p>${external('https://kttimes.app/privacy/','Privacy policy')} &nbsp; · &nbsp; ${external('https://kttimes.app/support/','Contact support')}</p>

@@ -11,18 +11,15 @@ function app(bag={},now=winterNoon){
 test('Lifts opens on Today without simulated values',()=>{
  const run=app();
  assert.equal(run('state.tab'),'lifts');
- assert.equal(run('state.sample'),false);
- assert.ok(run('liftList()').includes('KT-22'));
- assert.ok(!run('liftList()').includes('14<i>min'));
- run('state.sample=true');
- assert.ok(run('liftList()').includes('Simulated waits'));
- assert.equal(run("reports('l-kt-22').minutes"),14);
- assert.equal(run("reportFor('l-kt-22').minutes"),15);
- assert.equal(run("reports('l-headwall-express').forecast"),true);
+ assert.equal(run("typeof fakeBoard"),'undefined');
+ assert.match(run('liftList()'),/KT-22/);
+ assert.doesNotMatch(run('liftList()'),/class="bigwait"|Simulated|Sample day/i);
+ assert.equal(run("reportFor('l-kt-22')"),null);
+ assert.equal(run("reports('l-headwall-express')"),null);
  assert.equal(run("reports('l-siberia-express')"),null);
  run("state.side='Alpine'");
  assert.match(run('liftList()'),/Summit Six/);
- run("state.sample=false");assert.equal(run("reports('l-kt-22')"),null);
+ assert.equal(run("reports('l-kt-22')"),null);
 });
 test('No inferred openings, stale or unmapped observations',()=>{
  const run=app();
@@ -285,7 +282,8 @@ test('GPS uploads omit old line choices, imported rides and unverified waits',()
 
 function reviewApp(){
  const run=app();
- for(const file of ['sample','record','day','app'])run(fs.readFileSync(path.resolve(__dirname,'../Web/'+file+'.js'),'utf8'));
+ run(fs.readFileSync(path.join(__dirname,'fixtures/track.js'),'utf8'));
+ for(const file of ['record','day','app'])run(fs.readFileSync(path.resolve(__dirname,'../Web/'+file+'.js'),'utf8'));
  return run
 }
 test('search groups every mapped trail once, under alphabetized lifts on the same side',()=>{
@@ -305,7 +303,7 @@ test('search groups every mapped trail once, under alphabetized lifts on the sam
 });
 test('sample shows repeat laps in the same and separate hours, once per place and descent',()=>{
  const run=reviewApp();
- run("const q=new SkiEngine(mountain,samplePoints(mountain)).summary(); state.track=q;state.sample=true;state.myPasses=true;sessionKey='sample';personalPasses=countsFromDevice(true).counts");
+ run("const q=new SkiEngine(mountain,samplePoints(mountain)).summary(); state.track=q;state.day=SkiEngine.clock(q.start).date;state.myPasses=true;sessionKey='import-test';sessionName='Imported GPX';personalPasses=countsFromDevice().counts");
  assert.equal(run('atTime("all")'),7);
  assert.equal(run('atTime("t-easy-slider",9)'),2);
  assert.equal(run('atTime("t-mountain-run")'),2);
@@ -322,9 +320,9 @@ test('sample shows repeat laps in the same and separate hours, once per place an
  assert.doesNotMatch(run('dayInfo()'),/Trails skied/);
  run("state.dayMode='trails'");
  assert.match(run('dayInfo()'),/myTraffic:t-mountain-run/);
- assert.equal(run('Object.keys(countsFromDevice().counts).length'),0);
+ assert.equal(run('Object.keys(read("passLog",{})).length'),0);
  assert.equal(run('summaryPayload(q).hits.length'),0);
- run("state.day=sampleDate;sessionKey='record-one';state.sample=false;localCount(q);localCount(q);personalPasses=countsFromDevice().counts");
+ run("sessionKey='record-one';sessionName='Recorded day';localCount(q);localCount(q);personalPasses=countsFromDevice().counts");
  assert.equal(run('atTime("all")'),7);
  assert.equal(run('atTime("t-easy-slider")'),2);
 });
@@ -415,9 +413,10 @@ test('estimate provenance and the wait labels are independent of branding',()=>{
 
  assert.equal(run("sourceName({forecast:true})"),'Palisades estimate');
 
- assert.match(run("state.sample=true;liftList()"),/Palisades estimate/);
+ receive(run,{icecoast:[ice()],snowlist:queues({lifts:[{id:10478713,model:15,windHold:false}]})});
+ assert.match(run("liftList()"),/Palisades estimate/);
  assert.equal(run("typeof compare"),'undefined');
- run("state.sample=true;state.fromList=true");
+ run("state.fromList=true");
  const html=run("liftInfo(feat['l-kt-22'])");
  assert.match(html,/Live Wait Time/);assert.match(html,/Palisades estimate/);
  assert.doesNotMatch(html,/Compare lifts/);
@@ -455,7 +454,7 @@ test('My day combines rides and descents by default, counts repeated rides and n
  run(`const day=new SkiEngine(mountain,samplePoints(mountain)).summary();
    const first=day.segments.find(s=>s.type==='lift');
    day.segments.push({...first,start:day.end+1,end:day.end+1+first.durationSec*1000});
-   state.track=day;state.sample=true;sessionKey='sample';day.waits=[]`);
+   state.track=day;sessionKey='record-test';day.waits=[]`);
  assert.equal(run("state.dayMode"),"all");
  assert.equal(run("daySegments(day).length"),15);
  run("state.dayMode='lifts'");
@@ -509,7 +508,7 @@ test('Every name in the app resolves to one ID on its own mountain only',()=>{
 
 test('Combined replay follows the recorded order even with an unpaired descent or lift',()=>{
  const run=reviewApp();
- run("const q=new SkiEngine(mountain,samplePoints(mountain)).summary();state.track=q;sessionKey='sample';state.sample=true");
+ run("const q=new SkiEngine(mountain,samplePoints(mountain)).summary();state.track=q;sessionKey='record-test'");
  assert.equal(run("state.cursor=q.runs[0].startIndex+1;dayPlayback(q)"),'Skiing');
  assert.equal(run("state.cursor=riddenLifts(q)[1].startIndex+1;dayPlayback(q)"),'On lift');
  assert.equal(run("state.cursor=q.segments.find(s=>s.type==='wait').startIndex+1;dayPlayback(q)"),'In line');
@@ -546,4 +545,30 @@ test('Gold Coast Face has nearby lift station endpoints, independent of status',
  assert.equal(run('stations[0].point===stations[0].lift.path.at(-1)'),true);
  assert.equal(run("stations.some(s=>s.lift.id==='l-emigrant'&&s.end==='base')"),true);
  assert.equal(run('stations.every(s=>s.nearest<=500)'),true);
+});
+test('Joining now takes priority, retains the actual wait and expires back to measured',()=>{
+ const run=reviewApp();
+ run(`offline=true; lastContact=Date.now(); const id='l-kt-22';
+ const raw={unlocked:true,date:today(),counts:{},lifts:{[id]:{age:1,n:6,minutes:9,band:"5–9 min",ttlMs:120000,
+   prediction:{minutes:13,ttlMs:35000,extra:"do not render"}}}};
+ board={...betaCleanBoard(raw,today()),publicWaits:true};state.fromList=true;`);
+ assert.equal(run("waitText(reports(id))"),'~13 min');
+ assert.equal(run("waitText(measured(id))"),'9 min');
+ assert.equal(run("activityLabel(id)"),'Line growing');
+ assert.match(run("liftList()"),/Joining now/);
+ assert.match(run("liftInfo(feat[id])"),/Joining now · ~13 min[\s\S]*Live Wait Time[\s\S]*9 min/);
+ assert.equal(run("JSON.stringify(board).includes('do not render')"),false);
+ assert.equal(run("lastContact-=35000;reports(id).minutes"),9);
+ assert.equal(run("lastContact=Date.now();board.activity[id]={queued:{n:3,age:0,ttlMs:35000,minutes:13,stalled:true}};reports(id)"),null);
+ assert.equal(run("board.activity={};remote[id]={status:'hold',time:Date.now(),origin:'Icecoast'};reports(id)"),null);
+ for(const bad of [{minutes:-5,ttlMs:60000},{minutes:19,ttlMs:60001},{minutes:3.1,ttlMs:40000},{}]){
+   assert.equal(run("raw.lifts[id].prediction="+JSON.stringify(bad)+";betaCleanBoard(raw,today()).lifts[id].prediction"),undefined);
+ }
+});
+test('release resources have no demo data or controls',()=>{
+ const dir=path.resolve(__dirname,'../Web');
+ for(const name of fs.readdirSync(dir)){
+   assert.doesNotMatch(name,/^(sample|track)\.js$|\.gpx$/i);
+   if(/\.(js|html)$/.test(name))assert.doesNotMatch(fs.readFileSync(path.join(dir,name),'utf8'),/state\.sample|samplePoints|sampleTrack|fakeBoard|alertDemo|try sample|sample day/i);
+ }
 });

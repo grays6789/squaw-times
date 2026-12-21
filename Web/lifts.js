@@ -8,21 +8,21 @@ const measuredName=x=>x?.own?'My wait':'Live Wait Time';
 const labelAgo=n=>n?`${n}m ago`:'Just now';
 const statusHtml=r=>r?`<span class="status ${r.status}">${esc(statusWords[r.status])}</span>`:'';
 const estimateLabel='Palisades estimate';
-const sourceName=v=>v?.forecast?estimateLabel:measuredName(v);
-const freshReport=rows=>rows.map(x=>x.r).filter(x=>x&&x.origin!=='Sample').sort((a,b)=>b.time-a.time)[0];
+const sourceName=v=>v?.predicted?'Joining now':v?.forecast?estimateLabel:measuredName(v);
+const freshReport=rows=>rows.map(x=>x.r).filter(Boolean).sort((a,b)=>b.time-a.time)[0];
 const liftOrder={open:0,partial:0,wind:1,hold:1,delayed:2,scheduled:3,closed:4,unknown:5};
 function liftList(){
- const sample=state.sample,clock=TahoeHours.windowAt(),archived=!sample&&state.day!==today();
+ const clock=TahoeHours.windowAt(),archived=state.day!==today();
  const rows=getVisible().map(f=>({f,r:reportFor(f.id),value:reports(f.id),saved:state.fav.includes(f.id)}));
  const currentReport=freshReport(rows);
- const anyLive=!!currentReport,known=sample||anyLive;
- const forecast=!sample&&rows.some(x=>x.value?.forecast);
+ const known=!!currentReport;
+ const forecast=rows.some(x=>x.value?.forecast);
  const stateRank=x=>liftOrder[x.r?.status]??5;
  const items=rows.filter(({saved,r})=>state.sort==='saved'?saved:state.sort==='open'?canRide(r):state.sort==='hold'?['hold','delayed'].includes(r?.status):true);
  if(state.sort==='az')items.sort((a,b)=>liftName(a.f).localeCompare(liftName(b.f)));
  else if(state.sort==='short')items.sort((a,b)=>(a.value?.minutes??999)-(b.value?.minutes??999)||stateRank(a)-stateRank(b));
  else items.sort((a,b)=>stateRank(a)-stateRank(b));
- const stamp=sample?'Simulated waits and lift status':archived?'Viewing a past ski day':anyLive?
+ const stamp=archived?'Viewing a past ski day':known?
  `${currentReport.origin} · ${timeStr(currentReport.time)} PT${resortFailed&&!Object.values(board.resort||{}).includes(currentReport)?' · Cached':''}`:
  !clock.active?'Typical hours · Pacific time':resortPending||!receivedAt?'Checking the mountain…':'No live report · Typical hours';
  const row=({f,r,value,saved})=>{
@@ -55,15 +55,15 @@ function liftList(){
     ${iconBtn('search','search','Search lifts and runs')}</div>
    <div class="boardFilter" role="group" aria-label="Filter lifts">${filters}${iconBtn('filters','sliders-horizontal','Sort lifts',state.sort==='short'||state.sort==='az'?'sorting':'')}</div>
   </div>
-  <div class="liveStrip ${known&&!sample?'currentFeed':''}">
+  <div class="liveStrip ${known?'currentFeed':''}">
     <button class="asOf" data-act="sources"><i></i>${esc(stamp)}</button>
-    ${sample||archived?btn('live','Today','calendar-days','stripBtn'):officialLink()}
-    ${!sample&&!archived?iconBtn('refresh','refresh-cw','Refresh lift status',resortPending?'loading':''):''}
+    ${archived?btn('live','Today','calendar-days','stripBtn'):officialLink()}
+    ${!archived?iconBtn('refresh','refresh-cw','Refresh lift status',resortPending?'loading':''):''}
   </div>
   ${webEdition?`<div class="appBanner"><span><strong>Time your own waits and record your day</strong><small>Those are in the KT Times iPhone app.</small></span>${appStoreLink('dark appstore',appStoreURL?'App Store':'Coming soon')}</div>`:''}
   <div class="rows grouped">${subs||`<div class="empty">${ico(state.sort==='saved'?'star':'chair',28)}<strong>${noItems}</strong><p>${state.sort==='saved'?'Tap a star to add a favorite.':'Check the mountain report for current access.'}</p>${btn('sort:popular','All lifts')}</div>`}</div>
   <div class="feedFoot">${sources.length?'Lift status via '+sources.join(' · '):''}${forecast?`<div>Estimates by ${snowLink()} · ${weatherCredit()}</div>`:''}</div>
-  <div class="homeEnd">${sample?btn('live','Back to today','calendar-days','bare'):btn('sources','Data sources','info','bare')}${officialLink()}${nativeApp?btn('group',offline?'Community waits':'My group','key-round','bare'):''}${btn('privacy','Privacy','lock-keyhole','bare')}</div></div>`
+  <div class="homeEnd">${btn('sources','Data sources','info','bare')}${officialLink()}${nativeApp?btn('group',offline?'Community waits':'My group','key-round','bare'):''}${btn('privacy','Privacy','lock-keyhole','bare')}</div></div>`
 }
 function weatherCredit(){
  return `${external('https://www.openstreetmap.org/copyright','© OpenStreetMap')} · ${external('https://open-meteo.com/','Open-Meteo')} ${external('https://creativecommons.org/licenses/by/4.0/','CC BY 4.0')}`
@@ -74,7 +74,7 @@ function nearList(r){
  return `<h3>Near the top</h3>${rows.map(t=>`<button class="dayRow" data-act="trail:${t.id}">${diff(t)}<span><strong>${esc(t.name)}</strong><small>${grades[t.level]}</small></span>${ico('chevron-right',16)}</button>`).join('')}`
 }
 function liftInfo(r){
- const id=r.id,a=measured(id),b=reportFor(id),fav=state.fav.includes(id),demo=state.sample,off=isUnavailable(b);
+ const id=r.id,a=measured(id),b=reportFor(id),fav=state.fav.includes(id),off=isUnavailable(b);
  const forecast=forecastFor(id,b);
  const main=reports(id);
  const nearby=typeof atlas!=='undefined'&&!off?nearList(r):'';
@@ -90,20 +90,20 @@ function liftInfo(r){
  const message=off?'Waits hidden for this status':a?`${a.own?'GPS':`${a.n} skiers`} · ${labelAgo(a.age)}`:offline&&!board.publicWaits?'No recent measurement':'Needs 3 recent reports';
  return `<div class="railhead">
   <div class="spread"><button class="back" data-act="${state.fromList?'back':'tab:lifts'}">${ico('chevron-left',18)}Lifts</button><div>${iconBtn('star:'+id,'star',fav?'Unsave lift':'Save lift',fav?'starred':'')}${!state.fromList?iconBtn('back','x','Close'):''}</div></div>
-  <h1>${esc(liftName(r))}</h1><div class="subline liftstate">${statusHtml(b)||'No live report'} · ${r.side} · ${toFeet(r.verticalM)} ft rise</div>${!demo&&TahoeHours.schedule(id,TahoeHours.windowAt())?'<div class="subline">Typical hours '+TahoeHours.schedule(id,TahoeHours.windowAt())+' PT</div>':''}
+  <h1>${esc(liftName(r))}</h1><div class="subline liftstate">${statusHtml(b)||'No live report'} · ${r.side} · ${toFeet(r.verticalM)} ft rise</div>${TahoeHours.schedule(id,TahoeHours.windowAt())?'<div class="subline">Typical hours '+TahoeHours.schedule(id,TahoeHours.windowAt())+' PT</div>':''}
  </div>
  <div class="pad liftDetail">
+ ${main?.predicted?`<div class="signalBox"><strong>Joining now · ${esc(waitText(main))}</strong><p>KT Times prediction from recent lift activity. See how long recent riders waited below.</p></div>`:''}
  ${signalDetail(id)}
  ${b?.status==='partial'?'<div class="reportNote">Open to mid-station only. The upper section is not reported open.</div>':''}
  ${off?'<div class="reportNote">'+(b.status==='wind'?'The resort reports windy conditions. Public access is unconfirmed.':'No wait estimate for this status.')+'</div>':`<div class="waitBoard">
 
    <div class="${a?'myMain':''}"><strong>${title}</strong><b style="color:${waitHue(a?.minutes)}">${a?waitText(a):'—'}</b><small>${message}</small></div>
-   <div><strong>${estimateLabel}</strong><b>${forecast?esc(waitText(forecast)):'—'}</b><small>${demo?'Simulated':forecast?snowLink()+' · '+timeStr(forecast.time):'No estimate'}</small></div>
+   <div><strong>${estimateLabel}</strong><b>${forecast?esc(waitText(forecast)):'—'}</b><small>${forecast?snowLink()+' · '+timeStr(forecast.time):'No estimate'}</small></div>
  </div>`}
- ${demo?'<div class="demonote">Sample day · All values are simulated</div>':''}
  ${nearby}
 
- <p class="note">${b?.time?sourceLinks(b.origin)+' · '+timeStr(b.time)+' PT. ':''}${providerNames[id]?'Carpet location is approximate. ':''}Confirm access with the resort.${forecast&&!demo?'<br>Estimate by '+snowLink()+' · '+weatherCredit():''}</p>
+ <p class="note">${b?.time?sourceLinks(b.origin)+' · '+timeStr(b.time)+' PT. ':''}${providerNames[id]?'Carpet location is approximate. ':''}Confirm access with the resort.${forecast?'<br>Estimate by '+snowLink()+' · '+weatherCredit():''}</p>
  ${officialLink()}${btn('sources','How waits work','info','bare')}</div>`
 }
 function dataSources(){
@@ -114,13 +114,14 @@ function dataSources(){
  <p>${last?'Last check at '+last+'. ':''}Lift status comes from ${iceLink()}. Reports expire after 15 minutes. A missing report means the status is unknown.</p>
  ${btn('alerts','Lift alerts','bell','secondary wide')}
  <h3>${estimateLabel}</h3><p>${snowLink()} models these waits for Palisades Tahoe, including Alpine. The resort doesn’t supply these times. We show them only for lifts reported open and round them to the nearest five minutes. Estimates that round to zero appear as &lt;5 min. Live waits keep their one-minute precision. ${weatherCredit()}.</p>
+ <h3>Joining now</h3><p>KT Times predicts your full wait from the time you enter the line. It compares when recent riders joined and how long each waited. A surge or drop in arrivals can change the prediction before those skiers board. A ~ marks a prediction. When the evidence is thin, we show the available measurements or an outside estimate instead.</p>
  <h3>Live Wait Time</h3><p>We show the median of completed waits from at least three different skiers in 15 minutes. At least one must be from the last five minutes. Waits are detected automatically while you record your ski day. Each skier’s latest verified wait counts once per lift. Your wait may vary depending on which line you join.</p>
- <p>Viewing waits does not require GPS. Three people reporting from the line can show how long they’ve waited so far. If that median exceeds recent completed waits by at least three minutes, we flag a possible increase. We flag a possible stop when at least three skiers and two thirds of reporters stop for a minute after making progress. Neither warning confirms a closure.</p>
+ <p>Viewing waits does not require GPS. Three people reporting from the line can show how long they’ve waited so far. If that median is at least three minutes above the prediction or, without one, the measured wait, we flag a possible increase. We flag a possible stop when at least three skiers and two thirds of reporters stop for a minute after making progress. Neither warning confirms a closure.</p>
  <p>If you stop to meet friends before joining a line, GPS can’t always tell when you joined. We exclude waits with a stationary start of 30 seconds or more. Stops after you’re moving in line still count.</p>
  <p>On the map, waits darken from orange to red. Gray means no time. A ~ marks an estimate. A dashed lift has an access restriction.</p>
- <p>Your own recent wait is labeled “My wait”. Measured waits take priority over estimates. Lines can change before you reach them.</p>
+ <p>Your own recent wait is labeled “My wait”. A fresh KT Times prediction takes priority, followed by measured waits and then the Palisades estimate. Lines can change before you reach them.</p>
  ${nativeApp?btn('group',offline?'Community waits':'Manage test group','key-round','secondary wide'):''}
- ${btn(state.sample?'live':'sample',state.sample?'Return to today':'Explore sample data',state.sample?'calendar-days':'play','dark wide')}`)
+ ${btn('dismiss','Done','','dark wide')}`)
 }
 
 const foldedSections=read('folded-v1',{});

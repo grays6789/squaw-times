@@ -30,9 +30,9 @@ Record your ski day to review speed, vertical and repeat descents. Recording and
 
 ## Review notes to adapt after deployment
 
-Open Lifts to browse with location denied. Expand Upper Mountain or Lower Mountain, choose a lift and open its details. Live reports may be absent outside operating hours or without enough participants. Open Data sources and choose Explore sample data to see simulated lift waits. Tap the bell and choose Try a sample alert to review the advisory without enabling notifications.
+Open Lifts to browse with location denied. Expand Upper Mountain or Lower Mountain, choose a lift and open its details. Live reports may be absent outside operating hours or without enough participants. Open Data sources to see how measurements and predictions work. Tap the bell to review settings without enabling notifications.
 
-In My day choose Try sample to replay a local ski day. Review my passes shows repeated descents. A real recording uses precise location to distinguish nearby terminals and continues with the screen locked so a skier can put the phone in a pocket. Pause or finish to stop. Sharing waits and pass counts requires separate opt-ins. Lifts → Privacy contains withdrawal and deletion instructions.
+In My day, choose Record a day to see setup or Import GPX to review a timed GPS recording from Palisades Tahoe. Review my passes shows repeated descents. A real recording uses precise location to distinguish nearby terminals and continues with the screen locked so a skier can put the phone in a pocket. Pause or finish to stop. Sharing waits and pass counts requires separate opt-ins. Lifts → Privacy contains withdrawal and deletion instructions.
 
 Supply a working test invitation privately in App Review Information for any remaining restricted features. Keep test submissions isolated from public statistics. Never publish reviewer credentials here.
 
@@ -44,3 +44,11 @@ Use an independent observer's clock with consenting testers. Record anonymous tr
 2. Test groups of two, three, four and five. Confirm four restarts stay silent, a fifth produces one tentative alert and a fresh transition to open confirms it. Compare phones with screens locked and unlocked. Check that one stationary skier cannot trigger a group stop and that reports clear after movement, network loss or withdrawal. Simulate stale, delayed, duplicated and out-of-order submissions separately.
 3. Report detection rate including misses, wrong-lift rate, median and 90th percentile absolute timing error, false warnings, notification delay and battery use by lift. Compare estimates at entry with the actual eventual wait, separately from measuring the completed ride. Use different days for tuning and validation.
 4. Verify delayed detection at Base to Base Alpine and investigate missed detections at Wa She Shu before making accuracy claims. Simulated routes cannot establish field performance.
+
+### Comparing against Palisades
+
+While standing at the back of the line, record the numbers **at entry** from lift details. Time the entire wait independently to the moment of boarding. Never fill in a missing prediction from a later screen. Include trials with no prediction to measure coverage.
+
+Use a private JSON array with one object per completed trial. Each object has four fields, `actualSeconds` from the independent timer and `kt`, `measured`, `external` in minutes from Joining now, Live Wait Time and Palisades estimate respectively. Enter null for missing numbers, warnings, My wait and displays such as <5. Do not enter zero for a range. Keep trial files outside the repository.
+
+Run `node Tests/field-score.mjs /path/to/observations.json` locally. Compare mean absolute error (MAE), signed bias and the 90th percentile absolute error in minutes. Positive bias means overprediction. Each head-to-head comparison includes only rides with both numbers available at entry. Report coverage and the number of comparable rides alongside errors. Run separately by lift and traffic condition before pooling results.

@@ -1,11 +1,11 @@
 'use strict';
-// Active line times describe people who have not yet boarded. Only completed
-// waits enter the wait estimate. Movement is never promoted to an opening.
+// Elapsed queue times stay separate from completed measurements.
+// The server can use changes in entry rate for a short-lived prediction.
 const recentSignal=(at,now,limit)=>Number.isSafeInteger(at)&&at<=now+5000&&now-at<limit;
 let pushEnabled=false, pushBusy=false, pushMessage='', queueShared=false;
 const activityAlerts=()=>read('activityAlerts',true)!==false;
 function activeSignals(id,now=Date.now()){
- if(state.sample||state.day!==today()||board.date!==state.day||(offline&&!board.publicWaits)||!lastContact||now-lastContact>90000)return {};
+ if(state.day!==today()||board.date!==state.day||(offline&&!board.publicWaits)||!lastContact||now-lastContact>90000)return {};
  const row=board.activity?.[id],u=row?.uphill,q=row?.queued;
  const restart=row?.restart;
  const n=v=>Number.isInteger(v)&&v>=3&&v<=100000;
@@ -26,10 +26,10 @@ function movement(id,now=Date.now()){
  return [uphill,restart].find(u=>u&&r.time<u.since)||null
 }
 function opened(id,now=Date.now()){
- return !state.sample&&state.day===today()&&recentSignal(recentOpenings.get(id),now,900000)&&reportFor(id)?.status==='open'
+ return state.day===today()&&recentSignal(recentOpenings.get(id),now,900000)&&reportFor(id)?.status==='open'
 }
 function announceActivity(now=Date.now()){
- if(state.sample||state.day!==today()||!TahoeHours.windowAt(now).active)return;
+ if(state.day!==today()||!TahoeHours.windowAt(now).active)return;
  const notified=read('activityNotified',{}),alerts=[];
  for(const {id} of mountain.lifts){
    const current=reportFor(id),prior=priorReports.get(id);
@@ -55,7 +55,7 @@ function queueWarning(id){
  const q=activeSignals(id).queued;
  if(!q||isUnavailable(reportFor(id)))return '';
  if(q.stalled)return 'Line may be stopped';
- const previous=community(id)?.minutes;
+ const reading=community(id),previous=reading?.prediction?.minutes??reading?.minutes;
  return previous!=null&&q.minutes!=null&&q.minutes>=previous+3?'Wait may be growing':''
 }
 function queueLabel(q){
@@ -63,7 +63,12 @@ function queueLabel(q){
 }
 function activityLabel(id){
  const moving=movement(id),q=activeSignals(id).queued;
- return moving?'Likely open':q?queueWarning(id)||queueLabel(q):''
+ if(moving)return 'Likely open';
+ const warning=queueWarning(id);
+ if(warning)return warning;
+ const m=measured(id),p=m?.prediction;
+ if(p&&Math.abs(p.minutes-m.minutes)>=3)return p.minutes>m.minutes?'Line growing':'Line easing';
+ return q?queueLabel(q):''
 }
 function signalDetail(id){
  const u=movement(id),q=activeSignals(id).queued;
@@ -86,12 +91,7 @@ function alertsPanel(){
   ${device?`<p>Get iPhone notifications for both mountains, even when the app is closed. Your group server will store a device token.</p>
    <button class="secondary wide" data-act="pushToggle" ${pushBusy?'disabled':''}>${pushBusy?'Updating…':pushEnabled?'Turn off iPhone alerts':'Enable iPhone alerts'}</button>
    <p role="status">${esc(pushMessage)}</p>`:nativeApp&&offline?btn('group','Connect group','key-round','secondary wide'):'<p>In-app alerts appear while Today is open. Sharing your location is optional.</p>'}
-  ${btn('alertDemo','Try a sample alert','bell-ring','dark wide')}
   ${officialLink()}`)
-}
-function sampleAlert(){
- popup('alertDemo','Sample alert',`<div class="signalBox"><strong>Headwall has opened!</strong></div>
- ${btn('alerts','Back to alerts','chevron-left','secondary wide')}`)
 }
 function togglePush(){
  if(offline||!beta.token||!nativeApp?.setLiftAlerts||pushBusy)return;
