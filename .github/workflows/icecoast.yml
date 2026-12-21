@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - .github/workflows/icecoast.yml
+      - Server/check-ice.mjs
       - Server/ice.mjs
       - Server/status.mjs
       - Server/status.jsonc
