@@ -29,7 +29,7 @@ Choose **Palisades** or **Alpine** in **Lifts**. Tap an Upper or Lower Mountain 
 | Reporting · minutes so far | Time already spent in line by skiers who are still waiting. Their final waits may be longer. |
 | Line may be stopped | At least three skiers and two thirds of those reporting showed little movement for a minute after making progress. This alone doesn’t confirm a lift hold. |
 | Wait may be growing | People still in line have already waited at least three minutes longer at the median than the prediction or, if unavailable, the recent measured wait. |
-| Icecoast | The source of lift status. Reports expire after 15 minutes. |
+| Icecoast | The source of lift status. It can go hours between checks, so a status older than 15 minutes shows its time. Reports expire at the end of the day. |
 | Likely open | Several devices detected movement in line or uphill. Staff may be riding. Check the mountain report and posted signs before assuming public access. |
 
 A dash can mean too few reports, stale information or restricted access. KT Times is independent of Palisades Tahoe and Ikon Pass. Check the [mountain report](https://www.palisadestahoe.com/mountain-information/mountain-report) and follow patrol instructions.

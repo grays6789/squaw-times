@@ -23,7 +23,7 @@ test('Lifts opens on Today without simulated values',()=>{
 });
 test('No inferred openings, stale or unmapped observations',()=>{
  const run=app();
- receive(run,{icecoast:[ice('KT-22 Express'),ice('Funitel','hold'),ice('Fake'),ice('Summit Express','open','Alpine',winterNoon-1000000)]});
+ receive(run,{icecoast:[ice('KT-22 Express'),ice('Funitel','hold'),ice('Fake'),ice('Summit Express','open','Alpine',winterNoon-86400000)]});
  assert.equal(run("reportFor('l-kt-22').status"),'open');
  assert.equal(run("reportFor('l-gold-coast-funitel').status"),'hold');
  assert.equal(run("reportFor('l-summit-six')"),null);
@@ -95,6 +95,8 @@ test('Warm launch, expired reports, partial updates and prevention of duplicate 
  run("fakeTime+=300000;updateOperations({});");
  assert.equal(run("remote['l-kt-22'].status"),'open');
  run("fakeTime+=600000;restoreOperations()");
+ assert.equal(run("reportFor('l-kt-22').time"),Date.parse('2027-01-12T14:00:00Z'));
+ run("fakeTime+=86400000;restoreOperations()");
  assert.equal(run("Object.keys(remote).length"),0);
 });
 
@@ -116,7 +118,7 @@ test('Only scoped, fresh Icecoast rows can set status. Provider minutes never su
    {...ice(),minutes:45},ice('KT-22','hold','Palisades',winterNoon-300000),
    ice('Summit Express','hold','Alpine'),ice('Wa She Shu','closed'),ice('Scott','open','Palisades'),
    ice('Red Dog','open','Palisades',winterNoon+60000),ice('Siberia','unknown'),
-   ice('Gold Coast','open','Palisades',winterNoon-900000),ice('<script>'),null
+   ice('Gold Coast','open','Palisades',winterNoon-86400000),ice('<script>'),null
  ]});
  assert.equal(run('Object.keys(remote).length'),3);
  assert.equal(run("reportFor('l-kt-22').origin"),'Icecoast');
@@ -182,7 +184,11 @@ test('A new app instance restores fresh Icecoast and Snowlist data without renew
  assert.equal(warm("reports('l-kt-22').minutes"),5);
 
  receive(warm,{});
- const expired=app(storage,winterNoon+900000);
+ const later=app(storage,winterNoon+900000);
+ later('restoreOperations()');
+ assert.equal(later("reportFor('l-kt-22').time"),winterNoon);
+ assert.equal(later("reports('l-kt-22')"),null);
+ const expired=app(storage,winterNoon+86400000);
  expired('restoreOperations()');
  assert.equal(expired("reportFor('l-kt-22')"),null);
  assert.equal(expired("forecastFor('l-kt-22',{status:'open',origin:'Icecoast'})"),null);
@@ -498,10 +504,39 @@ test('The app checks exactly two public URLs without cookies, user data or API k
 });
 test('Snowlist never opens a lift and a stale or wrong-side report cannot unlock a forecast',()=>{
  const run=app();
- for(const row of [ice('KT-22','open','Alpine'),ice('KT-22','open','Palisades',winterNoon-900000),ice('KT-22','closed')]){
+ for(const row of [ice('KT-22','open','Alpine'),ice('KT-22','open','Palisades',winterNoon-86400000),ice('KT-22','closed')]){
    receive(run,{icecoast:[row],snowlist:queues()});
    assert.equal(run("reports('l-kt-22')"),null);
  }
+});
+test('An older report from today keeps status and estimates, shows its time and never alerts',()=>{
+ const old=winterNoon-3*3600000;
+ const stub="globalThis.toFeet=m=>Math.round(m*3.281);globalThis.nearList=()=>''";
+ const run=app();run(stub);
+ run("globalThis.toasts=[];globalThis.toast=t=>toasts.push(t)");
+ receive(run,{icecoast:[ice('KT-22','open','Palisades',old)],snowlist:queues()});
+ run('announceActivity()');
+ assert.equal(run('toasts.length+recentOpenings.size'),0);
+ assert.equal(run("reports('l-kt-22').minutes"),5);
+ assert.match(run('liftList()'),/As of 9:00 AM PT/);
+ assert.match(run("liftInfo(feat['l-kt-22'])"),/as of 9:00 AM/);
+ // An old closure cannot hide what skiers are measuring now. A recent one does.
+ const live="board.lifts['l-kt-22']={minutes:7,n:3,age:0};lastContact=Date.now();";
+ const closed=app();closed(stub);
+ receive(closed,{icecoast:[ice('KT-22','closed','Palisades',old)],snowlist:queues()});
+ assert.equal(closed("reports('l-kt-22')"),null);
+ assert.equal(closed(live+"reports('l-kt-22').minutes"),7);
+ assert.match(closed("liftInfo(feat['l-kt-22'])"),/7 min/);
+ receive(closed,{icecoast:[ice('KT-22','closed')]});
+ assert.equal(closed(live+"reports('l-kt-22')"),null);
+ // This morning's schedule allows an estimate once the day is underway, but never says Open.
+ const due=app();
+ receive(due,{icecoast:[ice('KT-22','scheduled','Palisades',old-3600000)],snowlist:queues()});
+ assert.equal(due("reports('l-kt-22').forecast"),true);
+ assert.equal(due("canRide(reportFor('l-kt-22'))||waitingToOpen(reportFor('l-kt-22'))"),false);
+ assert.doesNotMatch(due('liftList()'),/Still to open/);
+ receive(due,{icecoast:[ice('KT-22','scheduled')]});
+ assert.equal(due("reports('l-kt-22')"),null);
 });
 test('Every name in the app resolves to one ID on its own mountain only',()=>{
  const run=app();

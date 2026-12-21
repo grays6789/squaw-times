@@ -20,7 +20,8 @@ function refreshInfo(reset=false){
  $('.legend').innerHTML=mapping&&!state.open&&state.mapMode!=='runs'&&!noOpen?
    `<button data-act="sources" class="waitLegend" aria-label="Wait time colors and data sources"><b>MIN</b>${waitScale.map(([_,color,title])=>`<span><i style="background:${color}"></i>${title}</span>`).join('')}<span><i style="background:#607586"></i>—</span></button>`:
    traffic?`<span>Quiet</span><b class="spectrum"></b><span>Busy</span>`:state.tab==='day'&&state.track?dayLegend():mapping&&state.mapMode!=='runs'?'':Object.entries(grades).filter(([k])=>state.layers[k]&&state.layers.trails).map(([k,v])=>`<span>${diff({level:k})}${v}</span>`).join('');
- $('#mapSources').innerHTML=!mapping||state.open?'':getVisible().some(x=>reportFor(x.id)?.origin==='Icecoast')?sourceLinks('Icecoast')+(getVisible().some(x=>reports(x.id)?.forecast)?' · '+snowLink():''):'';
+ const mapAsOf=asOf(freshReport(getVisible().map(x=>({r:reportFor(x.id)}))));
+ $('#mapSources').innerHTML=!mapping||state.open?'':getVisible().some(x=>reportFor(x.id)?.origin==='Icecoast')?sourceLinks('Icecoast')+(mapAsOf?' · '+mapAsOf:'')+(getVisible().some(x=>reports(x.id)?.forecast)?' · '+snowLink():''):'';
  $('.topicons').innerHTML=focusLift?iconBtn('star:'+r.id,'star',state.fav.includes(r.id)?'Unsave lift':'Save lift',state.fav.includes(r.id)?'starred':''):iconBtn('layers','layers','Map layers');
  $('.regions').hidden=!!focusLift;
  $('#mapBack').hidden=!focusLift;

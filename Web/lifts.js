@@ -41,7 +41,7 @@ function liftList(){
  else if(state.sort==='short')items.sort((a,b)=>(a.value?.minutes??999)-(b.value?.minutes??999)||stateRank(a)-stateRank(b));
  else items.sort((a,b)=>stateRank(a)-stateRank(b));
  const stamp=archived?'Viewing a past ski day':known?
- `${currentReport.origin} · ${timeStr(currentReport.time)} PT${resortFailed&&!Object.values(board.resort||{}).includes(currentReport)?' · Cached':''}`:
+ `${currentReport.origin} · ${olderReport(currentReport)?'As of ':''}${timeStr(currentReport.time)} PT${resortFailed&&!Object.values(board.resort||{}).includes(currentReport)?' · Cached':''}`:
  !clock.active?'Typical hours · Pacific time':resortPending||!receivedAt?'Checking the mountain…':'No live report · Typical hours';
  const row=({f,r,value,saved})=>{
   const hours=TahoeHours.schedule(f.id,clock),name=liftName(f);
@@ -74,7 +74,7 @@ function liftList(){
     ${iconBtn('search','search','Search lifts and runs')}</div>
    <div class="boardFilter" role="group" aria-label="Filter lifts">${filters}${iconBtn('filters','sliders-horizontal','Sort lifts',state.sort==='short'||state.sort==='az'?'sorting':'')}</div>
   </div>
-  <div class="liveStrip ${known?'currentFeed':''}">
+  <div class="liveStrip ${known&&!olderReport(currentReport)?'currentFeed':''}">
     <button class="asOf" data-act="sources"><i></i>${esc(stamp)}</button>
     ${archived?btn('live','Today','calendar-days','stripBtn'):officialLink()}
     ${!archived?iconBtn('refresh','refresh-cw','Refresh lift status',resortPending?'loading':''):''}
@@ -102,21 +102,21 @@ function liftInfo(r){
    const label=main?sourceName(main):'';
    return `<div class="focusCard">
     <div class="spread"><h1>${esc(liftName(r))}</h1><strong>${main?esc(waitText(main)):esc(queueWarning(id)||'—')}</strong></div>
-    <div class="spread"><span>${statusHtml(b)||'No report'} · ${toFeet(r.verticalM)} ft</span><small>${esc(label||'No estimate')}</small></div>
+    <div class="spread"><span>${statusHtml(b)||'No report'}${asOf(b)?' '+asOf(b):''} · ${toFeet(r.verticalM)} ft</span><small>${esc(label||'No estimate')}</small></div>
     ${btn('expandLift',nearby?'Wait details & nearby runs':'Lift details','chevron-right','dark wide')}
    </div>`
  }
  const title=a?.own?'My wait':queueWarning(id)?'Earlier waits':'Live Wait Time';
- const message=off?'Waits hidden for this status':a?`${a.own?'GPS':`${a.n} skiers`} · ${labelAgo(a.age)}`:offline&&!board.publicWaits?'No recent measurement':'Needs 3 recent reports';
+ const message=off&&!a?'Waits hidden for this status':a?`${a.own?'GPS':`${a.n} skiers`} · ${labelAgo(a.age)}`:offline&&!board.publicWaits?'No recent measurement':'Needs 3 recent reports';
  return `<div class="railhead">
   <div class="spread"><button class="back" data-act="${state.fromList?'back':'tab:lifts'}">${ico('chevron-left',18)}Lifts</button><div>${iconBtn('star:'+id,'star',fav?'Unsave lift':'Save lift',fav?'starred':'')}${!state.fromList?iconBtn('back','x','Close'):''}</div></div>
-  <h1>${esc(liftName(r))}</h1><div class="subline liftstate">${statusHtml(b)||'No live report'} · ${r.side} · ${toFeet(r.verticalM)} ft rise</div>${reportedHours(b)?'<div class="subline">Today '+reportedHours(b)+' PT · Icecoast</div>':TahoeHours.schedule(id,TahoeHours.windowAt())?'<div class="subline">Typical hours '+TahoeHours.schedule(id,TahoeHours.windowAt())+' PT</div>':''}
+  <h1>${esc(liftName(r))}</h1><div class="subline liftstate">${statusHtml(b)||'No live report'}${asOf(b)?' '+asOf(b):''} · ${r.side} · ${toFeet(r.verticalM)} ft rise</div>${reportedHours(b)?'<div class="subline">Today '+reportedHours(b)+' PT · Icecoast</div>':TahoeHours.schedule(id,TahoeHours.windowAt())?'<div class="subline">Typical hours '+TahoeHours.schedule(id,TahoeHours.windowAt())+' PT</div>':''}
  </div>
  <div class="pad liftDetail">
  ${main?.predicted?`<div class="signalBox"><strong>Joining now · ${esc(waitText(main))}</strong><p>KT Times prediction from recent lift activity. See how long recent riders waited below.</p></div>`:''}
  ${signalDetail(id)}
  ${b?.status==='partial'?'<div class="reportNote">Open to mid-station only. The upper section is not reported open.</div>':''}
- ${off?'<div class="reportNote">'+(b.status==='wind'?'The resort reports windy conditions. Public access is unconfirmed.':'No wait estimate for this status.')+'</div>':`<div class="waitBoard">
+ ${off&&!a?'<div class="reportNote">'+(b.status==='wind'?'The resort reports windy conditions. Public access is unconfirmed.':'No wait estimate for this status.')+'</div>':`<div class="waitBoard">
 
    <div class="${a?'myMain':''}"><strong>${title}</strong><b style="color:${waitHue(a?.minutes)}">${a?waitText(a):'—'}</b><small>${message}</small></div>
    <div><strong>${estimateLabel}</strong><b>${forecast?esc(waitText(forecast)):'—'}</b><small>${forecast?snowLink()+' · '+timeStr(forecast.time):'No estimate'}</small></div>
@@ -131,10 +131,10 @@ function dataSources(){
  popup('sources','Lift reports',`<p>Typical hours are a guide. Only a current report can confirm a lift’s status. Check the resort for closures and holds.</p>${officialLink()}
  <h3>Automatic updates</h3>
  <p>While Today is active, we check every five minutes from ${TahoeHours.time(clock.open-180)} to ${TahoeHours.time(clock.close)} PT during winter, starting three hours before the first scheduled public lift. The app checks again when you return.</p>
- <p>${last?'Last check at '+last+'. ':''}Lift status comes from ${iceLink()}. Reports expire after 15 minutes. A missing report means the status is unknown.</p>
+ <p>${last?'Last check at '+last+'. ':''}Lift status comes from ${iceLink()}. Icecoast can go hours between checks, so we show the time of any report older than 15 minutes. Lifts may have opened or closed since. A missing report means the status is unknown.</p>
  <p>Before the lifts open, Icecoast lists the lifts the resort has scheduled for the day and, when the resort reports one, each lift’s opening time. We show them under “Scheduled this morning”. A schedule is a plan, not a confirmed opening.</p>
  ${btn('alerts','Lift alerts','bell','secondary wide')}
- <h3>${estimateLabel}</h3><p>${snowLink()} models these waits for Palisades Tahoe, including Alpine. The resort doesn’t supply these times. We show them only for lifts reported open and round them to the nearest five minutes. Estimates that round to zero appear as &lt;5 min. Live waits keep their one-minute precision. ${weatherCredit()}.</p>
+ <h3>${estimateLabel}</h3><p>${snowLink()} models these waits for Palisades Tahoe, including Alpine. The resort doesn’t supply these times. We show them for lifts last reported open, or scheduled in an older report once the day is underway, and round them to the nearest five minutes. Estimates that round to zero appear as &lt;5 min. Live waits keep their one-minute precision. ${weatherCredit()}.</p>
  <h3>Joining now</h3><p>KT Times predicts your full wait from the time you enter the line. It compares when recent riders joined and how long each waited. A surge or drop in arrivals can change the prediction before those skiers board. When the evidence is thin, we show the available measurements or an outside estimate instead.</p>
  <h3>Live Wait Time</h3><p>We show the median of completed waits from at least three different skiers in 15 minutes. At least one must be from the last five minutes. Waits are detected automatically while you record your ski day. Each skier’s latest verified wait counts once per lift. Your wait may vary depending on which line you join.</p>
  <p>Viewing waits does not require GPS. Three people reporting from the line can show how long they’ve waited so far. If that median is at least three minutes above the prediction or, without one, the measured wait, we flag a possible increase. We flag a possible stop when at least three skiers and two thirds of reporters stop for a minute after making progress. Neither warning confirms a closure.</p>

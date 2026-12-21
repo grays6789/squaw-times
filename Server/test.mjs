@@ -281,14 +281,15 @@ try {
   assert.equal(changed.find(x=>x.name==="KT-22").observedAt,now-300000);
   assert.equal(changed.find(x=>x.name==="Summit Six").status,"closed");
   now+=600000; mode="failure"; await tick();
-  assert.ok((await get(1)).icecoast.every(x=>x.side==="Alpine"));
+  // A provider outage keeps the last reports with their original times.
+  assert.equal((await get(1)).icecoast.find(x=>x.name==="KT-22").observedAt,now-900000);
   delete env.ICECOAST_API_KEY;
   assert.equal((await get(2)).icecoast,undefined);
   now+=300000; await tick();
   // One request per mountain, plus one lift-list retry for each unusable mountain record.
   assert.equal(apiRequests.filter(c=>c.opts.headers["X-API-Key"]).length,9);
   env.ICECOAST_API_KEY=thirdPartyKey;
-  assert.equal((await get(1)).icecoast,undefined);
+  assert.ok((await get(1)).icecoast.every(x=>x.side==="Alpine"&&x.observedAt===now-900000));
   env.ICECOAST_API_KEY="icecoast_pk_"+randomBytes(16).toString("hex");
   now+=300000; await tick();
   assert.equal(apiRequests.filter(c=>c.opts.headers["X-API-Key"]).length,9);

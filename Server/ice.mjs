@@ -30,8 +30,10 @@ async function fetchJSON(url, auth={}) {
   } catch { return null; }
 }
 
+// Icecoast can go hours between checks of the resort. Keep today's reports with
+// their real times; the app labels older ones and alerts require recent ones.
 function fresh(time,now) {
-  return Number.isSafeInteger(time) && time>now-15*60000 && time<=now+30000 &&
+  return Number.isSafeInteger(time) && time<=now+30000 &&
     TahoeHours.windowAt(time).date===TahoeHours.windowAt(now).date;
 }
 
@@ -127,7 +129,7 @@ export function mountainLifts(raw,source) {
 }
 
 // A sync confirms a report from the same Tahoe day. It never revives an
-// earlier day's report, and a stalled sync still expires after 15 minutes.
+// earlier day's report.
 function confirmedAt(reported,synced,now) {
   const day=ms=>globalThis.TahoeHours.windowAt(ms).date;
   if (!fresh(synced,now) || !Number.isSafeInteger(reported) || reported>=synced || day(reported)!==day(synced)) return reported;
