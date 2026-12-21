@@ -488,7 +488,11 @@
         if (!left && n < k) continue;
         if (hist[n].t - a.t >= LONG_STOP) {
           if (dist(a, route.base) > AT_LOADER) { from = n; stood = false; }
-          else if (a.t - hist[from].t <= 60000) stood = true;
+          else {
+            // Reached it straight away, or at walking pace rather than in a line.
+            const before = (a.t - hist[from].t) / 1000;
+            if (before <= 60 || dist(a, hist[from]) / before >= .6) stood = true;
+          }
         }
         anchor = n;
       }

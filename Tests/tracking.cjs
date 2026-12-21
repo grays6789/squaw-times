@@ -266,6 +266,25 @@ test('reaching and standing at Wa She Shu is its line, never a stopped Funitel r
     assert.deepEqual(q,new SkiEngine(mountain,pts).summary());
   }
 });
+test('forty minutes at a closed Wa She Shu, then riding it, is one Wa She Shu wait',()=>{
+  const {path}=mountain.lifts.find(l=>l.id==='l-wa-she-shu');
+  for(const speed of [1.4,3,8]){
+    const pts=funitelPath(speed,false,2400),e=new SkiEngine(mountain);
+    for(const p of pts)e.add(p);
+    assert.equal(e.summary().queue.liftId,'l-wa-she-shu');
+    assert.ok(e.summary().queue.seconds>=2390);
+    let t=pts.at(-1).t,from=0;
+    for(let j=1;from<900;j++){
+      const a=path[j-1],b=path[j],len=Math.hypot((b[0]-a[0])*86200,(b[1]-a[1])*111195);
+      for(let d=0;d<len;d+=10){const [lng,lat,alt]=a.map((v,k)=>v+(b[k]-v)*d/len);e.add({lng,lat,alt,speed:5,accuracy:6,t:t+=2000})}
+      from+=len;
+    }
+    const q=e.summary();
+    assert.deepEqual(q.waits.map(w=>w.liftId),['l-wa-she-shu']);
+    assert.ok(q.waits[0].seconds>=2390 && q.waits[0].personal);
+    assert.deepEqual([...new Set(q.segments.filter(s=>s.type==='lift').map(s=>s.liftId))],['l-wa-she-shu']);
+  }
+});
 test('a Funitel cabin that stops above Wa She Shu is still one ride',()=>{
   const q=new SkiEngine(mountain,funitelPath(5,true,120)).summary();
   assert.equal(q.state,'lift');
