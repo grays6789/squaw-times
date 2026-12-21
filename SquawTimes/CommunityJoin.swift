@@ -7,7 +7,7 @@ import Foundation
 /// server returns a random install token, which is kept in the Keychain like
 /// an invitation. Nothing about the person or their location is sent.
 enum CommunityJoin {
-    enum Failure: String { case unsupported, unavailable, rejected }
+    enum Failure: String, Error { case unsupported, unavailable, rejected }
 
     private static let session: URLSession = {
         let config = URLSessionConfiguration.ephemeral
