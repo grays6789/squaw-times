@@ -51,7 +51,7 @@ function waitColor(r){
 }
 const waitHue=n=>n==null?'#536674':n<=5?'#007457':n<=10?'#12344d':n<20?'#bc460c':'#b42122';
 const underFive=r=>!!r?.forecast&&r.minutes===0;
-const waitNumber=r=>r?.minutes==null?r?.band?.split(' ')[0]:underFive(r)?'<5':r.predicted&&!r.minutes?'<1':(r.forecast||r.predicted?'~':'')+r.minutes;
+const waitNumber=r=>r?.minutes==null?r?.band?.split(' ')[0]:underFive(r)?'<5':r.predicted&&!r.minutes?'<1':String(r.minutes);
 const waitText=r=>r?.minutes!=null?waitNumber(r)+' min':r?.band||'No estimate';
 const getVisible=()=>liftByTraffic.filter(l=>l.side===state.side);
 let personalPasses={};

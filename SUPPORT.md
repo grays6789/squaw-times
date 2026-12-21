@@ -21,9 +21,9 @@ Choose **Palisades** or **Alpine** in **Lifts**. Tap an Upper or Lower Mountain 
 
 | Display | What it means |
 | --- | --- |
-| Joining now | KT Times predicts the full wait if you enter now. The ~ marks a prediction. Tap the lift to see how long recent riders actually waited. |
+| Joining now | KT Times predicts the full wait if you enter now. Tap the lift to see how long recent riders actually waited. |
 | Live Wait Time | The median completed wait from at least three different skiers in the last 15 minutes. At least one must have boarded within five minutes. Each person’s latest verified wait counts once per lift. |
-| Palisades estimate | Snowlist models this wait for an open lift. The resort doesn’t supply it. We round to the nearest five minutes and show **&lt;5 min** when it rounds to zero. A ~ on the map marks an estimate. |
+| Palisades estimate | Snowlist models this wait for an open lift. The resort doesn’t supply it. We round to the nearest five minutes and show **&lt;5 min** when it rounds to zero. |
 | My wait | Your own recent GPS measurement. |
 | Reporting · minutes so far | Time already spent in line by skiers who are still waiting. Their final waits may be longer. |
 | Line may be stopped | At least three skiers and two thirds of those reporting showed little movement for a minute after making progress. This alone doesn’t confirm a lift hold. |

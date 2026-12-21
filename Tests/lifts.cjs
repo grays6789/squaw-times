@@ -346,13 +346,15 @@ test('round only outside estimates to five minutes across the list, details and 
    assert.equal(run('reports(id)?.minutes??null'),expected);
  }
  receive(run,{icecoast:[ice()],snowlist:queues({lifts:[{id:10478713,model:13,windHold:false}]})});
- assert.ok(run("liftList()").includes('~15<i>min'));
- assert.ok(run("liftInfo(feat[id])").includes('~15 min'));
- assert.equal(run("waitText(reports(id))"),'~15 min');
+ assert.ok(run("liftList()").includes('15<i>min'));
+ assert.ok(run("liftInfo(feat[id])").includes('15 min'));
+ assert.equal(run("waitText(reports(id))"),'15 min');
+ assert.equal(run("waitNumber(reports(id))"),'15');
+ assert.doesNotMatch(run("liftList()+liftInfo(feat[id])"),/[~≈]/);
  run("lastContact=Date.now();board.lifts[id]={minutes:13,n:3,age:0}");
  assert.equal(run('reports(id).minutes'),13);
  const detail=run("liftInfo(feat[id])");
- assert.ok(detail.includes('>13 min<')&&detail.includes('>~15 min<'));
+ assert.ok(detail.includes('>13 min<')&&detail.includes('>15 min<'));
  run("board.lifts={};board.resort={};remote={}");
  assert.equal(run("reports(id)"),null);
  run("ownRides[id]={seconds:17*60,end:Date.now()}");
@@ -552,11 +554,13 @@ test('Joining now takes priority, retains the actual wait and expires back to me
  const raw={unlocked:true,date:today(),counts:{},lifts:{[id]:{age:1,n:6,minutes:9,band:"5–9 min",ttlMs:120000,
    prediction:{minutes:13,ttlMs:35000,extra:"do not render"}}}};
  board={...betaCleanBoard(raw,today()),publicWaits:true};state.fromList=true;`);
- assert.equal(run("waitText(reports(id))"),'~13 min');
+ assert.equal(run("waitText(reports(id))"),'13 min');
+ assert.equal(run("waitNumber(reports(id))"),'13');
+ assert.doesNotMatch(run("liftList()+liftInfo(feat[id])"),/[~≈]/);
  assert.equal(run("waitText(measured(id))"),'9 min');
  assert.equal(run("activityLabel(id)"),'Line growing');
  assert.match(run("liftList()"),/Joining now/);
- assert.match(run("liftInfo(feat[id])"),/Joining now · ~13 min[\s\S]*Live Wait Time[\s\S]*9 min/);
+ assert.match(run("liftInfo(feat[id])"),/Joining now · 13 min[\s\S]*Live Wait Time[\s\S]*9 min/);
  assert.equal(run("JSON.stringify(board).includes('do not render')"),false);
  assert.equal(run("lastContact-=35000;reports(id).minutes"),9);
  assert.equal(run("lastContact=Date.now();board.activity[id]={queued:{n:3,age:0,ttlMs:35000,minutes:13,stalled:true}};reports(id)"),null);
