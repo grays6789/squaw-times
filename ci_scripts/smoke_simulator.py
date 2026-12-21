@@ -107,7 +107,13 @@ def run(source):
                 except subprocess.SubprocessError:
                     simctl("install", udid, str(app), timeout=135)
             print("Launching the test build", flush=True)
-            print(simctl("launch", udid, bundle), flush=True)
+            # SpringBoard on a cold simulator can still be migrating data, so
+            # the first launch request can stall. Ask once more before failing.
+            try:
+                print(simctl("launch", udid, bundle, timeout=180), flush=True)
+            except subprocess.TimeoutExpired:
+                print("Launch request timed out, asking again", flush=True)
+                print(simctl("launch", udid, bundle, timeout=150), flush=True)
             container = Path(simctl("get_app_container", udid, bundle, "data"))
             check_report(container)
         except Exception as exc:
