@@ -21,7 +21,7 @@ globalThis.fetch=async (url,options)=>{
   calls++;
   if(calls>2) return new Response(null,{status:503});
   const mountain=new URL(url).searchParams.get("mountain");
-  return Response.json({success:true,data:[{name:mountain.startsWith("3646")?"Wa She Shu":"Summit Six",mountain,open:true,last_observed_at:now,minutes:19}]});
+  return Response.json({success:true,data:[{name:mountain.includes("olympic")?"Wa She Shu":"Summit Six",open:true,last_observed_at:now,minutes:19}]});
 };
 try {
   await tick();assert.equal(calls,0);

@@ -1,3 +1,4 @@
+import "../Web/icecoast.js";
 import "../Web/hours.js";
 
 const userAgent = "KTTimes-Beta/1.0 (+https://github.com/grays6789/squaw-times)";
@@ -44,8 +45,8 @@ function stampMs(value) {
 // Fixed UUIDs from the Icecoast public mountain directory. Keep the two
 // sources independent so a failure on one side cannot mask the other.
 export const icecoastSources=new Map([
-  ["icecoastOlympic",{side:"Palisades",id:"36469ceb-3e8e-48e0-b56f-217a373e84bc"}],
-  ["icecoastAlpine",{side:"Alpine",id:"ab08d398-97be-454e-8f66-7624b83050d9"}]
+  ["icecoastOlympic",{side:"Palisades",slug:"palisades-tahoe-olympic-valley",id:"36469ceb-3e8e-48e0-b56f-217a373e84bc"}],
+  ["icecoastAlpine",{side:"Alpine",slug:"palisades-tahoe-alpine-meadows",id:"ab08d398-97be-454e-8f66-7624b83050d9"}]
 ]);
 
 export function hasIcecoast(env) {
@@ -60,7 +61,7 @@ export function cleanIcecoast(input,source,now) {
     if (!item || item.side!==mountain.side || !fresh(item.observedAt,now)) continue;
     const {name,observedAt,status,side}=item;
     if (typeof name!=="string" || !/^[A-Za-z0-9][\p{L}\p{N} .,&()'’+/#-]{0,95}$/u.test(name) ||
-        Object.hasOwn(Object.prototype,name) ||
+        !globalThis.IceLifts.find(name,side) ||
         !["open","closed","hold","scheduled","delayed"].includes(status)) continue;
     if (!rows.has(name) || rows.get(name).observedAt<observedAt) {
       rows.set(name,{name,observedAt,status,side});
@@ -75,12 +76,21 @@ export function cleanIcecoast(input,source,now) {
 export async function icecoast(env,source,now) {
   const mountain=icecoastSources.get(source);
   if (!mountain || !hasIcecoast(env)) return [];
-  const url="https://api.icecoast.us/api/v1/lifts?mountain="+mountain.id+"&limit=50";
+  const url="https://api.icecoast.us/api/v1/lifts?mountain="+mountain.slug+"&limit=50";
   const raw=await fetchJSON(url,{"X-API-Key":env.ICECOAST_API_KEY});
+  return parseIcecoast(raw,source,now);
+}
+
+export function parseIcecoast(raw,source,now) {
+  const mountain=icecoastSources.get(source);
+  if (!mountain) return [];
   if (raw?.success!==true || !Array.isArray(raw.data)) return [];
   const rows=[];
   for (const row of raw.data.slice(0,50)) {
-    if (row?.mountain!==mountain.id || typeof row.name!=="string") continue;
+    if (typeof row?.name!=="string") continue;
+    // The scoped endpoint can omit its parent. Never accept a contrary ID.
+    if ([row.mountain,row.mountain_id,row.mountain_slug].some(parent=>
+      parent!=null && parent!==mountain.id && parent!==mountain.slug)) continue;
     const detail=row.operating_status;
     const status=detail==null ? (row.open===true?"open":row.open===false?"closed":null)
       : detail==="on_hold" ? "hold" : detail;

@@ -10,6 +10,7 @@ on:
       - Server/status.mjs
       - Server/status.jsonc
       - Web/hours.js
+      - Web/icecoast.js
 permissions:
   contents: read
 concurrency: kt-times-status
