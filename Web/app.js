@@ -194,7 +194,7 @@ function launch(){
  popup('record','Record a ski day',`<p>Use precise location for your runs, vertical, speed and lift waits. Your full route stays on this device.</p><div class="notice">${nativeApp?'Your iPhone can continue recording with the screen locked.':'Keep this page visible and your screen awake while recording. A locked phone can interrupt browser GPS.'}</div>
  ${nativeApp&&offline?btn('group','Join a ski group','key-round','secondary wide'):''}
  ${!offline?`<h3>Optional contributions</h3>${check('agreeWait','Share GPS waits and lift activity')}${check('agreeVisits','Share hourly pass counts for runs and 150 m areas')}<p>Shared waits contribute to public lift estimates and line warnings. We send the lift ID, queue duration, timing, possible stops, GPS quality, distance and elevation gain. Grouped movement can trigger a lift alert. Your route stays private. ${btn('privacy','Data and privacy','','link')}</p>`:''}
- ${btn('start','Start GPS','circle-dot','rec wide')}<div class="btnrow">${btn('import','Import GPX','upload')}${btn('sampleTrack','Try sample','play')}</div>${nativeApp?btn('native','Open iPhone recorder','watch','secondary wide'):''}`)
+ ${btn('start','Start GPS','circle-dot','rec wide')}<div class="btnrow">${btn('import','Import GPX','upload')}${btn('sampleTrack','Try sample','play')}</div>`)
 }
 function privacy(){
  popup('privacy','Your location data',`<p>${external('https://kttimes.app/privacy/','Privacy policy')} &nbsp; · &nbsp; ${external('https://kttimes.app/support/','Contact support')}</p>
@@ -203,5 +203,5 @@ function privacy(){
  ${isTracking()&&!offline?`${check('toggleWait','Share GPS waits and lift activity for this session',shareWaits)}${check('toggleHits','Share pass counts for this session',shareHits)}<p>Turning sharing on includes earlier activity from this session.</p>`:''}
  ${nativeApp?btn('group',offline?'Community waits':'Manage test group','key-round','secondary wide'):''}
  ${!offline?btn('withdraw','Withdraw today’s shared reports','trash-2','secondary wide'):''}
- <p>${nativeApp?'iPhone recordings have two local copies. Delete both in the recorder archive and My day. ':''}You can delete a private recording by opening it in My day. GPX exports contain precise coordinates.</p>${btn('dismiss','Done','','dark wide')}`)
+ <p>${nativeApp?'An iPhone recording can have two copies. Delete it from both My day and GPS controls &amp; archive. ':''}You can delete a private recording by opening it in My day. GPX exports contain precise coordinates.</p>${btn('dismiss','Done','','dark wide')}`)
 }

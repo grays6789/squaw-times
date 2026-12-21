@@ -539,3 +539,44 @@ header .brand img{border-radius:23%;outline:1px solid #ffffff3b}header .brand i{
 .appstore{display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;font-size:14px;font-weight:700;white-space:nowrap}
 .appBanner{display:flex;align-items:center;justify-content:space-between;gap:14px;margin:14px var(--g) 4px;padding:14px 16px;border-radius:12px;background:#edf4f8;color:#294457}
 .appBanner strong{display:block;font-size:14px;letter-spacing:-.2px}.appBanner small{margin-top:2px}.appBanner .appstore{min-height:40px;padding:8px 14px;flex:none}
+
+/* First launch: full-bleed offline trail map above the recording invitation. */
+#welcome{width:100%;height:100%;max-width:none;max-height:none;border-radius:0;color:white;background:#122b3d;touch-action:pan-y}
+#welcome::backdrop{background:#122b3d}
+.tourFrame{--pad:clamp(20px,7vw,34px);display:flex;flex-direction:column;min-height:100%;max-width:560px;margin:auto;padding:env(safe-area-inset-top) 0 calc(20px + var(--safe))}
+.tourBar,.tourActions{display:flex;align-items:center;justify-content:space-between;padding:0 var(--pad)}
+.tourBar{height:clamp(56px,9dvh,84px)}
+.tourBar .brand{display:flex;align-items:center;font-size:27px}
+.tourBar .brand img{height:30px;border-radius:22%;outline:1px solid #ffffff44}
+.tourBar .brand i{color:#ff7933}
+.tourBar button{min-width:48px;min-height:44px;color:#d4e4ef;font-size:15px}
+.tourArt{height:clamp(210px,41dvh,440px);background:#d6e5ec;position:relative;overflow:hidden}
+.tourArt svg{display:block}
+.tourSample{position:absolute;bottom:10px;left:var(--pad);background:#122b3de8;color:#fff;font-size:11px;font-weight:700;padding:5px 8px;border-radius:5px}
+.tourCopy{padding:clamp(20px,4dvh,40px) var(--pad) 24px;flex:1}
+.tourDots{display:flex;gap:6px;margin-bottom:clamp(14px,2.8dvh,30px)}
+.tourDots i{width:7px;height:7px;border-radius:5px;background:#627b8c}
+.tourDots .active{width:26px;background:#ff7933}
+#tourTitle{font:700 clamp(34px,10.6vw,54px)/1.07 Cond,sans-serif;letter-spacing:-.7px;text-transform:uppercase;outline:none}
+#tourBody{margin-top:12px;line-height:1.48;font-size:clamp(15px,4.2vw,18px);color:#e1ebf3;letter-spacing:-.16px}
+.tourActions{gap:12px}
+.tourActions button{height:54px;border-radius:12px;font-size:17px}
+.tourActions button:last-child{flex:1;background:#ff853e;color:#0c2435}
+.tourActions [data-tour=back]{width:54px;border:1px solid #567283}
+#welcome button:focus-visible{outline-color:white}
+@media(max-height:700px){
+ .tourFrame{padding-bottom:calc(12px + var(--safe))}
+ .tourArt{height:clamp(160px,35dvh,247px)}
+ .tourCopy{padding-block:17px}
+ .tourDots{margin-bottom:13px}
+ #tourBody{font-size:15px;margin-top:8px}
+ .tourActions button{height:48px}
+}
+@media(orientation:landscape) and (max-height:560px){
+ .tourFrame{display:grid;max-width:940px;grid-template-columns:42% 1fr;grid-template-rows:auto 1fr auto;--pad:18px}
+ .tourBar{grid-column:span 2}
+ .tourArt{grid-row:span 2;height:100%}
+ .tourArt svg{position:absolute}
+ .tourCopy{padding-top:8px}
+ #tourTitle{font-size:32px}
+}

@@ -1,6 +1,6 @@
 # KT Times for iPhone
 
-An independent ski tracker for Palisades Tahoe and Alpine. The first screen lists lifts. Tap a name to see it on the map or check how a wait was measured. Stars save favorites. GPS recording, local replay and the bundled map work without a server.
+An independent ski tracker for Palisades Tahoe and Alpine. On iPhone, a skippable three-slide tour introduces lift waits, day replay and recording. After the tour the app opens on Lifts. **Record a day** opens setup. Only **Start GPS** requests location and begins recording. **My day → GPS controls & archive** opens the same recorder’s native timer, signal accuracy and file history. Tap a name to see it on the map or check how a wait was measured. Stars save favorites. GPS recording, local replay and the bundled map work without a server.
 
 [Privacy](PRIVACY.md) · [Support](SUPPORT.md) · [Release checklist and review notes](RELEASE.md)
 

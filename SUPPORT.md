@@ -1,44 +1,65 @@
 # KT Times support
 
-[Email Grayson@tigertail.design](mailto:Grayson@tigertail.design) · [Privacy policy](PRIVACY.md)
+[Privacy policy](PRIVACY.md) · iPhone and web
 
-For a bug, include the app build, iPhone model, iOS version, lift, mountain side, approximate Pacific time and what you expected to see. Remove private details from screenshots. Please leave out your invitation and raw GPS route.
+**You can check lift waits without recording.** On iPhone, tap **Skip** during the welcome tour or **Not now** on the last slide. The [web lift list](https://kttimes.app/lifts/) also works without a ski recording.
 
-## Can I see waits without GPS?
+## Recording on iPhone
 
-Yes. Open **Lifts** and choose Palisades or Alpine. Tap an Upper or Lower Mountain heading to expand it. Tap a lift for the source and age of its estimate. In a test build without a preset server, open **Community waits** at the bottom of Lifts, enter the organizer’s server address and tap **View waits only**. You only need an invitation for group features such as contributing. Without a server, the map, local recording, sample day and available third-party reports still work.
+**Which button should I use?** For a normal ski day, choose **My day → Record a day**. The welcome tour’s **Record a day** button opens the same setup. Neither button starts GPS by itself.
 
-## What do the numbers mean?
+- **Record a day** opens setup for tracking your lifts, runs, speed, vertical drop and time in line. Tap **Start GPS** before you reach the first line. Allow **While Using the App** and **Precise Location** if prompted. You can leave sharing off.
+- **GPS controls & archive** (called **Open iPhone recorder** in earlier builds) opens the same recorder’s timer, GPS accuracy and saved files. Use it to pause or resume a recording, reopen a saved track on the map or export a GPX file. You never need to start both.
 
-| Display | Meaning |
+Once recording starts, you can lock your phone. Use **Pause** for a break. At the end of the day choose **End day → End and save**. If the app recovers a paused recording, resume it before skiing again.
+
+Want to explore first? Choose **My day → Try sample**. The sample uses simulated lifts, waits and runs and doesn’t use GPS or send reports.
+
+## Lift waits
+
+Choose **Palisades** or **Alpine** in **Lifts**. Tap an Upper or Lower Mountain heading to fold or expand the list. Tap a lift for details, including the source and age of its wait.
+
+| Display | What it means |
 | --- | --- |
-| Live Wait Time | The middle completed wait from at least three different participants within 15 minutes. One must have boarded in the last five minutes. We use each person's most recent report per lift. |
+| Live Wait Time | The median completed wait from at least three different skiers in the last 15 minutes. At least one must have boarded within five minutes. Each person’s latest verified wait counts once per lift. |
+| Palisades estimate | Snowlist models this wait for an open lift. The resort doesn’t supply it. We round to the nearest five minutes and show **&lt;5 min** when it rounds to zero. A ~ on the map marks an estimate. |
 | My wait | Your own recent GPS measurement. |
-| Reporting · minutes so far | Time already spent by current participants in line. The number reporting is only a sample. Nobody knows the final wait yet. |
-| Line may be stopped | At least three participants and two thirds of those reporting showed little motion for a minute after progressing in line. This alone cannot confirm that a lift has stopped. |
-| Wait may be growing | The median elapsed minutes for people still waiting are already at least three minutes above the recent completed median. |
-| Icecoast | Lift operating status. Reports expire after 15 minutes. |
-| Palisades estimate | A wait modeled by Snowlist for a lift reported open, rounded to five minutes. Values that round to zero appear as **&lt;5 min**. |
-| Likely open | Several devices detected movement in line or uphill. Staff may be riding. Check the official report and signs before assuming public access. |
+| Reporting · minutes so far | Time already spent in line by skiers who are still waiting. Their final waits may be longer. |
+| Line may be stopped | At least three skiers and two thirds of those reporting showed little movement for a minute after making progress. This alone doesn’t confirm a lift hold. |
+| Wait may be growing | The median time already spent in line is at least three minutes longer than the median completed wait. |
+| Icecoast | The source of lift status. Reports expire after 15 minutes. |
+| Likely open | Several devices detected movement in line or uphill. Staff may be riding. Check the mountain report and posted signs before assuming public access. |
 
-A dash can mean too few reports, stale data or restricted access. Check [Palisades Tahoe](https://www.palisadestahoe.com/) and follow patrol instructions. KT Times is independent of the resort and Ikon Pass.
+A dash can mean too few reports, stale information or restricted access. KT Times is independent of Palisades Tahoe and Ikon Pass. Check the [mountain report](https://www.palisadestahoe.com/mountain-information/mountain-report) and follow patrol instructions.
 
-## How do I review a run?
+### Why didn’t my wait count?
 
-Open **My day** to see the lifts you rode, including repeat rides. Tap a lift on the map or swipe through the lift names above your stats. Choose **Trails** to see descents, then tap a run number or its recorded route. Tap **Full day** to see all runs or **My day** to return to the log.
+The app looks for a slow approach near a lift and checks for a ride up the lift before counting a completed wait. On the Alpine side of Base to Base, it may need to follow the cable farther to confirm the climb. It keeps the original boarding time.
 
-In **Traffic**, choose **Find run** or tap a run. Choose **Areas** to select a square. Use the arrows or chart for hourly totals and **All day** to reset the time. **Show all** returns to the mountain.
+Poor GPS reception, nearby lifts, starting halfway through a queue or standing still before joining can make the start unclear. The app skips an uncertain wait so time spent meeting friends doesn’t inflate the number. Stops after a clear moving entry count. Singles and regular lines share one result.
 
-## Why did my wait disappear?
+## Replay and traffic
 
-Start recording before reaching the line. Allow **While Using the App** and **Precise Location** for recording. Keep the browser preview visible. The iPhone app supports recording with the screen locked. Poor reception, closely spaced lifts, starting halfway through a line or a long stationary start can make the timing ambiguous. A long stop to meet friends might look just like a queue that has not moved yet. In that case the app skips the uncertain wait. Stops after a clear moving entry count.
+Open a saved day in **My day**. **Both** shows rides and descents in order. Dashed blue lines mark lifts and solid orange lines mark descents. **Lifts** shortens the list to rides while keeping your descents on the map. **Trails** lists downhill runs.
 
-At Base to Base on the Alpine side, the first part of the ride may not climb enough to confirm a wait. The app can check again farther along the cable. A delayed result keeps the original boarding time.
+Tap a run number or recorded line to focus on one descent. Small blue dots mark nearby lift bases and tops for orientation. They don’t indicate whether a lift is open. Use **Map layers → Mountain trails** to hide or show the gray background trails. Tap **Full day** for the overview or **My day** for the log.
 
-To contribute, connect with your personal invitation and choose **Share GPS waits and lift activity**. The app times waits automatically. Each skier’s latest verified wait counts once per lift. Actual waits can vary between lines.
+**Why does one run have several names?** A descent can cross several trails. The map labels the trail with the most matched distance. Open the descent for the full sequence. Passing a junction alone isn’t enough to count a trail.
 
-## How do I test it or delete my day?
+In **Traffic**, use **Find run** or tap a trail. Choose **Areas** to select a 150 m square. Use the chart or arrows to change hours and **All day** to reset. **Review my passes** counts repeated descents. Ski a trail twice and it counts twice.
 
-- Choose **My day → Try sample** to see a simulated recording without GPS or uploads. **Review my passes** counts repeat descents. Skiing the same trail twice counts twice.
-- For a real day, finish the recording before deleting it. Delete both the My day copy and the iPhone recorder archive copy, plus any exports you no longer want.
-- To remove today's shared reports, go to **Lifts → Privacy** and withdraw them before disconnecting. Turn off notifications separately under the bell.
+## Sharing and alerts
+
+If your group has a server, open **Community waits** at the bottom of **Lifts**. Enter the organizer’s address and tap **View waits only** to see available public reports. To contribute, connect with your personal invitation and choose what to share in recording setup. Joining alone doesn’t share your day.
+
+To change sharing during a recording, open **Lifts → Privacy**. Enabling sharing can include earlier activity from that session. Open the bell in **Lifts** to manage in-app alerts and, for connected groups, iPhone notifications.
+
+## Deleting a day
+
+Finish the recording first. Open the saved day in **My day** and tap **Delete this day**. In **GPS controls & archive**, find the same day under **Recorded days**, tap the trash icon and confirm. Delete any GPX exports separately.
+
+To remove today’s shared reports, choose **Lifts → Privacy → Withdraw today’s shared reports** before disconnecting and before midnight in Tahoe. Removing local files doesn’t withdraw shared reports. Turn off iPhone alerts separately under the bell.
+
+## Contact support
+
+Email [Grayson@tigertail.design](mailto:Grayson@tigertail.design) with your app build, iPhone model, iOS version, what happened and what you expected. For a lift issue, include the lift, mountain side and approximate Pacific time. Remove private details from screenshots. Leave out passwords, invitations and GPS files.

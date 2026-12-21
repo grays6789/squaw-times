@@ -162,7 +162,7 @@ function home() {
 <dl>
 ${features.map(([h, p]) => `<div><dt>${h}</dt><dd>${p}</dd></div>`).join('\n')}
 </dl>
-<p class="privacy-note">You don't have to share anything to see waits. Sharing is off until you turn it on, and only the lift and how long you waited get sent, never your route. The details are in the <a href="/privacy/">privacy policy</a>, and what each number means is on the <a href="/support/">support page</a>.</p>
+<p class="privacy-note">You don't have to share anything to see waits. Sharing starts off. You can choose to contribute lift activity, wait times and hourly pass counts. Your full GPS route stays on your phone. The details are in the <a href="/privacy/">privacy policy</a>, and what each number means is on the <a href="/support/">support page</a>.</p>
 </div></section>`,
   });
 }
@@ -174,13 +174,20 @@ function doc(file, path, title, description, contact) {
   md = md.replace(/^#\s+.*\n+/, '');
   const firstPara = md.split('\n\n')[0];
   md = md.slice(firstPara.length);
+  const links = [];
+  const content = markdown(md).replace(/<h2>(.*?)<\/h2>/g, (_, text) => {
+    const id = text.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    links.push(`<a href="#${id}">${text}</a>`);
+    return `<h2 id="${id}" tabindex="-1">${text}</h2>`;
+  });
   return page({
     path, title, description,
     body: `<article class="doc">
 <h1>${inline(heading.replace(/^KT Times /, '').replace(/^./, c => c.toUpperCase()))}</h1>
 <p class="meta">${inline(firstPara)}</p>
 ${contact ?? ''}
-${markdown(md)}
+<nav class="topics" aria-label="On this page">${links.join('')}</nav>
+${content}
 </article>`,
   });
 }
@@ -191,7 +198,7 @@ function webEdition(out) {
   const dir = join(out, 'lifts');
   mkdirSync(dir);
   for (const file of readdirSync(join(root, 'Web'))) {
-    if (file === 'index.html' || !/\.(js|css|json|jpg|svg|woff|txt)$/.test(file)) continue;
+    if (file === 'index.html' || file === 'welcome.js' || !/\.(js|css|json|jpg|svg|woff|txt)$/.test(file)) continue;
     cpSync(join(root, 'Web', file), join(dir, file));
   }
   const config = JSON.stringify({ appStore: APP_STORE_URL });
@@ -210,10 +217,10 @@ export function build(out = join(root, '_site')) {
   webEdition(out);
   mkdirSync(join(out, 'privacy'));
   writeFileSync(join(out, 'privacy', 'index.html'), doc('PRIVACY.md', '/privacy/', 'Privacy policy · KT Times',
-    'How KT Times handles your location, recordings and shared lift waits.'));
+    'How KT Times uses GPS, what stays on your iPhone, what you can share and how to delete recordings and reports.'));
   mkdirSync(join(out, 'support'));
   writeFileSync(join(out, 'support', 'index.html'), doc('SUPPORT.md', '/support/', 'Support · KT Times',
-    'Get help with KT Times: what the wait numbers mean, recording a day, and contacting support.',
+    'How to record a ski day, read lift waits, replay a run and manage shared reports in KT Times.',
     `<div class="contact"><p><strong>Need help?</strong> Email <a href="mailto:${SUPPORT_EMAIL}?subject=KT%20Times%20support">${SUPPORT_EMAIL}</a>.</p></div>`));
   writeFileSync(join(out, '404.html'), page({
     path: '/404.html', title: 'Page not found · KT Times', description: 'This page does not exist.',

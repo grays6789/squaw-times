@@ -163,6 +163,11 @@ function initNative(){
   else if(status==='denied'||status==='error')trouble(message||'Location unavailable.');
   else if(status==='idle'&&engine)endGPS(false)
  });
+ // Wait for the first native state so a recovered ski day always wins.
+ addEventListener('squaw-state',e=>{
+  if(e.detail.status==='idle'&&!read('welcomed',false)&&!isTracking()&&
+     state.tab==='lifts'&&!$('#pop').open)showWelcome()
+ },{once:true});
  nativeApp.latest()
 }
 function stopPlay(){clearInterval(replayer);replayer=null}

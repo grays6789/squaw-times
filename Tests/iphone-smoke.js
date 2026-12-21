@@ -59,6 +59,21 @@
     await until('Swift recorder state', () => recorder?.status === 'idle');
     await until("KT Times branding", () => document.title === "KT Times" && find("header .brand")?.getAttribute("aria-label") === "KT Times home");
     await document.fonts.ready;
+    const tour = name => '#welcome [data-tour="' + name + '"]';
+    await until('first-launch lift guide', () => find(tour('next')) && find('#tourTitle').textContent.includes('lift'));
+    await click(tour('next'));
+    await until('replay guide', () => find('#tourTitle').textContent.includes('Replay'));
+    await click(tour('back'));
+    await click(tour('next'));
+    await click(tour('next'));
+    await click(tour('record'));
+    await until('recording setup', () => find('#pop[open] ' + action('start')));
+    if (recorder.status !== 'idle' || !read('welcomed', false) || find('#welcome') ||
+        find('#agreeWait')?.checked || find('#agreeVisits')?.checked) {
+      throw new Error('Tour must finish without starting GPS or opting in');
+    }
+    await click('#pop ' + action('dismiss'));
+    steps.push('First launch and optional recording setup');
     const size = element => parseFloat(getComputedStyle(element).fontSize);
     const current = find('.sideSwitch [aria-pressed=true]');
     const other = find('.sideSwitch [aria-pressed=false]');
@@ -106,7 +121,7 @@
     steps.push('Map and zoom');
 
     await tab('day');
-    await until('My day with iPhone recorder', () => title() === 'My day' && find(action('native')));
+    await until('My day with iPhone recorder', () => title() === 'My day' && find(action('native'))?.textContent.includes('GPS controls'));
     await click(action('sampleTrack'));
     await until('seven sample runs', () => title() === 'Sample day' &&
       find('#info .stats.trip > div:nth-child(3) b')?.textContent.trim() === '7', 12000);

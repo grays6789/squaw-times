@@ -47,7 +47,7 @@ function dayInfo(){
   html=head('My day','Private ski log')+'<div class="pad">';
   if(geoError)html+='<p class="notice">'+esc(geoError)+'</p>';
   html+=start()+other();
-  if(nativeApp)html+=btn('native','Open iPhone recorder','watch','secondary wide');
+  if(nativeApp)html+=btn('native','GPS controls &amp; archive','watch','secondary wide');
   if(!saved.length)html+='<p class="note">Track runs, speed, vertical and time in lift lines. Your route stays on this device.</p>';
  }else{
   const points=q.points,focus=state.focus,rides=riddenLifts(q),items=daySegments(q),
