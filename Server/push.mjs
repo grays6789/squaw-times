@@ -102,17 +102,16 @@ async function authorization(cfg,now) {
 
 // Reuse the server's time and license checks. No push is based on client status,
 // operating hours alone, manual timers, or the personal status.live feed.
-async function qualifying(env,day,now) {
-  const activity=await readActivity(env.DB,day,now,false);
-  if (!Object.values(activity).some(v=>v.uphill)) return [];
+export async function openingSnapshot(env,day,now) {
   const board=await (await addResortData(send({date:day}),env,now,day)).json();
-  const reports=new Map(), open=new Set();
+  const reports=new Map();
   function record(id,status,at) {
-    const up=activity[id]?.uphill;
-    if (!up || up.n<3 || !Object.hasOwn(liftBounds,id)) return;
-    if (status==="open" || status==="partial") open.add(id);
-    if (["closed","scheduled","hold","delayed"].includes(status)) reports.set(id,at);
-    else reports.delete(id);
+    if (!Object.hasOwn(liftBounds,id) || !Number.isFinite(at) || at<=now-15*minute || at>now) return;
+    const prev=reports.get(id);
+    const open=status==="open" || status==="partial" || !!prev?.open;
+    const waiting=["closed","scheduled","hold","delayed"].includes(status);
+    const stopAt=Math.max(prev?.stopAt||0,waiting?at:0);
+    reports.set(id,{status,at,waiting,open,stopAt});
   }
   for (const side of ["palisades","alpine"]) {
     const list=board[side]?.lifts;
@@ -122,19 +121,37 @@ async function qualifying(env,day,now) {
   for (const row of board.icecoast||[]) record(liftIDs.get(normalize(row.name)),row.status,row.observedAt);
   for (const row of board.snowyLifts||[]) record(row.id,row.status,row.observedAt);
   for (const row of board.palisadesReport||[]) record(row.id,row.status,row.observedAt);
-  return Array.from(reports,([lift,at])=>({lift,at})).filter(({lift,at})=>
-    !open.has(lift) && at<activity[lift].uphill.at && at>now-15*minute);
+  return reports;
 }
 
-// Verify that three distinct observations came AFTER the report, even if the
-// feed refreshed between riders. The claim prevents two concurrent POSTs from
-// notifying twice. Continuous activity extends the quiet period.
+async function qualifying(env,day,now,before) {
+  const activity=await readActivity(env.DB,day,now,false);
+  if (!before?.size && !Object.values(activity).some(v=>v.uphill||v.restart)) return [];
+  const reports=await openingSnapshot(env,day,now), events=[];
+  for(const [lift,row] of reports){
+    const previous=before?.get(lift);
+    if(row.status==="open" && previous?.waiting && !previous.open &&
+        row.at>Math.max(previous.at,row.stopAt)){
+      events.push({lift,at:row.at,confirmed:1,key:"open:"+lift});
+    }else if(row.waiting && !row.open && (activity[lift]?.uphill || activity[lift]?.restart)){
+      events.push({lift,at:row.stopAt,confirmed:0,key:lift});
+    }
+  }
+  return events;
+}
+
+// Recheck quorum at claim time. Opening reports use a separate key so
+// a likely-open notification never suppresses a confirmed update.
 async function claimLifts(db,reports,day,now) {
   const nonce=crypto.randomUUID();
   const {results}=await db.prepare(`
     INSERT INTO ski_push_events(lift,seen,claim)
-    SELECT json_extract(r.value,'$.lift'),?1,?2 FROM json_each(?3) r
-    WHERE (SELECT COUNT(*) FROM ski_activity a
+    SELECT json_extract(r.value,'$.key'),?1,?2 FROM json_each(?3) r
+    WHERE json_extract(r.value,'$.confirmed')=1 OR
+      (SELECT COUNT(*) FROM ski_activity a
+        WHERE a.day=?4 AND a.kind='queued' AND a.lift=json_extract(r.value,'$.lift')
+          AND a.resumed>MAX(?1-60000,json_extract(r.value,'$.at')) AND a.resumed<=?1)>=5
+      OR (SELECT COUNT(*) FROM ski_activity a
       WHERE a.day=?4 AND a.kind='uphill' AND a.lift=json_extract(r.value,'$.lift')
         AND a.observed>MAX(?5,json_extract(r.value,'$.at')) AND a.observed<=?1)>=3
     ON CONFLICT(lift) DO UPDATE SET
@@ -146,16 +163,19 @@ async function claimLifts(db,reports,day,now) {
 }
 
 async function deliver(cfg,jwt,lifts,member,now) {
-  const name=lifts.length===1 ? liftName(lifts[0]) : lifts.length+" lifts";
-  const body=name+" · Several skiers appear to be riding up. Opening unconfirmed. Check the resort before boarding.";
-  const payload={aps:{alert:{title:"Uphill movement detected",body},sound:"default"}};
-  if (lifts.length===1) payload.liftId=lifts[0];
+  const body=lifts.map(key=>{
+    const confirmed=key.startsWith("open:"),id=key.replace(/^open:/,"");
+    const name=liftName(id).replace(/ Express$/,"");
+    return name+(confirmed?" has opened!":" likely open");
+  }).join(" · ");
+  const payload={aps:{alert:{title:"KT Times",body},sound:"default"}};
+  if (lifts.length===1) payload.liftId=lifts[0].replace(/^open:/,"");
   const res=await fetch(cfg.origin+"/3/device/"+member.device,{
     method:"POST",redirect:"error",credentials:"omit",signal:AbortSignal.timeout(4500),
     headers:{"content-type":"application/json",authorization:"bearer "+jwt,
       "apns-topic":cfg.topic,"apns-push-type":"alert","apns-priority":"10",
       "apns-expiration":String(Math.floor(now/1000)+60),
-      "apns-collapse-id":lifts.length===1 ? lifts[0] : "ski-lift-movement"},
+      "apns-collapse-id":lifts.length===1 ? payload.liftId : "ski-lift-movement"},
     body:JSON.stringify(payload)
   });
   if (res.status===400) {
@@ -168,7 +188,7 @@ async function deliver(cfg,jwt,lifts,member,now) {
 
 // Must run after a committed report. Any delivery failure is isolated from
 // recording. A post-response waitUntil never passes device tokens to clients.
-export async function notify(env,day,now) {
+export async function notify(env,day,now,before=null) {
   const cfg=configuration(env), db=env.DB;
   if (!cfg || !db) return;
   const ids=await Promise.all(invitations(env.BETA_TOKENS).map(memberID));
@@ -176,7 +196,7 @@ export async function notify(env,day,now) {
   await db.prepare(`DELETE FROM ski_push_members
     WHERE renewed<=? OR member NOT IN (SELECT value FROM json_each(?))`)
     .bind(now-lifetime,JSON.stringify(ids)).run();
-  const reports=await qualifying(env,day,now);
+  const reports=await qualifying(env,day,now,before);
   if (!reports.length) return;
   const {results}=await db.prepare("SELECT member,device,renewed FROM ski_push_members WHERE scope=?")
     .bind(cfg.scope).all();

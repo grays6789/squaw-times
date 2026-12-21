@@ -10,7 +10,7 @@ const numOrDash=n=>n==null?'—':num(n);
 function stat(n,l,u=''){return `<div><b>${n}<i>${u}</i></b><span>${l}</span></div>`}
 function shell(){
  $('#ski').innerHTML=`
- <header><button data-act="home" class="brand" aria-label="KT Times home"><img src="${asset}logo.svg" alt=""/>KT<i>TIMES</i></button>
+ <header><button data-act="home" class="brand" aria-label="KT Times home"><img src="${asset}logo.svg${isFile?'':'?v=12'}" alt=""/>KT<i>TIMES</i></button>
  <div class="sep"></div><button class="location" data-act="place">Palisades Tahoe ${ico('chevron-down',16)}</button>
  <nav id="desktop"></nav>
  <div class="righthead"><button id="source" data-act="source"></button><div id="record"></div></div></header>
@@ -47,22 +47,37 @@ function trailInfo(r){
  ${btn('trafficHere','Hourly traffic','chart-column','dark wide')}
  <p class="note">Community mapping. Check signs and patrol instructions for access.</p>${officialLink()}</div>`
 }
+function trafficHours(){
+ const hours=new Set(Array.from({length:9},(_,j)=>j+8));
+ for(const id of ['all',state.sel])if(id)
+   for(const h of Object.keys(trafficCounts()[canonical(id)]?.hours||{}))hours.add(Number(h));
+ if(state.hour>=0)hours.add(state.hour);
+ return [...hours].sort((a,b)=>a-b)
+}
 function trafficInfo(){
- let id=state.sel||'all',r=feat[id],area=id!=='all'&&!r,hr=state.hour,n=atTime(id),data=trafficCounts()[canonical(id)]?.hours||{},hi=Math.max(1,...Object.values(data));
- const mine=privateTraffic(),old=legacyTraffic();
+ const id=state.sel||'all',r=feat[id],area=id!=='all'&&!r,hr=state.hour,n=atTime(id),data=trafficCounts()[canonical(id)]?.hours||{},hi=Math.max(1,...Object.values(data));
+ const mine=privateTraffic(),old=legacyTraffic(),hrs=trafficHours();
  const unit=old?(n===1?'unique skier':'unique skiers'):id==='all'?(n===1?'descent':'descents'):(n===1?'pass':'passes');
- const scope=mine?'My passes':state.sample?'Sample day':'Community';
- let hrs=Array.from({length:9},(_,j)=>j+8),extra=Object.keys(data).map(Number).filter(h=>!hrs.includes(h));if(extra.length)hrs=[...extra,...hrs].sort((a,b)=>a-b);
- return `<div class="railhead"><div class="spread"><h1>Traffic</h1>${iconBtn('trafficHelp','info','How counts work')}</div><div class="subline">${state.sample&&mine?'Sample day · ':''}${scope+' · '}${labelDate(state.sample?sampleDate:state.day)}</div>
- <div class="chips wide">${btn('runsMode','Runs','route',!state.cellMode?'pick':'')}${btn('areaMode','Areas','square-dashed',state.cellMode?'pick':'')}</div></div>
- <div class="pad trafik"><div class="spread"><h2>${r?diff(r):''}${esc(r?r.name:area?'Selected area':'Whole mountain')}</h2>${id==='all'?iconBtn('search','search','Find a run'):iconBtn('clear','x','Clear selection')}</div>
- <div class="subline">${area?'150 × 150 m · '+SkiEngine.center(id)[1].toFixed(4)+'° N, '+Math.abs(SkiEngine.center(id)[0]).toFixed(4)+'° W':r?`${grades[r.level]} · ${r.side} · ${miles(r.lengthM)} mi`:'Palisades and Alpine'}</div>
- <div class="scopeRow"><div class="number"><b>${numOrDash(n)}</b><span>${unit}<br>${hr<0?'All day':fmtHr(hr)+' – '+fmtHr(hr+1)}</span></div>
- ${(state.sample?typeof sessionKey!=='undefined'&&sessionKey==='sample':!offline)?btn('trafficScope',scope,'arrow-up-down','scopeSwitch'):`<small>${scope}</small>`}</div>
- <div class="spread">${btn('hour:-1','All day','','subbtn '+(hr<0?'picked':''))}${btn('playhour',autoHour?'Pause':'Replay hours',autoHour?'pause':'play','subbtn')}</div>
- <div class="bars">${hrs.map(h=>`<button data-act="hour:${h}" class="${h===hr?'cur':''}" aria-label="${fmtHr(h)}, ${data[h]??'no report'}" title="${fmtHr(h)} · ${numOrDash(data[h])}"><div><i style="height:${data[h]?Math.max(6,100*data[h]/hi):3}%"></i></div><span>${h%12||12}${h===8?'a':h===12?'p':''}</span></button>`).join('')}</div>
- <p class="note">${loadError&&!state.sample&&!mine?esc(loadError):!n?(mine?'No recorded passes here for this period.':'No published count. Community totals need three different skiers.'):old?'This earlier report only counted unique skiers.':`${state.cellMode?'Tap any 150 m square':'Tap a run or hold anywhere for an area'}. Repeat laps count separately.`}</p>
- ${r?btn('trail:'+r.id,'Run details','mountain-snow','secondary wide'):btn('search','Find a run','search','secondary wide')}
- <div class="line stamp">${state.sample?'Simulated counts':mine?'On this device':'Opted-in skiers only'}<span>Tahoe time</span></div>
+ const scope=mine?'My passes':state.sample?'Sample day':'Community',canSwitch=state.sample?typeof sessionKey!=='undefined'&&sessionKey==='sample':!offline;
+ const hour=h=>fmtHr(h%24);
+ const hint=loadError&&!state.sample&&!mine?esc(loadError):!n?(mine?'No recorded passes here for this period.':'No published count. Community totals need three different skiers.'):old?'This earlier report only counted unique skiers.':'Repeat laps count separately. Times are local to Tahoe.';
+ return `<div class="railhead trafficHead">
+ <div class="spread"><h1>Traffic</h1>${btn('source',(state.sample?'Sample · ':'')+labelDate(state.sample?sampleDate:state.day),'calendar-days','datePick')}</div>
+ <div class="trafficModes"><div class="chips wide">${btn('runsMode','Runs','route',!state.cellMode?'pick':'')}${btn('areaMode','Areas','square-dashed',state.cellMode?'pick':'')}</div>
+ ${btn('search','Find run','search','findRun')}</div></div>
+ <div class="pad trafik">
+ <div class="spread"><h2>${r?diff(r):''}${esc(r?r.name:area?'Selected area':'Whole mountain')}</h2>
+ ${id==='all'?iconBtn('trafficHelp','info','How counts work'):btn('clear','Show all','x','showAll')}</div>
+ <div class="subline">${area?'150 × 150 m · Tap another square':r?`${grades[r.level]} · ${r.side} · ${miles(r.lengthM)} mi`:state.cellMode?'Tap a square on the map':'Tap a run on the map or search by name'}</div>
+ <div class="scopeRow"><div class="number" aria-live="polite"><b>${numOrDash(n)}</b><span>${unit}</span></div>
+ ${canSwitch?btn('trafficScope',scope,'arrow-up-down','scopeSwitch'):`<small>${scope}</small>`}</div>
+ <div class="timePick">${btn('hour:-1','All day','','subbtn '+(hr<0?'picked':''))}
+ ${iconBtn('stepHour:-1','chevron-left','Previous hour')}<strong>${hr<0?'By hour':hour(hr)+' – '+hour(hr+1)}</strong>${iconBtn('stepHour:1','chevron-right','Next hour')}
+ ${iconBtn('playhour',autoHour?'pause':'play',autoHour?'Pause':'Replay hours')}</div>
+ <div class="bars">${hrs.map(h=>`<button data-act="hour:${h}" class="${h===hr?'cur':''}" aria-pressed="${h===hr}" aria-label="${hour(h)}, ${data[h]??'no report'}" title="${hour(h)} · ${numOrDash(data[h])}"><div><i style="height:${data[h]?Math.max(6,100*data[h]/hi):3}%"></i></div><span>${h%12||12}${h===hrs[0]||h===12?h<12?'a':'p':''}</span></button>`).join('')}</div>
+ <p class="note">${hint}</p>
+ ${mine&&state.track?btn('tab:day','Back to My day','chevron-left','secondary wide'):''}
+ ${r?btn('trail:'+r.id,'Run details','mountain-snow','secondary wide'):''}
+ ${id!=='all'?btn('trafficHelp','How counts work','info','bare'):''}
  </div>`
 }

@@ -69,7 +69,10 @@ function betaCleanBoard(raw,date){
     v.queued={n:q.n,age:q.age,...(betaInteger(q.ttlMs,1,90000)?{ttlMs:q.ttlMs,...(q.stalled===true&&q.ttlMs<=60000?{stalled:true}:{})}:{}),minutes:raw.unlocked&&betaInteger(q.minutes,0,90)?q.minutes:null};
    if(betaInteger(u?.n,3,64)&&betaInteger(u.at,Date.now()-240000,Date.now()+5000))
     if(betaInteger(u.since,Date.now()-240000,u.at))v.uphill={n:u.n,at:u.at,since:u.since};
-   if(v.queued||v.uphill)activity[id]=v
+   const restart=row?.restart;
+   if(betaInteger(restart?.n,5,64)&&betaInteger(restart.at,Date.now()-60000,Date.now()+5000)&&betaInteger(restart.since,Date.now()-60000,restart.at))
+     v.restart={n:restart.n,at:restart.at,since:restart.since};
+   if(v.queued||v.uphill||v.restart)activity[id]=v
  }
  return {date,counts,passes,lifts,unlocked:raw.unlocked,resort,activity};
 }
@@ -96,7 +99,7 @@ function betaBody(input){
  if(input?.queue===null)body.queue=null;
  else if(betaLiftIDs.has(input?.queue?.liftId)){
    const {liftId,start,end,seconds,quality,partial}=input.queue;
-   if(partial===false&&[start,end,seconds,quality].every(Number.isFinite))body.queue={liftId,start,end,seconds,quality,partial,...(input.queue.stalled===true?{stalled:true}:{})}
+   if(partial===false&&[start,end,seconds,quality].every(Number.isFinite))body.queue={liftId,start,end,seconds,quality,partial,...(input.queue.stalled===true?{stalled:true}:input.queue.advancing===true?{advancing:true}:{})}
  }
  if(Array.isArray(input?.ascents)){
    const rows=[];

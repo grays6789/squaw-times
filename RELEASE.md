@@ -1,6 +1,6 @@
 # KT Times · iPhone release checklist
 
-Build 11 · December 20, 2026 · [Support](SUPPORT.md) · [Privacy](PRIVACY.md)
+Build 12 · December 20, 2026 · [Support](SUPPORT.md) · [Privacy](PRIVACY.md)
 
 ## App Store Connect fields
 
@@ -15,7 +15,7 @@ Build 11 · December 20, 2026 · [Support](SUPPORT.md) · [Privacy](PRIVACY.md)
 
 **Description**
 
-Check lift status and compare recent waits on both sides of Palisades Tahoe. See how long participating skiers have been waiting, spot possible delays and tell community measurements apart from forecasts. Save your favorite lifts or explore runs from the mountain map.
+Check lift status and recent waits on both sides of Palisades Tahoe. See how long participating skiers have been waiting, spot possible delays and tell community measurements apart from forecasts. Save your favorite lifts or explore runs from the mountain map.
 
 Record your ski day to review speed, vertical and repeat descents. Recording and sharing are optional. Community results depend on participation and GPS quality. KT Times is independent of Palisades Tahoe and Ikon Pass. Check resort signs and patrol instructions for actual access.
 
@@ -41,6 +41,6 @@ Supply a working test invitation privately in App Review Information for any rem
 Use an independent observer's clock with consenting testers. Record anonymous trial numbers, side, lift, lane, device model, entry and actual boarding time, any pause, reported seconds or exclusion reason, and time the result reached another phone. Avoid collecting raw routes by default.
 
 1. Target at least 100 observed waits across KT-22, Wa She Shu, both Base to Base terminals, Summit Six, Yellow and beginner lifts. Include walk-ons, singles, mixed groups, genuine long stops, friend meetups, abandons, staff rides and parallel queues. Start some recordings late and test outside the 85 m live detection radius.
-2. Test groups of two, three and five. Compare phones with screens locked and unlocked. Check that one stationary skier cannot trigger a group stop and that reports clear after movement, network loss or withdrawal. Simulate stale, delayed, duplicated and out-of-order submissions separately.
+2. Test groups of two, three, four and five. Confirm four restarts stay silent, a fifth produces one tentative alert and a fresh transition to open confirms it. Compare phones with screens locked and unlocked. Check that one stationary skier cannot trigger a group stop and that reports clear after movement, network loss or withdrawal. Simulate stale, delayed, duplicated and out-of-order submissions separately.
 3. Report detection rate including misses, wrong-lift rate, median and 90th percentile absolute timing error, false warnings, notification delay and battery use by lift and lane. Compare estimates at entry with the actual eventual wait, separately from measuring the completed ride. Use different days for tuning and validation.
 4. Verify delayed detection at Base to Base Alpine and investigate missed detections at Wa She Shu before making accuracy claims. Simulated routes cannot establish field performance.

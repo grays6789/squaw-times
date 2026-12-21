@@ -23,9 +23,9 @@ This feature needs a deployed [group Worker](README.md), an Apple Developer team
 
 The Worker checks fresh, group-wide ascent summaries against its own cached lift reports during the winter checking window. The resort feed takes precedence, followed by Snowy Roads, Icecoast and Liftie. A current open or partially open report suppresses alerts. Wind conditions alone, schedule defaults, unknown status and expired data do not establish a closure.
 
-At least three different invitations must have qualifying uphill observations on the same lift in the past four minutes, each after the most recent qualifying report of closed, hold, delayed or scheduled service. An active queue or a timer cannot trigger a push. The alert describes uphill motion and asks the recipient to check access. Crew rides and testing can still look like passenger traffic. Follow signs, patrol and operators.
+A fresh status change from closed, held, delayed or scheduled to open can send “Headwall has opened!” A still non-open report can trigger “Headwall likely open” after either five distinct queued skiers restart toward the same loader within one minute or three verified uphill riders appear in four minutes. All qualifying movements must postdate the report. Staff rides and queue reorganizations can look like loading. Follow signs, patrol and operators.
 
-One atomic database claim prevents duplicate sends. A lift needs 15 minutes without qualifying activity before it can trigger another alert. Simultaneous alerts can share one notification. APNs gets a one-minute delivery deadline, a generic advisory, and the lift identifier for single-lift alerts. It receives no tracks, group invitations or skier identities. Delivery is best effort. Transient failures are not replayed after the event.
+One atomic database claim prevents duplicate sends. A lift needs 15 minutes without qualifying activity before it can trigger another alert. An opening report uses its own claim, so earlier motion cannot suppress confirmation. Simultaneous alerts can share one notification. APNs gets a one-minute delivery deadline, a generic advisory, and the lift identifier for single-lift alerts. It receives no tracks, group invitations or skier identities. Delivery is best effort. Transient failures are not replayed after the event.
 
 ## Subscriptions and limits
 

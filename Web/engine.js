@@ -537,7 +537,18 @@
           trend(hist, k, i) * span < Math.min(4, Math.max(2, meanAcc * .6)) &&
           dist(startOfPause, here) < Math.max(4, meanAcc);
       }
-      return { liftId: route.id, name: route.name, start: hist[j].t, end, seconds, quality, partial, stalled };
+      // Direction matters. GPS jitter, gaps and sideways movement do not
+      // count as advancing toward the loader. The server pairs this with a stop.
+      let advancing=false;
+      if(!partial && !stalled && seconds>=90){
+        const k=this._back(i,24), earlier=mean(this._back(k,8),k);
+        const steps=hist.slice(k+1,i+1);
+        advancing=steps.length>=4 && end-hist[k].t>=20000 &&
+          steps.every(p=>p.dt<=12 && p.acc<=15) &&
+          dist(earlier,route.base)-best>=Math.max(4,meanAcc) &&
+          dist(h,route.base)<dist(earlier,route.base)-3;
+      }
+      return { liftId: route.id, name: route.name, start: hist[j].t, end, seconds, quality, partial, stalled, advancing };
     }
     _line(k, route, pathError) {
       const hist = this._meta, window = this._lineWindow(k, route);

@@ -12,15 +12,21 @@ Yes. Open **Lifts** and choose Palisades or Alpine. Tap an Upper or Lower Mounta
 
 | Display | Meaning |
 | --- | --- |
-| KT Times | The middle completed wait from at least three different participants within 15 minutes. One must have boarded in the last five minutes. We use each person's most recent report per lift. |
+| Live Wait Time | The middle completed wait from at least three different participants within 15 minutes. One must have boarded in the last five minutes. We use each person's most recent report per lift. |
 | My wait | Your own recent GPS measurement. |
 | Reporting · minutes so far | Time already spent by current participants in line. The number reporting is only a sample. Nobody knows the final wait yet. |
 | Line may be stopped | At least three participants and two thirds of those reporting showed little motion for a minute after progressing in line. This alone cannot confirm that a lift has stopped. |
 | Wait may be growing | The median elapsed minutes for people still waiting are already at least three minutes above the recent completed median. |
-| Palisades or Forecast | An outside estimate or model, rounded to five minutes. Values that round to zero appear as **&lt;5 min**. |
-| Riders moving uphill | Several devices detected a ride. Staff may be riding. Check the official report and signs before assuming public access. |
+| Ikon Estimate, Resort Estimate or Forecast | An outside estimate or model, rounded to five minutes. Values that round to zero appear as **&lt;5 min**. |
+| Likely open | Several devices detected movement in line or uphill. Staff may be riding. Check the official report and signs before assuming public access. |
 
 A dash can mean too few reports, stale data or restricted access. Check [Palisades Tahoe](https://www.palisadestahoe.com/) and follow patrol instructions. KT Times is independent of the resort and Ikon Pass.
+
+## How do I review a run?
+
+Open a saved day in **My day**. Tap a number above the stats or tap the recorded route. Swipe across the numbers for later runs. Tap **Full day** to see all runs or **My day** to return to the log.
+
+In **Traffic**, choose **Find run** or tap a run. Choose **Areas** to select a square. Use the arrows or chart for hourly totals and **All day** to reset the time. **Show all** returns to the mountain.
 
 ## Why did my wait disappear?
 

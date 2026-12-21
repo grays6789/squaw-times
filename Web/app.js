@@ -4,6 +4,8 @@ function refreshInfo(reset=false){
  let top=reset?0:el.scrollTop;
  const r=feat[state.sel],traffic=state.tab==='traffic';
  el.innerHTML=traffic?trafficInfo():state.tab==='day'?dayInfo():r?isLift(r.id)?liftInfo(r):trailInfo(r):liftList();
+ const selectedRun=el.querySelector('.lapRail [aria-pressed=true]');
+ if(selectedRun){const rail=selectedRun.parentNode;rail.scrollLeft=selectedRun.offsetLeft+(selectedRun.offsetWidth-rail.clientWidth)/2}
  el.scrollTop=state.restoreList||top;state.restoreList=0;
  $('#rail').className=[(state.open?'open':''),(state.expanded?'full':''),state.tab,(r?'detail':'')].join(' ');
  $('#rail footer').innerHTML=`${btn('about','Map info','info','bare')}${btn('privacy','Privacy','lock-keyhole','bare')}`;
@@ -22,7 +24,7 @@ function refreshInfo(reset=false){
  $('.regions').hidden=!!focusLift;
  $('#mapBack').hidden=!focusLift;
  $('#search').hidden=!!focusLift;
- $('#actions').innerHTML=traffic||r||state.tab==='day'&&state.track?iconBtn('back','x','Close selection','closemap'):'';
+ $('#actions').innerHTML=traffic||state.tab==='day'?'':r?iconBtn('back','x','Close selection','closemap'):'';
  $('#work').className=(state.open?'opened ':'')+state.tab+(r?' hasdetail':'')+(focusLift?' focused':'');
  if(state.tab==='lifts'){let bar=$('.homeBar');if(bar)el.style.setProperty('--home-h',bar.offsetHeight+'px')}
  scheduleExpiry();
@@ -44,8 +46,10 @@ function scheduleExpiry(){
  for(const item of Object.values(board.activity||{})){
    const q=item.queued;
    if(q)include(lastContact+Math.min(90000-q.age*1000,q.ttlMs??90000));
+   if(item.restart)include(item.restart.since+60000);
    if(item.uphill)include(item.uphill.since+240000);
  }
+ for(const t of recentOpenings.values())include(t+900000);
  for(const source of [remote,forecasts,board.resort||{}]){
    for(const item of Object.values(source))include(item.time+900000)
  }
@@ -56,6 +60,7 @@ function render(reset=false){header();refreshInfo(reset)}
 function stopHour(){clearInterval(autoHour);autoHour=null}
 function go(tab){
  hideModal();stopHour();stopPlay();state.expanded=false;state.sel=null;state.cellMode=false;state.hour=-1;
+ if(tab==='day'&&!isTracking()){state.focus=null;state.cursor=null}
  if(tab==='map'&&state.tab!=='map')state.mapMode='open';
  if(tab==='map'&&!state.sample&&state.day!==today())source(false);
  if(tab==='day'&&sessionKey==='sample'&&!state.sample){state.track=null;state.focus=null;state.cursor=null;sessionKey=null}state.fromList=false;state.tab=tab;if(tab==='lifts'&&!state.sample&&state.day!==today())source(false);state.open=tab!=='map';state.expanded=tab==='lifts'||(tab==='day'&&!state.track);
@@ -77,7 +82,13 @@ function popup(name,title,content){
  if(!d.open)d.showModal();d.scrollTop=0
 }
 function search(){
- popup('search','Find on the mountain',`<label class="find">${ico('search')}<input type="search" id="query" autocomplete="off" placeholder="Search lifts and runs" aria-label="Search runs and lifts"></label><div class="chips" id="filters"></div><div id="results"></div>`);filter='all';query='';searchResults();$('#query').focus()
+ popup('search','Find on the mountain',`<label class="find">${ico('search')}<input type="search" id="query" autocomplete="off" placeholder="Search lifts and runs" aria-label="Search runs and lifts"></label><div class="chips" id="filters"></div><div id="results"></div>`);filter=state.tab==='traffic'?'runs':'all';query='';
+ if(state.tab==='traffic'){
+   $('#query').placeholder='Search runs by name or lift';
+   $('#query').setAttribute('aria-label','Find a run');
+   $('#filters').style.display='none'
+ }
+ searchResults();$('#query').focus()
 }
 // Browse by lift area. A primary grouping is a search aid, not a route or
 // access claim. Some mapped names span multiple lines on the same mountain.
@@ -179,7 +190,7 @@ function launch(){
  if(isTracking())return go('day');
  popup('record','Record a ski day',`<p>Use precise location for your runs, vertical, speed and lift waits. Your full route stays on this device.</p><div class="notice">${nativeApp?'Your iPhone can continue recording with the screen locked.':'Keep this page visible and your screen awake while recording. A locked phone can interrupt browser GPS.'}</div>
  ${nativeApp&&offline?btn('group','Join a ski group','key-round','secondary wide'):''}
- ${!offline?`<h3>Optional contributions</h3>${check('agreeWait','Share GPS waits and lift activity')}${check('agreeVisits','Share hourly pass counts for runs and 150 m areas')}<p>Shared waits contribute to public lift estimates and line warnings. We send the lift ID, queue duration, timing, possible stops, GPS quality, distance and elevation gain. Three independent rides can trigger an activity alert. Your route stays private. ${btn('privacy','Data and privacy','','link')}</p>`:''}
+ ${!offline?`<h3>Optional contributions</h3>${check('agreeWait','Share GPS waits and lift activity')}${check('agreeVisits','Share hourly pass counts for runs and 150 m areas')}<p>Shared waits contribute to public lift estimates and line warnings. We send the lift ID, queue duration, timing, possible stops, GPS quality, distance and elevation gain. Grouped movement can trigger a lift alert. Your route stays private. ${btn('privacy','Data and privacy','','link')}</p>`:''}
  ${btn('start','Start GPS','circle-dot','rec wide')}<div class="btnrow">${btn('import','Import GPX','upload')}${btn('sampleTrack','Try sample','play')}</div>${nativeApp?btn('native','Open iPhone recorder','watch','secondary wide'):''}`)
 }
 function privacy(){
@@ -190,21 +201,4 @@ function privacy(){
  ${nativeApp?btn('group',offline?'Community waits':'Manage test group','key-round','secondary wide'):''}
  ${!offline?btn('withdraw','Withdraw today’s shared reports','trash-2','secondary wide'):''}
  <p>${nativeApp?'iPhone recordings have two local copies. Delete both in the recorder archive and My day. ':''}You can delete a private recording by opening it in My day. GPX exports contain precise coordinates.</p>${btn('dismiss','Done','','dark wide')}`)
-}
-function compare(a,b){
- const l=feat[a],options=getVisible().filter(r=>r.id!==a&&r.type!=='magic_carpet').sort((u,v)=>distance(l.path[0],u.path[0])-distance(l.path[0],v.path[0]));
- b=b||options[0]?.id;const table=[l,feat[b]];
- const selector=(k,p)=>`<label class="field">${k}<select id="${p}">${options.map(f=>`<option value="${f.id}" ${f.id===b?'selected':''}>${esc(f.name)}</option>`).join('')}</select></label>`;
- popup('compare','Compare lifts',`<h3>${esc(liftName(l))}</h3>${selector('Compare with','compareB')}<p>Enter how long it takes you to get to each line on open terrain. Ride estimates use mapped length and an assumed speed of 4 m/s.</p>
- <div id="compares" data-ids="${a},${b}">${table.map((f,i)=>`<div class="line"><span>${esc(f.name)}<small>${reports(f.id)?.forecast?'Forecast':reports(f.id)?.resort?'Estimate':'Wait'} ${esc(waitText(reports(f.id)))} · Ride ~${Math.ceil(f.lengthM/240)} min</small></span><label class="travel"><input type="number" min="0" max="180" value="${state.sample?(i?3:1):''}" placeholder="0" aria-label="Minutes to ${esc(f.name)}"> min to line</label></div>`).join('')}</div><div id="totals" class="notice"></div><p>${state.sample?'Illustrative estimates only. ':''}Confirm access and terrain difficulty with the resort.</p>${officialLink()}`);compareSum()
-}
-function compareSum(){
- const ids=$('#compares').dataset.ids.split(','),inputs=$$('.travel input');
- const vals=ids.map((id,i)=>{
-   const r=reports(id),v=inputs[i];
-   if(v.value===''||!v.validity.valid||r?.minutes==null)return null;
-   const base=Number(v.value)+Math.ceil(feat[id].lengthM/240);
-   return nameOf(feat[id])+' ~'+(underFive(r)?base+'–'+(base+5):base+r.minutes)+' min'
- });
- $('#totals').textContent=vals.includes(null)?'Both approach times and fresh minute estimates are needed.':vals.join('   /   ')
 }

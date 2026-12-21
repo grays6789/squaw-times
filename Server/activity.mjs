@@ -2,7 +2,7 @@
 // Allow only compact, current GPS summaries. Never accept a manual timer as
 // evidence of uphill travel. The caller supplies the authenticated daily key.
 const queueTTL=90_000, ascentTTL=240_000, quorum=3;
-const queueFields=new Set(["liftId","start","end","seconds","quality","partial","stalled"]);
+const queueFields=new Set(["liftId","start","end","seconds","quality","partial","stalled","advancing"]);
 const ascentFields=new Set(["liftId","boardedAt","observedAt","queueSec","riseM","progressM","durationSec","quality"]);
 const object=x=>!!x && typeof x==="object" && !Array.isArray(x);
 const integer=(n,min,max)=>Number.isSafeInteger(n) && n>=min && n<=max;
@@ -58,6 +58,7 @@ export function validActivityBody(body) {
 function validQueue(q,now,day,lifts,stamp) {
   return object(q) && Object.keys(q).every(field=>queueFields.has(field)) &&
     lifts.has(q.liftId) && q.partial===false && (q.stalled===undefined || q.stalled===false || (q.stalled===true && q.seconds>=90)) && quality(q.quality,0.65) &&
+    (q.advancing===undefined || (q.advancing===true && !q.stalled && q.seconds>=90)) &&
     recent(q.end,now,queueTTL) && Number.isSafeInteger(q.start) &&
     integer(q.seconds,20,5400) && Math.round((q.end-q.start)/1000)===q.seconds &&
     stamp(q.start).day===day && stamp(q.end).day===day;
@@ -80,7 +81,7 @@ export function activityObservation(body,now,day,lifts,stamp) {
   let latest=null;
   const q=body.queue;
   if (validQueue(q,now,day,lifts,stamp)) {
-    latest={lift:q.liftId,kind:"queued",observed:q.end,seconds:q.seconds,stalled:q.stalled===true?1:0};
+    latest={lift:q.liftId,kind:"queued",observed:q.end,seconds:q.seconds,stalled:q.stalled===true?1:0,advancing:q.advancing===true?1:0};
   }
   for (const a of body.ascents || []) {
     if (validAscent(a,now,day,lifts,stamp) && (!latest || a.observedAt>=latest.observed)) {
@@ -95,13 +96,22 @@ export function activityWrites(db,body,key,now,day,lifts,stamp) {
   if (row) {
     // A retry cannot renew a report, create another vote or roll a rider
     // back into the line after a newer boarding reached the server.
+    const sameLine=`ski_activity.kind='queued' AND excluded.kind='queued'
+          AND ski_activity.lift=excluded.lift AND excluded.stalled=0
+          AND excluded.observed-ski_activity.observed BETWEEN 1 AND 60000
+          AND ABS(excluded.observed-1000*excluded.seconds-ski_activity.observed+1000*ski_activity.seconds)<=4000`;
     return [db.prepare(`
-      INSERT INTO ski_activity(day,person,lift,kind,observed,seconds,stalled) VALUES (?,?,?,?,?,?,?)
+      INSERT INTO ski_activity(day,person,lift,kind,observed,seconds,stalled,stopped_at) VALUES (?,?,?,?,?,?,?,?)
       ON CONFLICT(day,person) DO UPDATE SET lift=excluded.lift,kind=excluded.kind,
-        observed=excluded.observed,seconds=excluded.seconds,stalled=excluded.stalled
+        observed=excluded.observed,seconds=excluded.seconds,stalled=excluded.stalled,
+        stopped_at=CASE WHEN ${sameLine} AND ?9=0 THEN ski_activity.stopped_at ELSE excluded.stopped_at END,
+        resumed=CASE WHEN ${sameLine}
+          THEN CASE WHEN ski_activity.stopped_at>0 AND excluded.observed-ski_activity.stopped_at<=60000 AND ?9=1 THEN excluded.observed
+                    ELSE ski_activity.resumed END
+          ELSE 0 END
       WHERE excluded.observed>ski_activity.observed OR
         (excluded.observed=ski_activity.observed AND excluded.kind='uphill' AND ski_activity.kind='queued')
-    `).bind(day,key,row.lift,row.kind,row.observed,row.seconds,row.stalled||0)];
+    `).bind(day,key,row.lift,row.kind,row.observed,row.seconds,row.stalled||0,row.stalled?row.observed:0,row.advancing||0)];
   }
   if (body.queue===null) {
     return [db.prepare("DELETE FROM ski_activity WHERE day=? AND person=? AND kind='queued'").bind(day,key)];
@@ -128,6 +138,10 @@ export function summarizeActivity(rows,now,show) {
   for (const [lift,{queued,uphill}] of groups) {
     const item={};
     if (queued.length>=quorum) {
+      // A person has one row per day. Preserve the first restart time
+      // across later progress reports so retries cannot prolong the quorum.
+      const moving=queued.map(r=>r.resumed).filter(t=>t>0 && recent(t,now,60000)).sort((a,b)=>b-a);
+      if(moving.length>=5)item.restart={n:moving.length,at:moving[0],since:moving[4]};
       const times=queued.map(row=>row.seconds).sort((a,b)=>a-b);
       const n=times.length, median=(times[(n-1)>>1]+times[n>>1])/2;
       const newest=Math.max(...queued.map(row=>row.observed));
@@ -150,7 +164,7 @@ export function summarizeActivity(rows,now,show) {
 
 export async function readActivity(db,day,now,show) {
   const {results}=await db.prepare(
-    "SELECT lift,kind,observed,seconds,stalled FROM ski_activity WHERE day=? AND observed>? AND observed<=?"
+    "SELECT lift,kind,observed,seconds,stalled,resumed FROM ski_activity WHERE day=? AND observed>? AND observed<=?"
   ).bind(day,now-ascentTTL,now).all();
   return summarizeActivity(results,now,show);
 }

@@ -8,10 +8,10 @@ const mtLink=()=>external('https://www.palisadestahoe.com/mountain-information/l
 const snowLink=()=>external('https://snowlist.org/palisades-tahoe','Snowlist');
 const iceLink=()=>external('https://icecoast.us/developers','Icecoast');
 const sourceLinks=o=>o==='Snowy Roads'?`${snowyLink()} · ${mtLink()}`:o==='status.live'?`${statusLink()} · ${mtLink()}`:o==='Liftie'?liftieLink():o==='Icecoast'?iceLink():o==='Palisades'?mtLink():'';
-const measuredName=x=>x?.own?'My wait':'KT Times';
+const measuredName=x=>x?.own?'My wait':'Live Wait Time';
 const labelAgo=n=>n?`${n}m ago`:'Just now';
 const statusHtml=r=>r?`<span class="status ${r.status}">${esc(statusWords[r.status])}</span>`:'';
-const sourceName=v=>v?.forecast?'Forecast':v?.resort?'Palisades':measuredName(v);
+const sourceName=v=>v?.forecast?'Forecast':v?.resort?(state.sample||v.ikon?'Ikon Estimate':'Resort Estimate'):measuredName(v);
 const freshReport=rows=>rows.map(x=>x.r).filter(x=>x&&x.origin!=='Sample').sort((a,b)=>b.time-a.time)[0];
 const liftOrder={open:0,partial:0,wind:1,hold:1,delayed:2,scheduled:3,closed:4,unknown:5};
 function liftList(){
@@ -59,7 +59,7 @@ function liftList(){
  return `<div class="liftHome">
   <div class="homeBar">
    <div class="mountainBar"><h1>Lifts</h1><div class="sideSwitch" role="group" aria-label="Mountain">${sides}</div>
-    ${iconBtn('alerts',mountain.lifts.some(l=>movement(l.id))?'bell-ring':'bell','Lift alerts')}
+    ${iconBtn('alerts',mountain.lifts.some(l=>opened(l.id)||movement(l.id))?'bell-ring':'bell','Lift alerts')}
     ${iconBtn('search','search','Search lifts and runs')}</div>
    <div class="boardFilter" role="group" aria-label="Filter lifts">${filters}${iconBtn('filters','sliders-horizontal','Sort lifts',state.sort==='short'||state.sort==='az'?'sorting':'')}</div>
   </div>
@@ -119,14 +119,14 @@ function liftInfo(r){
  const lane=a?.lane&&a.lane!=='all'?laneName(a.lane):a?.own?'My wait':'All lines';
  const nearby=typeof atlas!=='undefined'&&!off?nearList(r):'';
  if(small()&&!state.fromList&&!state.expanded){
-   const label=main?.forecast||main?.resort?sourceName(main):a?(a.own?'My wait · '+(a.lane==='all'?'Unlabeled':lane):lane+' · GPS'):'';
+   const label=main?.forecast||main?.resort?sourceName(main):a?(a.own?'My wait · '+(a.lane==='all'?'Unlabeled':lane):'Live Wait Time'):'';
    return `<div class="focusCard">
     <div class="spread"><h1>${esc(liftName(r))}</h1><strong>${main?esc(waitText(main)):esc(queueWarning(id)||'—')}</strong></div>
     <div class="spread"><span>${statusHtml(b)||'No report'} · ${toFeet(r.verticalM)} ft</span><small>${esc(label||'No estimate')}</small></div>
     ${btn('expandLift',nearby?'Wait details & nearby runs':'Lift details','chevron-right','dark wide')}
    </div>`
  }
- const title=a?.own?'My wait':queueWarning(id)?'Earlier waits':'KT Times';
+ const title=a?.own?'My wait':queueWarning(id)?'Earlier waits':'Live Wait Time';
  const message=off?'Waits hidden for this status':a?`${a.own?'GPS':`${a.n} skiers`} · ${labelAgo(a.age)}`:offline&&!board.publicWaits?'No recent measurement':'Needs 3 recent reports';
  return `<div class="railhead">
   <div class="spread"><button class="back" data-act="${state.fromList?'back':'tab:lifts'}">${ico('chevron-left',18)}Lifts</button><div>${iconBtn('star:'+id,'star',fav?'Unsave lift':'Save lift',fav?'starred':'')}${!state.fromList?iconBtn('back','x','Close'):''}</div></div>
@@ -135,13 +135,12 @@ function liftInfo(r){
  <div class="pad liftDetail">
  ${signalDetail(id)}
  ${b?.status==='partial'?'<div class="reportNote">Open to mid-station only. The upper section is not reported open.</div>':''}
- ${off?'<div class="reportNote">'+(b.status==='wind'?'The resort reports windy conditions. Public access is unconfirmed.':'No wait estimate for this status.')+'</div>':`<div class="compareBoard">
+ ${off?'<div class="reportNote">'+(b.status==='wind'?'The resort reports windy conditions. Public access is unconfirmed.':'No wait estimate for this status.')+'</div>':`<div class="waitBoard">
 
    <div class="${a?'myMain':''}"><strong>${title}</strong><b style="color:${waitHue(a?.minutes)}">${a?waitText(a):'—'}</b><small>${a&&!a.own?lane+' · ':a?.lane&&a.lane!=='all'?lane+' · ':''}${message}</small></div>
-   <div><strong>${forecast?'Forecast':'Palisades'}</strong><b>${forecast||b?.minutes!=null?esc(waitText(forecast||{minutes:b.minutes,resort:true})):'—'}</b><small>${forecast?snowLink()+' · '+timeStr(forecast.time):b?.minutes!=null?reportOrigin+' · '+(demo?'Estimate':timeStr(b.time)):'No estimate'}</small></div>
+   <div><strong>${forecast?'Forecast':demo||b?.ikon?'Ikon Estimate':'Resort Estimate'}</strong><b>${forecast||b?.minutes!=null?esc(waitText(forecast||{minutes:b.minutes,resort:true})):'—'}</b><small>${forecast?snowLink()+' · '+timeStr(forecast.time):b?.minutes!=null?reportOrigin+' · '+(demo?'Estimate':timeStr(b.time)):'No estimate'}</small></div>
  </div>`}
  ${demo?'<div class="demonote">Sample day · All values are simulated</div>':''}
- ${off?'':btn('compare:'+id,'Compare lifts','list','secondary wide')}
  ${lineReadings(a)}
  ${nearby}
 
@@ -155,9 +154,9 @@ function dataSources(){
  <p>While Today is active, we check every five minutes from ${TahoeHours.time(clock.open-180)} to ${TahoeHours.time(clock.close)} PT during winter, starting three hours before the first scheduled public lift. The app checks again when you return.</p>
  <p>${last?'Last check at '+last+'. ':''}Lift status via ${snowyLink()} from ${mtLink()}, ${liftieLink()} or a connected provider. Snowy Roads typically updates every ten minutes. Reports expire after 15 minutes. Windy conditions and wind holds have separate labels.</p>
  ${btn('alerts','Lift alerts','bell','secondary wide')}
- <h3>Forecasts</h3><p>${snowLink()} models line lengths. Forecasts appear only for lifts reported open. We round forecasts and resort estimates to the nearest five minutes. Estimates that round to zero appear as &lt;5 min. KT Times measurements keep their one-minute precision. ${weatherCredit()}.</p>
- <h3>Palisades</h3><p>${Object.values(board.resort||remote).some(r=>r.origin==='Palisades'&&validStamp(r.time))?'Estimates come from the resort feed.':'No current resort wait feed.'}</p>
- <h3>KT Times</h3><p>We show the median of completed waits from at least three different skiers in 15 minutes. At least one must be from the last five minutes. Waits are detected automatically while you record your ski day. All lines includes unlabeled waits. Each lane needs three skiers of its own. You can label a verified GPS ride in My day within 15 minutes. Leave mixed lines unlabeled.</p>
+ <h3>Forecasts</h3><p>${snowLink()} models line lengths. Forecasts appear only for lifts reported open. We round forecasts and resort estimates to the nearest five minutes. Estimates that round to zero appear as &lt;5 min. Live waits keep their one-minute precision. ${weatherCredit()}.</p>
+ <h3>Resort estimates</h3><p>${Object.values(board.resort||remote).some(r=>r.origin==='Palisades'&&validStamp(r.time))?'Estimates come from the resort feed.':'No current resort wait feed.'}</p>
+ <h3>Live Wait Time</h3><p>We show the median of completed waits from at least three different skiers in 15 minutes. At least one must be from the last five minutes. Waits are detected automatically while you record your ski day. All lines includes unlabeled waits. Each lane needs three skiers of its own. You can label a verified GPS ride in My day within 15 minutes. Leave mixed lines unlabeled.</p>
  <p>Viewing waits does not require GPS. Three people reporting from the line can show how long they’ve waited so far. If that median exceeds recent completed waits by at least three minutes, we flag a possible increase. We flag a possible stop when at least three skiers and two thirds of reporters stop for a minute after making progress. Neither warning confirms a closure.</p>
  <p>If you stop to meet friends before joining a line, GPS can’t always tell when you joined. We exclude waits with a stationary start of 30 seconds or more. Stops after you’re moving in line still count.</p>
  <p>On the map, waits darken from orange to red. Gray means no time. A ~ marks an estimate. A dashed lift has an access restriction.</p>

@@ -41,7 +41,7 @@ function parseStatus(data,now=Date.now()){
     const status=cleanStatus(row.status);
     if(status==='unknown')continue;
     const minutes=status==='open'&&Number.isInteger(row.minutes)&&row.minutes>=0&&row.minutes<=180?row.minutes:null;
-    result[id]={status,time,origin:'Palisades',minutes}
+    result[id]={status,time,origin:'Palisades',minutes,...(row.source==='Ikon'?{ikon:true}:{})}
  }
  return result
 }
@@ -75,7 +75,7 @@ function reports(id){
  if(typeof queueWarning==='function'&&queueWarning(id))return null;
  const m=measured(id),r=reportFor(id);
  if(m)return m;
- if(!isUnavailable(r)&&r?.minutes!=null)return {minutes:r.minutes,resort:true};
+ if(!isUnavailable(r)&&r?.minutes!=null)return {minutes:r.minutes,resort:true,...(r.ikon?{ikon:true}:{})};
  return forecastFor(id,r)
 }
 function ownMeasurement(q){
@@ -91,7 +91,7 @@ function filterSaved(items,now){
    const status=cleanStatus(x.status);
    if(status==='unknown')continue;
    const minutes=x.origin==='Palisades'&&status==='open'&&Number.isInteger(x.minutes)&&x.minutes>=0&&x.minutes<=180?x.minutes:null;
-   clean[f.id]={time:x.time,status,minutes,origin:x.origin}
+   clean[f.id]={time:x.time,status,minutes,origin:x.origin,...(x.origin==='Palisades'&&x.ikon===true?{ikon:true}:{})}
  }
  return clean
 }
@@ -161,7 +161,7 @@ async function syncResort(force=false){
    resortPending=false;
    updateOperations(data);
    if(!state.sample){
-     if(!offline)announceActivity();
+     announceActivity();
      refreshInfo();
      if(typeof dialogName!=='undefined'&&dialogName==='runsReport'&&$('#pop').open)renderRuns(!!$('#runChips [data-act="runFilter:open"].pick'));
      if(force)toast(resortFailed?'No new status received. Check the Mountain Report.':'Lift status updated.')

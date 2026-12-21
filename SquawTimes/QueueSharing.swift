@@ -123,6 +123,7 @@ final class QueueSharing {
           const {liftId, start, end, seconds, quality, partial} = queue;
           body.queue = {liftId, start, end, seconds, quality, partial};
           if (queue.stalled === true) body.queue.stalled = true;
+          else if (queue.advancing === true) body.queue.advancing = true;
         } else if (wasQueued) body.queue = null;
         wasQueued = !!body.queue;
         const proof = ascents[ascents.length - 1];

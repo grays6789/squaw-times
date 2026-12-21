@@ -16,7 +16,7 @@ Sharing is off by default. Turning it on during a recording may include earlier 
 
 | Choice | What the server receives | Why |
 | --- | --- | --- |
-| GPS waits and lift activity | Lift identifier, timing, seconds waited, optional lane, measurement method and quality, a possible stop, and summaries of uphill progress, elevation gain and duration | Estimate waits, identify changing lines and check for uphill movement |
+| GPS waits and lift activity | Lift identifier, timing, seconds waited, optional lane, measurement method and quality, a possible stop and subsequent progress toward the lift, and summaries of uphill progress, elevation gain and duration | Estimate waits, identify changing lines and check for uphill movement |
 | Pass counts | Trail or 150 m area, Tahoe date and hour, number of passes and a random recording identifier | Count repeated descents and avoid counting retries twice |
 | iPhone lift alerts | Apple push notification token, subscription settings and a code derived from the invitation | Deliver and manage alerts through Apple Push Notification service |
 
@@ -33,7 +33,7 @@ KT Times does not sell your information, serve ads or use your skiing to track y
 
 ## Retention and deletion
 
-- A live queue observation stops counting after 90 seconds. An uphill signal stops counting after four minutes. Expired records are removed on a subsequent cleanup. Completed waits count toward live estimates for at most 15 minutes.
+- A live queue observation stops counting after 90 seconds. A group restart stops counting after 60 seconds. An uphill signal stops counting after four minutes. Expired records are removed on a subsequent cleanup. Completed waits count toward live estimates for at most 15 minutes.
 - After midnight in Tahoe, the next scheduled cleanup or group board request converts eligible traffic into totals and removes prior individual wait and pass records. The web preview does this on the next board request. An inactive service can retain records until cleanup runs. Historical group totals have no automatic expiration.
 - To remove today's contributions, turn off sharing and select **Lifts → Privacy → Withdraw today’s shared reports** while connected, before disconnecting and before Tahoe midnight. This does not delete local files or undo group totals already compiled for earlier days. Disconnecting alone does not withdraw submissions.
 - Turn off iPhone alerts from the bell before disconnecting. This requests removal of the subscription. Subscriptions expire after 30 days without renewal and are removed at the next configured notification check. Withdrawal of ski reports and alert cancellation are separate.

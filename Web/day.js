@@ -20,10 +20,17 @@ function dayInfo(){
   if(!saved.length)html+='<p class="note">Track runs, speed, vertical and time in lift lines. Your route stays on this device.</p>';
  }else{
   const points=q.points, focus=state.focus, focused=focus?q.runs.findIndex(r=>r.startIndex===focus[0]&&r.endIndex===focus[1]):-1,
-   run=focused>=0?q.runs[focused]:null, part=run||q, name=run?'Run '+(focused+1):live?(paused?'Paused':'Recording'):sample?'Sample day':'My day',
+   run=focused>=0?q.runs[focused]:null, part=run||q, name=run?'Run '+(focused+1)+' of '+q.runs.length:live?(paused?'Paused':'Recording'):sample?'Sample day':'My day',
    subtitle=live?(paused?'Tracking paused':!points.length?'Waiting for GPS…':({ski:'Skiing',rest:'Stopped',lift:'On lift',wait:'In line'})[q.state])+' · '+dur(q.elapsedSec)
     :run?(run.name+' · '+timeStr(run.start)):((q.start!=null?dateAt(q.start):'')+' · '+(sample?'Simulated':sessionName==='Imported GPX'?'Imported GPX':'Private'));
-  html=head(name,subtitle)+'<div class="pad">';
+  html=live?head(name,subtitle):`<div class="railhead dayHead">
+    <div class="spread"><h1>${esc(name)}</h1>${btn('closeLog','My day','chevron-left','homeDay')}</div>
+    <div class="subline">${esc(subtitle)}</div>
+    ${q.runs.length?`<nav class="runsNav" aria-label="Review ski runs">
+      ${btn('run:-1','Full day','','dayAll'+(!run?' current':''))}
+      <div class="lapRail">${q.runs.map((r,i)=>`<button data-act="run:${i}" aria-label="Run ${i+1}, ${esc(r.name)}" aria-pressed="${focused===i}">${i+1}</button>`).join('')}</div>
+    </nav>`:''}</div>`;
+  html+='<div class="pad">';
   if(live){
    html+=buttons(btn('pause',paused?'Resume':'Pause',paused?'play':'pause','secondary'),btn('end','End day','square','dark'));
    if(q.queue&&!paused)html+=`<div class="signalBox"><strong>${esc(liftName(feat[q.queue.liftId]))} · ${dur(q.queue.seconds)}</strong><p>Possible queue · Your wait is confirmed after boarding.</p></div>`;
@@ -36,7 +43,7 @@ function dayInfo(){
    let [a,b]=focus||[0,points.length-1], idx=clamp(state.cursor??a,a,b);
    html+=`<div class="spread">${btn('play',replayer?'Pause':idx===b?'Replay':run?'Play run':'Play day',replayer?'pause':'play','dark')}<output id="readout" for="position">${timeStr(points[idx].t)}</output></div>
     <input id="position" type="range" min="${a}" max="${b}" value="${idx}" aria-label="Replay position" style="width:100%;margin:8px 0;accent-color:currentColor">`;
-   if(run)html+=btn('run:-1','Show full day','route','secondary wide');
+
   }
   html+=trio(stat(Math.round(part.avgMph),'Average','mph'),stat(Math.round(part.maxMph),'Peak','mph'),
     run?stat(run.trailIds.length,'Trails',''):stat(mins(q.waitSec),'In line','min'));
@@ -74,7 +81,6 @@ function dayInfo(){
    }).join('');
   }
   if(!live){
-   html+=btn('closeLog','Back to My day','list','secondary wide');
    if(run)html+=btn('export','Export full GPX','download','secondary wide');
    if(!sample)html+=btn('deleteDay','Delete this day','trash-2','bare');
    html+=sample?btn('import','Import GPX','upload','secondary wide'):other();

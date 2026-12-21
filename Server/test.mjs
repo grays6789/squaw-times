@@ -5,7 +5,7 @@ import worker from './worker.mjs'
 import ids from './ids.mjs'
 import {liftBounds} from './activity.mjs'
 Object.defineProperty(globalThis.crypto.subtle,'timingSafeEqual',{value:timingSafeEqual})
-const tokens=Array.from({length:4},()=>randomBytes(32).toString('hex'))
+const tokens=Array.from({length:5},()=>randomBytes(32).toString('hex'))
 import assert from 'node:assert/strict'
 
 const sql = new DatabaseSync(':memory:')
@@ -24,6 +24,7 @@ const beforeUpgrade=existingCache();
 migrate("0006_snowy.sql");
 migrate("0007_passes.sql");
 migrate("0008_queue.sql");
+migrate("0009_resume.sql");
 assert.deepEqual(existingCache(),beforeUpgrade);
 sql.exec("DELETE FROM ski_status_feed");
 const env={BETA_TOKENS:JSON.stringify(tokens), DB:{
@@ -422,6 +423,24 @@ assert.equal(countActive(),0);
  for(const person of [1,2,3,4])await post(person,{queue:null});
  now=start;
 }
+{
+ const start=now;
+ for(const i of [1,2,3,4,5])await post(i,{queue:queued(120,{stalled:true})});
+ now+=10000;
+ await post(2,{queue:queued(130)}); // the first step was too small to classify
+ now+=20000;
+ for(const i of [1,2,3,4,4])await post(i,{queue:queued(150,{advancing:true})});
+ assert.equal((await activity())[wa].restart,undefined);
+ await post(5,{queue:queued(150,{advancing:true})});
+ assert.deepEqual((await activity())[wa].restart,{n:5,at:now,since:now});
+ now+=30000;
+ for(const i of [1,2,3,4,5])await post(i,{queue:queued(180,{advancing:true})});
+ assert.equal((await activity())[wa].restart.at,now-30000);
+ now+=30000;
+ assert.equal((await activity())[wa].restart,undefined);
+ for(const i of [1,2,3,4,5])await post(i,{queue:null});
+ now=start;
+}
 await post(1,{queue:queued(100)});
 await post(2,{queue:queued(179)});
 await post(3,{queue:queued(360,{liftId:summit})});
@@ -466,7 +485,7 @@ assert.equal((await get(1)).lifts[lift],undefined);
 assert.equal((await call('GET',1,null,'?date=2026-12-19')).activity,undefined);
 assert.equal((await (await view()).json()).activity,undefined);
 assert.deepEqual(sql.prepare('PRAGMA table_info(ski_activity)').all().map(r=>r.name),
-  ['day','person','lift','kind','observed','seconds','stalled']);
+  ['day','person','lift','kind','observed','seconds','stalled','resumed','stopped_at']);
 for(const row of sql.prepare('SELECT * FROM ski_activity').all()) {
   assert.ok(!tokens.includes(row.person));
   assert.equal(row.kind,'uphill');

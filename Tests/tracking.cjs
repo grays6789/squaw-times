@@ -231,9 +231,11 @@ test('a stop after progress warns while waiting and remains in the boarded time'
   const p=ride({speed}), at=p[45], e=new SkiEngine(f,p.slice(0,46));
   for(let j=1;j<=40;j++)e.add({...at,t:at.t+j*2000,speed:speed?0:null});
   assert.equal(e.summary().queue.stalled,true);
+  assert.equal(e.summary().queue.advancing,false);
   assert.equal(e.summary().waits.length,0);
   for(const pt of p.slice(46,76))e.add({...pt,t:pt.t+80000});
   assert.equal(e.summary().queue.stalled,false);
+  assert.equal(e.summary().queue.advancing,true);
   for(const pt of p.slice(76))e.add({...pt,t:pt.t+80000});
   assert.equal(e.summary().waits[0].seconds,200);
  }

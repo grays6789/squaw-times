@@ -86,7 +86,7 @@ export function cleanReport(input,now) {
     const {id,status,observedAt,minutes}=row;
     const old=seen.get(id);
     if (old && old.observedAt>observedAt) continue;
-    seen.set(id,{id,status,observedAt,
+    seen.set(id,{id,status,observedAt,...(row.source==="Ikon"?{source:"Ikon"}:{}),
       minutes:status==="open" && Number.isInteger(minutes) && minutes>=0 && minutes<=180 ? minutes : null
     });
   }

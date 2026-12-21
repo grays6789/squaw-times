@@ -328,7 +328,7 @@ test('One activity banner needs three riders after a non-open report, then expir
  assert.equal(run('popups.length'),0);
  run('signal.since=Date.now()-10000;announceActivity();announceActivity()');
  assert.equal(run('popups.length'),1);
- assert.match(run("liftList()"),/Riders moving uphill/);
+ assert.match(run("liftList()"),/Likely open/);
  assert.equal(run("reportFor('l-siberia-express').status"),'hold');
  assert.equal(run("activeSignals('l-siberia-express').queued.minutes"),8);
  assert.equal(run("movement('l-siberia-express',Date.now()+241000)"),null);
@@ -522,19 +522,34 @@ test('timer state from earlier builds cannot affect the list, day screen or GPS 
  assert.doesNotMatch(run("liftList()+dayInfo()"),/Timing since|Timed by hand|Time my wait|timer:/);
  assert.equal(run('typeof timerModal'),'undefined');
 });
-test('lift comparisons show a range for short forecasts and one total for measured walk-ons',()=>{
+test('estimate provenance and the wait labels are independent of branding',()=>{
  const run=reviewApp();
- run(`const two=['l-kt-22','l-headwall-express'],totals={};
-   const travel=[{value:'2',validity:{valid:true}},{value:'3',validity:{valid:true}}];
-   globalThis.document={querySelector:s=>s==='#compares'?{dataset:{ids:two.join(',')}}:totals,querySelectorAll:()=>travel};
-   board.resort={[two[0]]:{status:'open',origin:'Palisades',minutes:0,time:Date.now()}};
-   ownRides[two[1]]={end:Date.now(),seconds:0};
-   compareSum()`);
- const [first,second]=run('totals.textContent').split('   /   ');
- assert.match(first,/~\d+–\d+ min$/);
- assert.match(second,/~\d+ min$/);
+ assert.equal(run("sourceName({})"),'Live Wait Time');
+ assert.equal(run("sourceName({resort:true})"),'Resort Estimate');
+ assert.equal(run("sourceName({forecast:true})"),'Forecast');
+ assert.equal(run("sourceName({resort:true,ikon:true})"),'Ikon Estimate');
+ assert.equal(run("typeof compare"),'undefined');
+ run("state.sample=true;state.fromList=true");
+ const html=run("liftInfo(feat['l-kt-22'])");
+ assert.match(html,/Live Wait Time/);assert.match(html,/Ikon Estimate/);
+ assert.doesNotMatch(html,/Compare lifts/);
 });
-
+test('five recent restarts give one tentative alert and a new open report confirms it',()=>{
+ const run=app();
+ run(`offline=false;lastContact=Date.now();board.date=today();
+   const id='l-headwall-express',popups=[];globalThis.toast=m=>popups.push(m);
+   remote[id]={status:'closed',time:Date.now()-40000,origin:'Snowy Roads'};
+   const restart={n:4,at:Date.now(),since:Date.now()-5000};
+   board.activity={[id]:{restart}};announceActivity()`);
+ assert.equal(run('popups.length'),0);
+ run('restart.n=5;announceActivity();announceActivity()');
+ assert.equal(run('popups.join()'),'Headwall likely open');
+ assert.equal(run('reportFor(id).status'),'closed');
+ assert.equal(run('movement(id,Date.now()+55000)'),null);
+ run("remote[id]={status:'open',time:Date.now(),origin:'Snowy Roads'};announceActivity();announceActivity()");
+ assert.equal(run('popups.join()'),'Headwall likely open,Headwall has opened!');
+ assert.equal(run('movement(id)'),null);
+});
 test('guest delay flags suppress old medians, disappear on expiry and never override holds',()=>{
  const run=app();
  run(`offline=true;lastContact=Date.now();board.date=today();board.publicWaits=board.unlocked=true;

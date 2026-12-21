@@ -5,7 +5,7 @@ let offline=!!nativeApp||isFile;
 const allFeatures=[...mountain.lifts,...mountain.trails], feat=Object.fromEntries(allFeatures.map(f=>[f.id,f]));
 const small=()=>matchMedia('(max-width: 780px)').matches;
 const read=(name,fallback)=>{try{return JSON.parse(localStorage.getItem('st2-'+name))??fallback}catch{return fallback}}, write=(name,data)=>{try{localStorage.setItem('st2-'+name,JSON.stringify(data));return true}catch{return false}};
-const today=()=>SkiEngine.clock(Date.now()).date, sampleDate='2026-02-14',num=n=>Number(n).toLocaleString('en-US'),clamp=(n,a,b)=>Math.min(b,Math.max(a,n)), fmtHr=(h)=>`${h%12||12} ${h<12?'AM':'PM'}`;
+const today=()=>SkiEngine.clock(Date.now()).date, sampleDate='2026-02-14',num=n=>Number(n).toLocaleString('en-US'),clamp=(n,a,b)=>Math.min(b,Math.max(a,n)), fmtHr=(h)=>`${h%12||12} ${h%24<12?'AM':'PM'}`;
 const labelDate=day=>new Date(day+'T12:00:00-08:00').toLocaleDateString('en-US',{timeZone:'America/Los_Angeles',month:'short',day:'numeric',year:'numeric'});
 const timeStr=t=>new Date(t).toLocaleTimeString('en-US',{timeZone:'America/Los_Angeles',hour:'numeric',minute:'2-digit'});
 const esc=(v='')=>String(v).replace(/[&<>"']/g,s=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[s]));
@@ -122,7 +122,7 @@ async function sync(){
  const next=host?await betaRequest(host,'','GET',undefined,state.day,true):offline?{date:state.day,counts:personalPasses,lifts:{},unlocked:false}:await sendApi('GET');
  if(n!==requestNo||state.sample)return;
  board=next;loadError='';lastContact=started;
- if(!offline)announceActivity();
+ announceActivity();
  }catch(e){
  if(n!==requestNo||state.sample)return;
  loadError=e.message;board={counts:{},lifts:{}};

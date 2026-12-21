@@ -105,6 +105,12 @@
     await click(action('sampleTrack'));
     await until('seven sample runs', () => title() === 'Sample day' &&
       find('#info .stats.trip > div:nth-child(3) b')?.textContent.trim() === '7', 12000);
+    await click('.lapRail ' + action('run:0'));
+    await until('first descent', () => title() === 'Run 1 of 7');
+    await click('.lapRail ' + action('run:1'));
+    await until('second descent', () => title() === 'Run 2 of 7');
+    await click(action('run:-1'));
+    await until('back to overview', () => title() === 'Sample day');
     await click('#info ' + action('play'));
     await until('moving replay', () => Number(find('#position')?.value) > 0);
     steps.push('My day, seven sample runs and replay');
@@ -114,6 +120,10 @@
     await until('two Mountain Run passes', () => count() === 2);
     await click(action('hour:10'));
     await until('one Mountain Run pass at 10 AM', () => count() === 1);
+    await click(action('stepHour:1'));
+    await until('next hour', () => find(action('hour:11') + '.cur'));
+    await click(action('stepHour:-1'));
+    await until('previous hour', () => find(action('hour:10') + '.cur'));
     steps.push('Repeat laps and Tahoe entry hours');
     await tab('traffic');
     const daily = await until('sample traffic', count);

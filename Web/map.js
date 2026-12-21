@@ -141,7 +141,7 @@ const atlas=(()=>{
      for(let [r,p] of lines)stroke(p,'#ffffff',lw+1.7,[],.75);
      for(let [r,p] of lines)stroke(p,traffic?tint(r.id):trailColor[r.level]||'#536073',lw+(traffic?1.35:0),focused()?[5,4]:r.level==='double'&&!traffic?[3,3]:[],replay||state.cellMode&&traffic?.36:traffic&&!atTime(r.id)?.5:.91);
    }
-   if(drawLifts())for(let l of mountain.lifts){
+   if(!traffic&&!replay&&drawLifts())for(let l of mountain.lifts){
     if(!showLift(l))continue;
     const pts=sPts(l),on=state.sel===l.id;g.globalAlpha=.9;
 
@@ -163,12 +163,13 @@ const atlas=(()=>{
      const order=liftByTraffic.filter(showLift).map(l=>({l,rank:liftOrder[reportFor(l.id)?.status]??5})).sort((a,b)=>a.rank-b.rank);
      for(let {l,rank} of order){if(l!==selected&&(rank<2||priority(l)<(z<.155?12:z<.24?20:29)||z>.35||l.lengthM>1050)&&!(l.type==='magic_carpet'&&z<.6&&!onlyOpen()))liftPin(l)}
     }
-    if(state.tab!=='map'&&(!small()||z>.23))for(let [x,y,t] of zones){let [u,v]=xy(x,y);if(can(u,v,t.length*8.7+8,23)){
+    if(!replay&&state.tab!=='map'&&(!small()||z>.23))for(let [x,y,t] of zones){let [u,v]=xy(x,y);if(can(u,v,t.length*8.7+8,23)){
       g.save();if('letterSpacing' in g)g.letterSpacing='1.5px';text(t,u,v,'700 12px Body','#3b5164',3.4);g.restore()
     }}
     if((focused()||!small()||traffic||state.mapMode==='runs'||z>=.24||selected?.level)&&!replay&&!(traffic&&state.cellMode)&&(state.layers.trails||traffic))for(let r of (focused()?focusRuns:mountain.trails).slice().sort((a,b)=>(state.sel===b.id?1e6:b.lengthM)-(state.sel===a.id?1e6:a.lengthM))){
       if(!visible(r)||r.lengthM*z<(focused()?15:traffic?27:68)&&state.sel!==r.id)continue;
       let pts=sPts(r), t=r.name.split(' (')[0],n=traffic&&!state.cellMode?atTime(r.id):null;
+      if(traffic&&!n&&state.sel!==r.id&&z<.24)continue;
       if(n)t+='  '+n;
       g.font='700 12px Body';let a=g.measureText(t).width+11;
       for(let portion of [.48,.75,.24]){
@@ -187,6 +188,27 @@ const atlas=(()=>{
    $('#scale').innerHTML=`<span style="width:${amount*z}px"></span>${amount} m`;
  }
  function pick(x,y,area=false){
+   if(state.tab==='day'&&state.track){
+     if(isTracking()||area)return;
+     // Keep taps inside the ski log and select the nearest recorded descent.
+     let best=small()?17:10,index=-1;
+     const {points,runs}=state.track;
+     runs.forEach((run,i)=>{
+       let previous=null;
+       for(let j=run.startIndex;j<=run.endIndex;j++){
+         const fix=points[j],p=xy(fix.lng,fix.lat);
+         if(previous){
+           const [a,b]=previous,dx=p[0]-a,dy=p[1]-b;
+           const t=clamp(((x-a)*dx+(y-b)*dy)/(dx*dx+dy*dy||1),0,1);
+           const distance=Math.hypot(x-a-dx*t,y-b-dy*t);
+           if(distance<best){best=distance;index=i}
+         }
+         previous=p
+       }
+     });
+     if(index>=0)act('run:'+index);
+     return
+   }
    if(!area&&!(state.tab==='traffic'&&state.cellMode)){
     let hit=marks.find(([a,b,p,q])=>Math.abs(x-a)<p/2+3&&Math.abs(y-b)<q/2+4);
     if(hit)return selectFeature(hit[4],false);
@@ -195,6 +217,7 @@ const atlas=(()=>{
     for(const f of list){let ps=sPts(f);for(let i=1;i<ps.length;i++){let [a,b]=ps[i-1],[u,v]=ps[i],m=u-a,n=v-b,r=clamp(((x-a)*m+(y-b)*n)/(m*m+n*n||1),0,1),dist=Math.hypot(a+m*r-x,b+n*r-y);if(dist<best){best=dist;id=f.id}}}
     if(id)return selectFeature(id,false)
    }
+   if(!area&&state.tab==='traffic'&&!state.cellMode)return;
    if(!area&&state.tab!=='traffic'){
      if(state.sel)go('map')
      return

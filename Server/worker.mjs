@@ -1,4 +1,4 @@
-import {subscribe,notify} from "./push.mjs";
+import {subscribe,notify,openingSnapshot} from "./push.mjs";
 import {addResortData,refreshStatus} from "./schedule.mjs";
 import {purgeActivity} from "./activity.mjs";
 import { stamp, send, readBody, rollOver, readDay, contribute } from "./board.mjs";
@@ -92,7 +92,7 @@ async function serve(request, env, ctx) {
   const body = await readBody(request);
   if (!body) return send({error:"Invalid report batch."},400);
   const result=await contribute(db,body,key,now,day,hour);
-  if (result.ok && body.ascents?.length && env.APNS_PRIVATE_KEY) {
+  if (result.ok && (body.ascents?.length || body.queue?.advancing===true) && env.APNS_PRIVATE_KEY) {
     // An unavailable alert service must not cause a recorded ascent to retry.
     const delivery=notify(env,day,now).catch(()=>{});
     if (ctx?.waitUntil) ctx.waitUntil(delivery);
@@ -110,8 +110,10 @@ export default {
       const {day}=stamp(now);
       await Promise.all([purgeActivity(env.DB,day,now),rollOver(env.DB,day)]);
     }
+    const day=stamp(now).day;
+    const before=env.DB&&env.APNS_PRIVATE_KEY?await openingSnapshot(env,day,now).catch(()=>null):null;
     await refreshStatus(env,now);
-    await notify(env,stamp(now).day,now).catch(()=>{});
+    await notify(env,day,now,before).catch(()=>{});
   },
   async fetch(request, env, ctx) {
     try {
