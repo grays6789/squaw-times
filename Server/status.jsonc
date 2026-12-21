@@ -1,0 +1,11 @@
+{
+  "name": "kt-times-status",
+  "main": "status.mjs",
+  "compatibility_date": "2026-06-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "observability": {"enabled":false},
+  "triggers": {"crons":["*/5 * * * *"]},
+  "durable_objects": {"bindings":[{"name":"STATUS","class_name":"MountainStatus"}]},
+  "migrations": [{"tag":"v1","new_sqlite_classes":["MountainStatus"]}]
+}
