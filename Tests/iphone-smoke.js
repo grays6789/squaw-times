@@ -64,6 +64,17 @@
     if (!recorder) window.SquawNative.latest();
     await until('Swift recorder state', () => recorder?.status === 'idle');
     await until("KT Times branding", () => document.title === "KT Times" && find("header .brand")?.getAttribute("aria-label") === "KT Times home");
+    await document.fonts.ready;
+    const size = element => parseFloat(getComputedStyle(element).fontSize);
+    const current = find('.sideSwitch [aria-pressed=true]');
+    const other = find('.sideSwitch [aria-pressed=false]');
+    const header = find('header');
+    const bar = find('.mountainBar');
+    if (getComputedStyle(header).backgroundColor !== getComputedStyle(bar).backgroundColor ||
+        Math.abs(header.getBoundingClientRect().bottom - bar.getBoundingClientRect().top) > 1 ||
+        size(current) <= size(other) || other.getBoundingClientRect().right > bar.querySelector('.ib').getBoundingClientRect().left) {
+      throw new Error('Check Lifts header continuity and mountain tab layout');
+    }
     steps.push('Lifts and live Swift bridge');
 
     for (const section of ['upper', 'lower']) {
@@ -140,6 +151,10 @@
 
     await tab('lifts');
     await until('Lifts after navigation', () => title() === 'Lifts' && find('#info [data-lift]'));
+    const wait = await until('sample lift wait', () => find('.liftItem .bigwait'));
+    if (size(wait) < 1.7 * size(wait.closest('.liftItem').querySelector('.rowtext strong'))) {
+      throw new Error('Lift wait lost its emphasis');
+    }
     if (TahoeHours.windowAt().active && !received) {
       // Allow the existing request to finish before writing diagnostics.
       const deadline = Date.now() + 15000;

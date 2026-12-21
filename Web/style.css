@@ -1,8 +1,8 @@
 @font-face{font-family:Body;src:url(base.woff);font-display:swap}@font-face{font-family:Body;src:url(bold.woff);font-weight:700;font-display:swap}@font-face{font-family:Cond;src:url(display.woff);font-weight:700;font-display:swap}@font-face{font-family:Brand;src:url(logo.woff);font-display:swap}@font-face{font-family:Mono;src:url(mono.woff);font-display:swap}
-:root{--ink:#17202a;--red:#ed411d;--sub:#596673;--stroke:#e1e6ea;--mist:#f1f4f6;--shadow:0 2px 5px #18375115,0 4px 17px #18375112,0 0 0 1px #13212b0c;--g:22px;--safe:env(safe-area-inset-bottom,0px);font:16px Body,-apple-system,BlinkMacSystemFont,sans-serif;color:var(--ink);background:#f7fafc;font-synthesis:none;-webkit-font-smoothing:antialiased}
+:root{--ink:#17202a;--red:#ed411d;--sub:#596673;--stroke:#e1e6ea;--mist:#f1f4f6;--shadow:0 2px 5px #18375115,0 4px 17px #18375112,0 0 0 1px #13212b0c;--g:22px;--safe:env(safe-area-inset-bottom,0px);font:16px Body,-apple-system,BlinkMacSystemFont,sans-serif;color:var(--ink);background:#122b3d;font-synthesis:none;-webkit-font-smoothing:antialiased}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;overflow:hidden;overscroll-behavior:none;width:100%;height:100%}
-#ski{display:flex;flex-direction:column;height:100%;height:100dvh;isolation:isolate;overflow:hidden}
+#ski{background:white;display:flex;flex-direction:column;height:100%;height:100dvh;isolation:isolate;overflow:hidden}
 button,select,input{font:inherit;color:inherit;letter-spacing:inherit}
 button,.report{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:0;background:none;border:0;cursor:pointer;font-size:14px;font-weight:700;touch-action:manipulation;white-space:nowrap;transition:background .15s,color .15s}
 a{color:#145884}p{line-height:1.5}button:focus-visible,input:focus-visible,canvas:focus-visible{outline:3px solid #2867bd;outline-offset:-3px}
@@ -267,7 +267,7 @@ header .rec svg{color:#ed431e}
 .boardFilter button span{font-size:14px;font-weight:400;font-variant-numeric:tabular-nums}
 .boardFilter button[aria-pressed=true]{color:white;background:var(--navy);border-radius:9px;min-height:37px}
 .boardFilter button:not([aria-pressed=true]):hover{background:#f1f5f7;border-radius:9px}
-.boardFilter .ib{margin-left:auto;padding:0;min-width:44px;margin-right:-5px}
+.boardFilter .ib{margin-left:auto;padding:0;min-width:44px}
 .boardFilter .sorting{color:#cc3f1e}
 .liveStrip{height:48px;gap:10px;padding:0 var(--g);font-variant-numeric:tabular-nums;color:#496073}
 .liveStrip .asOf,.liveStrip .stripBtn,.liveStrip .report{letter-spacing:-.1px;min-height:44px;font-size:14px;padding:0;gap:5px}
@@ -280,36 +280,40 @@ header .rec svg{color:#ed431e}
 .liveStrip .ib svg{width:17px;height:17px}
 .liveStrip .report{border:none}
 .liveStrip .report svg:first-child{display:none}
-.liftHome .zoneToggle{background:#e9f0f5;height:50px;border:0;border-block:1px solid #dbe5eb;gap:10px;color:#183348}
+.liftHome .zoneToggle{background:#e6eef3;height:51px;border:0;border-block:1px solid #dbe5eb;gap:9px;color:#183348}
+.liftHome .zoneToggle span{font:700 22px/1 Cond,Body,sans-serif;letter-spacing:.3px;text-transform:uppercase}
 .liftHome .zoneToggle .ridge{flex:none;width:31px;height:22px;transform:none}
-.liftHome .zoneToggle small{font-size:13px;letter-spacing:-.13px;line-height:1.2;color:#415b70}
+.liftHome .zoneToggle small{font-size:13px;font-weight:400;letter-spacing:-.13px;line-height:1.2;color:#415b70}
 .liftHome .zoneToggle>svg:last-child{margin-right:3px}
 .liftHome .liftZone .liftRow{min-height:60px;padding:8px 0;gap:10px}
 .liftHome .liftItem{gap:6px}
 .liftHome .liftItem .rowtext{display:block}
-.liftHome .liftItem .rowtext strong{font-size:17px;line-height:1.23;letter-spacing:-.44px}
+.liftHome .liftItem .rowtext strong{font-size:19px;line-height:1.17;letter-spacing:-.58px}
+.liftHome .liftItem.closed .rowtext strong,.liftHome .liftItem.scheduled .rowtext strong{color:#536574;font-size:17px}
+.liftHome .liftItem.hasTime .liftRow{min-height:77px;padding-block:10px}
+.liftHome .liftZone .liftItem .hours{font:700 17px/1.2 Cond,Body,sans-serif;letter-spacing:.1px;color:#405b70}
 .liftHome .liftItem.closed strong,.liftHome .liftItem.unknown strong{color:#435664}
 .liftHome .liftItem .ib{width:44px;height:52px;margin-right:-9px}
 .liftHome .liftItem .ib svg{width:20px;height:20px}
 .liftHome .saveLift{color:#96a7b3}
 .liftHome .starred svg{color:#a36306;fill:#f7bb43}
-.liftHome .reading{display:grid;gap:2px}
-.liftHome .reading .bigwait{font:700 24px/1.05 Body;letter-spacing:-1.1px;color:#103149;font-variant-numeric:tabular-nums}
-.liftHome .bigwait i{font:700 14px Body;letter-spacing:-.3px;margin-left:4px}
-.liftHome .reading small{font-size:12px;letter-spacing:-.05px;margin:0;color:#536777}
+.liftHome .reading{display:grid;gap:3px}
+.liftHome .reading .bigwait{color:var(--wait-ink);font:700 40px/.95 Cond,Body,sans-serif;letter-spacing:-.7px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.liftHome .reading .bigwait i{font:700 14px/1 Body;letter-spacing:-.35px;margin-left:4px}
+.liftHome .reading small{font-size:12px;letter-spacing:-.05px;margin:0;line-height:1.25;color:#516676}
 .status{margin:0;letter-spacing:-.12px;font-size:13px;font-weight:700;gap:6px;line-height:1.3;color:#4c5f6e}
-.status:before{width:8px;height:8px;background:#95a3ad}
+.status:before{flex:none;width:8px;height:8px;background:#95a3ad}
 .status.open{color:#006b4e}.status.open:before{background:#008660}
 .status.closed{color:#526572}.status.closed:before{background:#7c8d9b}
 .status.hold,.status.delayed{color:#8c4c03}
 .status.scheduled{color:#295e93}.status.scheduled:before{background:#4885b8}
-.liftRow>.status{border-radius:7px;background:#eff2f5;padding:6px 9px;min-width:82px;justify-content:center}
+.liftRow>.status{font-size:14px;border-radius:7px;background:#eff2f5;padding:6px 9px;min-width:82px;justify-content:center}
 .liftRow>.status.open{background:#ddf5e9}
 .liftRow>.status.hold,.liftRow>.status.delayed{background:#fff0d2}
 .liftRow>.status.scheduled{background:#e9f3ff}
 .liftRow>.status.unknown{background:none;font-weight:400}
 .liftRow>.status.unknown:before{display:none}
-.liftHome .liftZone .rowtext .status{margin:4px 0 0;font-size:13px}
+.liftHome .liftZone .rowtext .status{margin-top:5px;font-size:13px;font-weight:400}
 .feedFoot{flex-direction:column;font-size:13px;color:#576877;line-height:1.5;text-align:center;padding:16px var(--g) 0}
 .feedFoot:empty{display:none}
 .feedFoot a,.reportNote a,.note a,.subline a{color:#215b7b}
@@ -324,48 +328,62 @@ header .rec svg{color:#ed431e}
 #info .waitBoard small{margin-top:4px}
 #info .railhead .subline{line-height:1.5}
 #info .railhead .back,#info .railhead .ib{min-height:40px}
+/* Lift board. The resort and wait are the two levels to scan from a distance. */
 @media(max-width:780px){
- #work.lifts{--g:17px}
- header{padding-inline:16px}
  header .rec{min-height:39px;padding-inline:12px}
- .liftHome .homeBar{padding-top:14px;padding-bottom:5px}
  .mountainBar h1{position:absolute;overflow:hidden;height:1px;width:1px;clip-path:inset(50%)}
  .sideSwitch{flex:1}
- .mountainBar{gap:10px}
- .sideSwitch button{height:40px;padding:0 5px}
- .boardFilter{gap:3px;justify-content:space-between;margin-top:6px}
- .boardFilter button{font-size:14px;padding:0 10px}
- .boardFilter .ib{margin-left:0;margin-right:-9px}
  .liveStrip{gap:4px;height:45px}
- .liveStrip .asOf,.liveStrip .stripBtn,.liveStrip .report{font-size:13px}
  .liveStrip .ib{margin-right:-10px}
- .liftHome .zoneToggle{height:47px;gap:8px;font-size:16px}
- .liftHome .zoneToggle .ridge{width:26px}
  .liftHome .zoneToggle>svg:last-child{margin-right:4px}
- .liftHome .zoneToggle small{font-size:13px}
- .liftHome .liftItem .rowtext strong{font-size:16.5px}
- .liftHome .liftZone .liftRow{min-height:58px}
- .liftHome .liftItem.hasTime .liftRow{min-height:68px}
- .liftHome .reading .bigwait{font-size:22px}
  .liftHome .liftItem{gap:4px}
- .liftHome .liftItem .ib{margin-right:-8px}
  .liftHome .liftItem:hover{background:white;box-shadow:none}
  .liftHome .liftItem:active{background:#f4f7fa}
+ #work.lifts{--g:18px}
+ header{height:calc(58px + env(safe-area-inset-top,0px));padding-inline:var(--g)}
+ header .brand{font-size:29px}
+ header .brand img{width:31px;height:31px;margin-right:8px}
+ .liftHome .homeBar{padding:0;box-shadow:none;background:white;border-bottom:1px solid #dfe6eb}
+ .liftHome .mountainBar{background:var(--navy);color:white;gap:4px;height:66px;padding:0 calc(var(--g) - 7px) 0 var(--g)}
+ .mountainBar .sideSwitch{align-items:baseline;align-self:stretch;background:transparent;padding:0;gap:clamp(16px,5vw,25px)}
+ .mountainBar .sideSwitch button{display:inline-flex;align-items:center;flex:none;position:relative;height:100%;padding:0;border-radius:0;color:#abc0cd;box-shadow:none;background:none;letter-spacing:.15px;text-transform:uppercase;font:700 27px/1 Cond,Body,sans-serif}
+ .mountainBar .sideSwitch button[aria-pressed=true]{color:white;font-size:clamp(33px,9.5vw,41px)}
+ .mountainBar .sideSwitch button[aria-pressed=true]:after{content:"";position:absolute;inset:auto 0 0;height:4px;background:#ff7933}
+ .mountainBar .ib{background:transparent;color:white;border:0;width:44px;height:46px}
+ .mountainBar .ib svg{width:23px;height:23px}
+ .mountainBar .ib:active{background:#ffffff18}
+ .liftHome .boardFilter{margin:0;justify-content:space-between;padding:4px var(--g);gap:2px}
+ .liftHome .boardFilter button{letter-spacing:-.3px;font-size:15px;min-height:44px;padding-inline:9px}
+ .liftHome .boardFilter button span{font-size:13px}
+ .liftHome .boardFilter button[aria-pressed=true]{background:#e6eff5;color:var(--navy);min-height:36px}
+ .liftHome .boardFilter .ib{padding:0;margin-inline:0 -7px}
+ .liftHome .liveStrip{height:auto;min-height:42px}
+ .liftHome .liveStrip .asOf,.liftHome .liveStrip .report,.liftHome .liveStrip .stripBtn{font-size:12px}
+ .liftHome .liftZone .liftRow{min-height:64px}
+ .liftHome .liftItem .rowtext strong{font-size:18px}
+ .liftHome .liftItem .ib{width:44px;margin-right:-10px}
+ .liftHome .liftItem .ib svg{width:19px;height:19px}
+ .liftHome .liftItem .reading{min-width:76px}
+ .liftHome .zoneToggle{height:48px}
+ .liftHome .zoneToggle span{font-size:21px}
+ .liftHome .zoneToggle .ridge{width:26px}
 }
-@media(max-width:365px){
- #work.lifts{--g:13px}
- header{padding-inline:11px}
- .liveStrip .asOf,.liveStrip .stripBtn,.liveStrip .report{font-size:12px}
+@media(max-width:374px){
  .liveStrip .stripBtn svg,.liveStrip .report svg{display:none}
- .boardFilter button{padding:0 7px;font-size:13px}
- .boardFilter .ib{padding:0}
- .boardFilter button span{font-size:12px}
  .liftRow>.status{font-size:12px;min-width:72px}
- .liftHome .zoneToggle small{font-size:12px}
- .liftHome .liftItem .rowtext strong{font-size:15.5px}
  .liftHome .liftZone .liftRow{gap:5px}
- .liftHome .liftItem .ib{margin-right:-10px}
- .liftHome .zoneToggle .ridge{width:22px}
+ #work.lifts{--g:13px}
+ header{padding-inline:12px}header .brand{font-size:24px}header .brand img{width:26px;height:26px;margin-right:6px}
+ .mountainBar .sideSwitch{gap:13px}
+ .mountainBar .sideSwitch button{font-size:23px}
+ .mountainBar .sideSwitch button[aria-pressed=true]{font-size:31px}
+ .liftHome .mountainBar{height:58px;gap:1px}
+ .liftHome .boardFilter button{font-size:13px;padding-inline:6px}
+ .liftHome .liftItem .rowtext strong{font-size:16px}
+ .liftHome .reading .bigwait{font-size:34px}
+ .liftHome .zoneToggle span{font-size:19px}
+ .liftHome .zoneToggle small{font-size:12px}
+ .liftHome .liftItem.hasTime .liftRow{min-height:70px}
 }
 @media(max-height:560px){.liftHome .homeBar{position:relative}}
 
@@ -390,9 +408,7 @@ header .rec svg{color:#ed431e}
 .signalBox p,.popbody .signalBox p{margin:5px 0 0;font-size:14px;color:#365065}
 .liftHome .rowtext .rideSignal{display:block;margin-top:4px;font-size:12.5px;color:#126393;line-height:1.35}
 @media(max-width:375px){
- .mountainBar{gap:6px}.mountainBar .ib{width:42px;height:44px}
- .sideSwitch button{padding-inline:2px;font-size:14px}
- .liftRow>.status.wind,.liftRow>.status.partial{max-width:102px;text-align:center}
+ .liftRow>.status.wind,.liftRow>.status.partial{font-size:12px;max-width:106px;text-align:center}
 }
 
 /* Map overview and chair focus */

@@ -152,6 +152,7 @@ struct MapWebView: UIViewRepresentable {
         view.uiDelegate = context.coordinator
         view.scrollView.bounces = false
         view.scrollView.contentInsetAdjustmentBehavior = .never
+        view.overrideUserInterfaceStyle = .light
         view.isOpaque = true
         view.backgroundColor = .white
         context.coordinator.web = view

@@ -37,7 +37,7 @@ function liftList(){
   const hours=TahoeHours.schedule(f.id,clock),name=liftName(f);
   const signal=activityLabel(f.id);
   const tag=r?statusHtml(r):known?'<span class="status unknown">No report</span>':'';
-  const reading=value?`<span class="reading"><b class="bigwait">${esc(waitNumber(value))}<i>min</i></b><small>${sourceName(value)}</small></span>`:'';
+  const reading=value?`<span class="reading" style="--wait-ink:${waitHue(value.minutes)}"><b class="bigwait">${esc(waitNumber(value))}<i>min</i></b><small>${sourceName(value)}</small></span>`:'';
   return `<div class="liftItem ${r?.status||'unknown'} ${value?'hasTime':''}">
     <button type="button" data-act="pick:${f.id}" class="liftRow" data-lift="${f.id}">
       <span class="rowtext"><strong>${esc(name)}</strong>${value?tag:''}${signal?`<small class="rideSignal">${esc(signal)}</small>`:''}</span>

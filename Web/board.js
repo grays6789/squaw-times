@@ -70,7 +70,7 @@ function waitColor(r){
  if(r?.minutes!=null)return waitScale.find(([n])=>r.minutes<n)?.[1]||'#607586';
  return ({'0–4 min':'#ffa448','5–9 min':'#fc721b','10–19 min':'#ed4312','20+ min':'#a00620'})[r?.band]||'#607586'
 }
-const waitHue=n=>n==null?'#65707b':n<6?'#057757':n<11?'#a26300':'#d34124';
+const waitHue=n=>n==null?'#536674':n<=5?'#007457':n<=10?'#12344d':n<20?'#bc460c':'#b42122';
 const underFive=r=>!!(r?.forecast||r?.resort)&&r.minutes===0;
 const waitNumber=r=>r?.minutes==null?r?.band?.split(' ')[0]:underFive(r)?'<5':(r.forecast||r.resort?'~':'')+r.minutes;
 const waitText=r=>r?.minutes!=null?waitNumber(r)+' min':r?.band||'No estimate';

@@ -11,7 +11,6 @@ struct SquawTimesApp: App {
     var body: some Scene {
         WindowGroup {
             MainSurface(recorder: recorder)
-                .preferredColorScheme(.light)
                 .onChange(of: phase) { phase in
                     if phase == .active {
                         recorder.activeAgain()
@@ -29,12 +28,15 @@ private struct MainSurface: View {
     var body: some View {
         Group {
             if let index {
-                // Keep the web viewport between the sensor housing and home indicator.
-                // Only the background extends behind system chrome.
+                // Match Web/style.css --navy behind the status bar. Keep WebKit
+                // inside the safe area so controls never sit under the camera.
                 MapWebView(recorder: recorder, index: index)
+                    .background(Color(.sRGB, red: 18 / 255, green: 43 / 255, blue: 61 / 255)
+                        .ignoresSafeArea(.container, edges: .top))
                     .background(Color.white.ignoresSafeArea())
                     .sheet(isPresented: $recorder.showRecorder) {
                         RecorderPanel(recorder: recorder, standalone: false)
+                            .preferredColorScheme(.light)
                     }
                     .modifier(ExportPresentation(recorder: recorder, enabled: !recorder.showRecorder))
                     .fileImporter(isPresented: $recorder.showImport, allowedContentTypes: [
@@ -44,6 +46,8 @@ private struct MainSurface: View {
                 RecorderPanel(recorder: recorder, standalone: true)
             }
         }
+        // Light status icons over navy, independently of the light web content.
+        .preferredColorScheme(index == nil ? .light : .dark)
     }
 }
 
