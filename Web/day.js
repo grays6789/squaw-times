@@ -46,7 +46,7 @@ function dayInfo(){
  if(!q){
   html=head('My day','Private ski log')+'<div class="pad">';
   if(geoError)html+='<p class="notice">'+esc(geoError)+'</p>';
-  html+=start()+other();
+  html+=start()+buttons(btn('import','Import GPX','upload'),btn('tryDay','Try sample','play'));
   if(nativeApp)html+=btn('native','GPS controls &amp; archive','watch','secondary wide');
   if(!saved.length)html+='<p class="note">Track runs, speed, vertical and time in lift lines. Your route stays on this device.</p>';
  }else{
@@ -59,8 +59,9 @@ function dayInfo(){
    kind=lifts?'lift rides':trails?'downhill runs':'rides or runs',
    waitFor=r=>q.waits.find(w=>w.liftId===r.liftId&&w.end===r.start),
    waitTextFor=r=>{const w=waitFor(r);return w?.verified&&w.accepted&&!w.unclearEntry&&!w.partial?(w.seconds?duration(w.seconds):'Walk-on'):'—'},
-   name=ride?ride.name:run?position:live?(paused?'Paused':'Recording'):'My day',
+   name=ride?ride.name:run?position:live?(paused?'Paused':'Recording'):q.preview?'Sample day':'My day',
    subtitle=live?(paused?'Tracking paused':!points.length?'Waiting for GPS…':({ski:'Skiing',rest:'Stopped',lift:'On lift',wait:'In line'})[q.state])+' · '+dur(q.elapsedSec)
+    :q.preview?(run?'Sample · '+(ride?position:run.name)+' · '+timeStr(run.start):'Preview only · Not saved or shared')
     :run?((ride?position:run.name)+' · '+timeStr(run.start)):((q.start!=null?dateAt(q.start):'')+' · '+(sessionName==='Imported GPX'?'Imported GPX':'Private')),
    modes=`<div class="dayModes" role="group" aria-label="Review timeline">
     <button data-act="dayMode:all" aria-pressed="${both}">Both</button>
@@ -116,10 +117,10 @@ function dayInfo(){
       <p class="note">${split.filter(([,s])=>s>0).map(([label,s])=>label+' '+duration(s)).join(' · ')}</p>`;
    }
    if(live)html+=btn('privacy','Privacy and sharing','lock-keyhole','secondary wide');
-   else html+=buttons(btn('export','Export GPX','download','secondary'),btn('record','New day','circle-dot','secondary'));
+   else if(!q.preview)html+=buttons(btn('export','Export GPX','download','secondary'),btn('record','New day','circle-dot','secondary'));
   }
   if(!live&&!offline&&sessionName==='Recorded day'&&q.end&&SkiEngine.clock(q.end).date===today()&&(q.hits.length||q.waits.some(w=>w.accepted)))html+=btn('contribute','Share summary with board','share-2','secondary wide');
-  if(!live&&!run&&!lifts&&q.hits.length){
+  if(!q.preview&&!live&&!run&&!lifts&&q.hits.length){
    html+=btn('myTraffic','Review my passes','chart-column','secondary wide');
    const repeated=new Map();
    for(const h of passBuckets(q))if(h.trailId&&h.date===SkiEngine.clock(q.start).date)
@@ -130,17 +131,18 @@ function dayInfo(){
   if(!trails&&q.waits.length){
    html+='<h3>Lift waits</h3>'+q.waits.map(w=>{
     if(w.unclearEntry)return line(w.name,timeStr(w.end)+' · Unclear line entry','Excluded');
-    const tag=w.partial?'Partial':!w.accepted?'Low confidence':!w.verified?'Unconfirmed':'GPS';
+    const tag=q.preview?'Sample':w.partial?'Partial':!w.accepted?'Low confidence':!w.verified?'Unconfirmed':'GPS';
     return line(w.name,timeStr(w.end)+' · '+tag,w.seconds===0?'Walk-on':dur(w.seconds).slice(w.seconds>=3600?0:3))
    }).join('');
   }
-  if(!live){
+  if(q.preview)html+=btn('closeLog','Exit sample','chevron-left','secondary wide');
+  else if(!live){
    if(run)html+=btn('export','Export full GPX','download','secondary wide');
    html+=btn('deleteDay','Delete this day','trash-2','bare');
    html+=other();
   }
  }
- if(!live&&saved.length){
+ if(!live&&!q?.preview&&saved.length){
   html+='<h3>Saved days</h3>'+saved.map(d=>row('history:'+d.id,'calendar-days',dateAt(d.t),
     d.runs+' '+(d.runs===1?'run':'runs')+' · '+d.vert+' ft · '+(d.complete?d.title:'Interrupted'))).join('');
  }

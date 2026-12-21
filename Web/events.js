@@ -21,6 +21,7 @@ async function act(action){
   case 'source':stopHour();return openSource();
   case 'live':case 'chooseDate':{
     let d=k==='chooseDate'?$('#pickDate').value:today();if(!d||d>today()){let field=$('#pickDate');field.setCustomValidity('Choose today or a past date.');field.reportValidity();field.oninput=()=>field.setCustomValidity('');return}
+    if(state.track?.preview){exitPreview();state.expanded=true}
     if(['open','hold'].includes(state.sort))state.sort='popular';source(d);hideModal();stopHour();state.hour=-1;
     if(k==='chooseDate')go('traffic');else render();return}
   case 'search':stopHour();return search();
@@ -46,6 +47,7 @@ async function act(action){
   case 'listSide':state.side=v;hideModal();render(true);return atlas.home();
   case 'sort':hideModal();state.sort=v;refreshInfo(true);if(v==='short'&&!getVisible().some(r=>reports(r.id)))toast('No recent waits to sort.');return;
   case 'myTraffic':{
+    if(!state.track||state.track.preview)return;
     const date=SkiEngine.clock(state.track.start).date;source(date);
     state.myPasses=true;personalPasses=countsFromDevice().counts;
     go('traffic');if(v&&feat[v])selectFeature(v);return
@@ -77,7 +79,8 @@ async function act(action){
   case 'end':return popup('end','End this day?',`<p>Stop location tracking and save this recording privately on this device.</p>${btn('finish','End and save','check','dark wide')}${btn('dismiss','Keep recording','','secondary wide')}`);
   case 'finish':return endGPS();
   case 'native':return nativeApp?.openRecorder();
-  case 'closeLog':stopPlay();state.track=null;state.cursor=null;state.focus=null;sessionKey=null;return go('day');
+  case 'tryDay':return tryDay();
+  case 'closeLog':exitPreview();stopPlay();state.track=null;state.cursor=null;state.focus=null;sessionKey=null;return go('day');
   case 'history':state.expanded=false;await viewTrack(v);$('#info').scrollTop=0;return;
   case 'dayMode':
     state.dayMode=['trails','lifts'].includes(v)?v:'all';
@@ -87,8 +90,8 @@ async function act(action){
   case 'play':return playDay();
   case 'import':hideModal();state.expanded=false;if(nativeApp)return nativeApp.importGPX();$('#importer').click();return;
   case 'export':return downloadGPX();
-  case 'deleteDay':return popup('confirm','Delete from this device?',`<p>This removes the selected recording from My day. Shared reports are managed separately in Privacy.</p>${btn('delete:'+k,'Delete','trash-2','dark wide')}`);
-  case 'delete':hideModal();if(v==='deleteDay'){ownRides={};stopPlay();await dbEntry('delete',sessionKey);write('days',read('days',[]).filter(d=>d.id!==sessionKey));state.track=null;state.focus=null;sessionKey=null;write('own',{});write('passLog',{});personalPasses={};sync()}return render(true);
+  case 'deleteDay':if(state.track?.preview)return;return popup('confirm','Delete from this device?',`<p>This removes the selected recording from My day. Shared reports are managed separately in Privacy.</p>${btn('delete:'+k,'Delete','trash-2','dark wide')}`);
+  case 'delete':if(state.track?.preview)return;hideModal();if(v==='deleteDay'){ownRides={};stopPlay();await dbEntry('delete',sessionKey);write('days',read('days',[]).filter(d=>d.id!==sessionKey));state.track=null;state.focus=null;sessionKey=null;write('own',{});write('passLog',{});personalPasses={};sync()}return render(true);
   case 'fold':state.expanded=!state.expanded;render();return
  }
 }

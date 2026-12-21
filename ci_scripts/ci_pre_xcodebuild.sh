@@ -12,7 +12,7 @@ require_file() {
 }
 
 for resource in index.html style.css boot.js data.js engine.js hours.js board.js icecoast.js feeds.js operations.js activity.js beta.js lifts.js map.js record.js \
-    events.js welcome.js app.js icons.js day.js panels.js mountain.json terrain.jpg \
+    events.js welcome.js app.js icons.js day-preview.js day.js panels.js mountain.json terrain.jpg \
     base.woff bold.woff display.woff logo.woff mono.woff logo.svg; do
     require_file "Web/$resource"
 done

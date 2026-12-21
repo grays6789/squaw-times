@@ -63,9 +63,7 @@ def prepare(source, temp):
     script = Path(__file__).resolve().parents[1] / "Tests" / "iphone-smoke.js"
     if (web / 'sample.js').exists() or (web / 'track.js').exists():
         raise ValueError('Test tracks must not ship in the app')
-    # Only the disposable simulator copy gets the GPS fixture.
-    fixture = script.parent / 'fixtures' / 'track.js'
-    (web / script.name).write_text(fixture.read_text() + '\n' + script.read_text())
+    shutil.copy2(script, web / script.name)
     entry = web / "index.html"
     html = entry.read_text()
     boot = '<script src="boot.js"></script>'

@@ -206,7 +206,7 @@ function webEdition(out) {
   const dir = join(out, 'lifts');
   mkdirSync(dir);
   for (const file of readdirSync(join(root, 'Web'))) {
-    if (file === 'index.html' || file === 'welcome.js' || !/\.(js|css|json|jpg|svg|woff|txt)$/.test(file)) continue;
+    if (file === 'index.html' || file === 'welcome.js' || file === 'day-preview.js' || !/\.(js|css|json|jpg|svg|woff|txt)$/.test(file)) continue;
     cpSync(join(root, 'Web', file), join(dir, file));
   }
   const config = JSON.stringify({ appStore: APP_STORE_URL });

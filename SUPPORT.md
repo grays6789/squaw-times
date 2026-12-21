@@ -13,7 +13,9 @@
 
 Once recording starts, you can lock your phone. Use **Pause** for a break. At the end of the day choose **End day → End and save**. If the app recovers a paused recording, resume it before skiing again.
 
-To review a track without starting GPS, choose **My day → Import GPX** and open a timed recording from Palisades or Alpine. Imported tracks stay on your device and never contribute to live waits.
+Choose **My day → Try sample** to replay seven rides and descents. The preview stays out of saved days, lift reports and traffic. Tap **My day** to exit.
+
+To review your own track without starting GPS, choose **My day → Import GPX** and open a timed recording from Palisades or Alpine. Imported tracks stay on your device and never contribute to live waits.
 
 ## Lift waits
 

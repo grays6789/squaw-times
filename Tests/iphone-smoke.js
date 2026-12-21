@@ -85,6 +85,10 @@
       throw new Error('Check Lifts header continuity and mountain tab layout');
     }
     steps.push('Lifts and live Swift bridge');
+    await click('#source');
+    await until('Today and past traffic dates',()=>find('#pop[open] #pickDate')&&find('#pop '+action('live')));
+    if(/sample|simulated/i.test(find('#pop').textContent))throw Error('The day picker must use real dates only');
+    await click('#pop '+action('dismiss'));
 
     for (const section of ['upper', 'lower']) {
       const label = section + ' mountain';
@@ -125,6 +129,17 @@
     if (find(action('sampleTrack')) || find(action('sample')) || find(action('alertDemo'))) {
       throw new Error('Production UI exposed a demo control');
     }
+    const priorDay=state.day;
+    await click(action('tryDay'));
+    await until('sample replay',()=>title()==='Sample day'&&document.querySelectorAll('.lapRail button').length===14);
+    await click('.lapRail '+action('run:1'));
+    if(!state.track?.preview || find(action('export')) || find(action('myTraffic')) || find(action('deleteDay')))
+      throw Error('Preview should be read-only');
+    await tab('lifts');
+    if(state.track || state.day!==priorDay || read('days',[]).length || Object.keys(read('passLog',{})).length)
+      throw Error('Preview affected saved days or traffic');
+    await tab('day');
+    steps.push('My Day sample stays out of the date picker and saved days');
     await importTrack(SkiEngine.toGPX(samplePoints(mountain)));
     await until('seven imported runs', () => title() === 'My day' &&
       find('#info .stats.trip > div:nth-child(3) b')?.textContent.trim() === '7', 12000);

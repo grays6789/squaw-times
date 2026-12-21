@@ -31,7 +31,7 @@ vm.createContext(ctx);
 const fire = (name, detail) => listeners['squaw-' + name]({detail});
 const run = source => vm.runInContext(source, ctx);
 run(script);
-run(fs.readFileSync(path.join(__dirname,'fixtures/track.js'),'utf8'));
+run(fs.readFileSync(path.join(__dirname,'../Web/day-preview.js'),'utf8'));
 for (const file of ['data', 'engine', 'board', 'activity', 'beta', 'record', 'day']) {
   run(fs.readFileSync(path.join(web, file + '.js'), 'utf8'));
 }
