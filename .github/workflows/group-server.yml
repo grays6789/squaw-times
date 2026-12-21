@@ -9,6 +9,8 @@ on:
       - Server/migrations/**
       - Server/worker.mjs
       - Server/activity.mjs
+      - Server/attest.mjs
+      - Server/join.mjs
       - Server/board.mjs
       - Server/ice.mjs
       - Server/ids.mjs
@@ -39,7 +41,9 @@ jobs:
           node-version: '24'
           package-manager-cache: false
       - name: Check group server
-        run: node Server/test.mjs
+        run: |
+          node Server/test.mjs
+          node Server/join-test.mjs
       - name: Install Wrangler
         run: |
           set -euo pipefail
@@ -84,9 +88,18 @@ jobs:
           set -euo pipefail
           "$WRANGLER" d1 migrations apply "$DB_NAME" --remote --config Server/wrangler.deploy.json
       - name: Deploy the Worker
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: |
           set -euo pipefail
-          "$WRANGLER" deploy --config Server/wrangler.deploy.json | tee "$RUNNER_TEMP/deploy.log"
+          # Lets genuine copies of the app join on their own (Apple App Attest).
+          app_id=""
+          if [[ "$APPLE_TEAM_ID" =~ ^[A-Z0-9]{10}$ ]]; then
+            app_id="$APPLE_TEAM_ID.design.tigertail.kttimes"
+          else
+            echo "::warning::APPLE_TEAM_ID is missing, so automatic sign-up stays off"
+          fi
+          "$WRANGLER" deploy --config Server/wrangler.deploy.json --var "APP_ATTEST_APP_ID:$app_id" | tee "$RUNNER_TEMP/deploy.log"
           url="$(grep -oE 'https://[a-z0-9.-]+\.workers\.dev' "$RUNNER_TEMP/deploy.log" | head -n1 || true)"
           echo "WORKER_URL=$url" >> "$GITHUB_ENV"
       - name: Share the Icecoast key for lift alerts
@@ -106,6 +119,8 @@ jobs:
             code="$(curl -sS -o "$RUNNER_TEMP/waits.json" -w '%{http_code}' "$WORKER_URL/api/waits" || true)"
             if [[ "$code" == "200" ]]; then
               node -e 'const b=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));if(!b.date)throw Error("No date in /api/waits");console.log("Public waits OK for",b.date)' "$RUNNER_TEMP/waits.json"
+              join="$(curl -sS -o /dev/null -w '%{http_code}' "$WORKER_URL/api/join" || true)"
+              if [[ "$join" == "200" ]]; then echo "Automatic sign-up is on"; else echo "::warning::/api/join returned HTTP $join, so automatic sign-up is off"; fi
               exit 0
             fi
             echo "Attempt $attempt returned HTTP $code"; sleep 10

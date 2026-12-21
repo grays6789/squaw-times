@@ -28,6 +28,8 @@ Group results require at least three qualifying participant codes. A community s
 
 The iPhone group service uses HTTPS and is designed for Cloudflare Workers and D1. Only connect to a server you trust. Its operator manages invitations and can access the summaries it receives. Your invitation is saved in the iPhone Keychain. The server uses a daily code derived from that invitation to prevent duplicate votes. A group organizer may know which invitation belongs to you.
 
+On first launch the iPhone app joins the KT Times community board without an invitation. It uses Apple’s App Attest service to prove to the server that it is the genuine app on a real iPhone. The server receives a key identifier and Apple’s attestation for this app, which contain no name, account, location or device identifier, and returns a random token that is saved in the Keychain. The server keeps only a hash of that token. To limit repeated sign-ups it counts attempts per network for the day, using a hash of your IP address that it deletes the next day. Joining shares nothing else. Your waits and passes are only sent if you turn on sharing. You can leave the community board in **Lifts → Community waits**.
+
 ## Website and services
 
 - **kttimes.app** is hosted on Cloudflare. The public lift list and map don’t record ski days. If you ask the browser to find you on the map, it can request your current location for that view. The web edition stores preferences, favorites and cached lift information in your browser. The site uses no advertising or analytics cookies.

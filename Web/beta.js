@@ -154,10 +154,48 @@ function betaKey(host,token){
   try{if(token)nativeApp.saveBoardToken(host,token);else nativeApp.openBoardToken(host)}catch{fail()}
  });
 }
+// Ask the iPhone to join the public board on its own. The native side proves
+// the app is genuine with Apple App Attest and keeps the token in the Keychain.
+function betaJoin(host){
+ return new Promise((resolve,reject)=>{
+  const cleanup=()=>{clearTimeout(timerId);window.removeEventListener('squaw-join',receive)};
+  const receive=e=>{
+   if(e.detail?.host!==host)return;
+   cleanup();
+   if(betaToken(e.detail.token))resolve(e.detail.token);else reject(new Error(e.detail?.error||'unavailable'));
+  };
+  const timerId=setTimeout(()=>{cleanup();reject(new Error('unavailable'))},30000);
+  window.addEventListener('squaw-join',receive);
+  try{nativeApp.joinCommunity(host)}catch{cleanup();reject(new Error('unsupported'))}
+ });
+}
+async function joinCommunity(manual=false){
+ const host=betaHost(publicWaitHost);
+ if(!nativeApp?.joinCommunity||!host||beta.busy||beta.token)return;
+ if(!manual&&(read('autoJoin','on')==='off'||guestHost()!==host))return;
+ const ticket=++beta.revision;
+ beta.busy=true;
+ if(manual&&dialogName==='group')groupModal();
+ try{
+  const token=await betaJoin(host);
+  if(ticket!==beta.revision)return;
+  if(!write('betaHost',host))throw new Error('unavailable');
+  write('autoJoin','on');
+  beta.host=host;beta.token=token;offline=false;
+  source(state.day);render();
+  if(manual)toast('Joined. Your recordings stay private unless you share them.');
+ }catch(e){
+  if(ticket!==beta.revision)return;
+  if(e.message==='unsupported')write('autoJoin','off');
+  if(manual)toast(e.message==='unsupported'?'This iPhone can’t join automatically. Use an invitation instead.':'Could not join right now. Try again later.');
+ }finally{
+  if(ticket===beta.revision){beta.busy=false;if(dialogName==='group')groupModal()}
+ }
+}
 async function initGroup(){
  if(!nativeApp||beta.busy||beta.token)return;
  const host=betaHost(read('betaHost',''));
- if(!host)return;
+ if(!host)return joinCommunity();
  const ticket=++beta.revision;
  beta.host=host;beta.busy=true;
  try{
@@ -178,7 +216,7 @@ function groupModal(){
  if(!nativeApp)return;
  if(beta.busy)return popup('group','Ski group','<p role="status">Checking group access…</p>');
  if(beta.token){
-  return popup('group','Your ski group',`
+  return popup('group',beta.host===betaHost(publicWaitHost)?'Community board':'Your ski group',`
   <div class="notice" style="overflow-wrap:anywhere">${esc(beta.host)}</div>
   <p>Visit Today for group reports. Sharing is optional. Your GPS track stays on the phone.</p>
   ${btn('live','View today’s board','calendar-days','dark wide')}
@@ -191,7 +229,10 @@ function groupModal(){
   <p>Enter a trusted group server to see waits. Viewing needs no invitation, location permission or sharing.</p>
   <label class="field">Group server<input id="betaHost" type="url" inputmode="url" autocomplete="off" ${field} value="${esc(beta.host||guestHost())}" placeholder="group.account.workers.dev" maxlength="200"></label>
   ${btn('guestGroup','View waits only','eye','dark wide')}
-  <h3>Optional contributions</h3>
+  ${nativeApp.joinCommunity&&betaHost(publicWaitHost)?`<h3>Share your own waits</h3>
+  <p>Join the KT Times community board. No invitation needed. Nothing is shared until you turn on sharing for a recording.</p>
+  ${btn('joinCommunity','Join community board','signal','secondary wide')}`:''}
+  <h3>Private group</h3>
   <label class="field">Personal token<input id="betaToken" type="password" autocomplete="off" ${field} placeholder="64-character invitation" maxlength="128"></label>
   <p id="betaFeedback" role="status" aria-live="polite"></p>
   ${btn('pairGroup','Connect group','lock-keyhole','secondary wide')}
@@ -249,6 +290,7 @@ function disconnectGroup(){
  beta.revision++;beta.busy=false;betaStopSharing();
  beta.host='';beta.token='';offline=true;
  write('betaHost','');write('guestHost',publicWaitHost);
+ if(host&&host===betaHost(publicWaitHost))write('autoJoin','off');
  if(host)nativeApp.removeBoardToken(host);
  hideModal();source();render();toast('Disconnected. You’re viewing this phone’s passes.');
 }

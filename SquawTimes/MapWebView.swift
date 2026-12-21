@@ -165,6 +165,7 @@ struct MapWebView: UIViewRepresentable {
             saveBoardToken: (host, token) => send('saveBoardToken', {host, token}),
             openBoardToken: host => send('openBoardToken', {host}),
             removeBoardToken: host => send('removeBoardToken', {host}),
+            joinCommunity: host => send('joinCommunity', {host}),
             setQueueSharing: (host, enabled) => send('setQueueSharing', {host, enabled}),
             getLiftAlerts: host => send('getLiftAlerts', {host}),
             setLiftAlerts: (host, enabled) => send('setLiftAlerts', {host, enabled}),
@@ -206,6 +207,16 @@ struct MapWebView: UIViewRepresentable {
                 }
                 else if action == "getLiftAlerts" { LiftAlerts.shared.status(host) }
                 else if let enabled = body["enabled"] as? Bool { LiftAlerts.shared.set(host, enabled: enabled) }
+            case "joinCommunity":
+                let host = body["host"] as? String ?? ""
+                Task { @MainActor [weak self] in
+                    let result = await CommunityJoin.join(host)
+                    guard let self, self.isLocalMap(self.web?.url) else { return }
+                    switch result {
+                    case .success(let token): self.emit("squaw-join", detail: ["host": host, "token": token, "error": ""])
+                    case .failure(let reason): self.emit("squaw-join", detail: ["host": host, "token": "", "error": reason.rawValue])
+                    }
+                }
             case "saveBoardToken", "openBoardToken":
                 let host = body["host"] as? String ?? ""
                 let token = body["token"] as? String ?? ""
@@ -316,7 +327,7 @@ struct MapWebView: UIViewRepresentable {
         func imported(name: String, text: String) { emit("squaw-gpx", detail: ["name": name, "text": text]) }
 
         private func emit(_ name: String, detail: [String: Any]) {
-            guard ready || name == "squaw-lifts" || name == "squaw-token" || name == "squaw-alerts", let web else { return }
+            guard ready || name == "squaw-lifts" || name == "squaw-token" || name == "squaw-join" || name == "squaw-alerts", let web else { return }
             web.callAsyncJavaScript(
                 "window.dispatchEvent(new CustomEvent(eventName, {detail}));",
                 arguments: ["eventName": name, "detail": detail], in: nil, in: .page, completionHandler: nil
