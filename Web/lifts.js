@@ -12,7 +12,6 @@ const sourceName=v=>v?.predicted?'Joining now':v?.forecast?estimateLabel:measure
 const freshReport=rows=>rows.map(x=>x.r).filter(Boolean).sort((a,b)=>b.time-a.time)[0];
 // Icecoast's reported opening time wins over the typical hours guide.
 const reportedHours=r=>r?.opens==null?'':TahoeHours.time(r.opens,false)+(r.closes!=null?'–'+TahoeHours.time(r.closes,false):'');
-const waitingToOpen=(r,clock)=>!!r&&!canRide(r)&&(r.status==='scheduled'||r.status==='delayed'||r.status==='closed'&&r.opens!=null&&r.opens>clock.minute);
 function morningPlan(rows,clock){
  if(state.day!==today()||['open','hold'].includes(state.sort))return '';
  const due=rows.filter(x=>waitingToOpen(x.r,clock));

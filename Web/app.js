@@ -11,8 +11,9 @@ function refreshInfo(reset=false){
  $('#rail footer').innerHTML=`${btn('about','Map info','info','bare')}${btn('privacy','Privacy','lock-keyhole','bare')}`;
  $('.regions').innerHTML=['Palisades','Alpine'].map(n=>btn('side:'+n,n,'',state.side===n?'active':'')).join('');
  const mapping=state.tab==='map', focusLift=mapping&&isLift(state.sel);
- const noOpen=state.mapMode==='open'&&!getVisible().some(x=>canRide(reportFor(x.id)));
- const viewName={open:'Open lifts',lifts:'All lifts',runs:'Runs',all:'Lifts & runs'}[state.mapMode];
+ const anyOpen=getVisible().some(x=>canRide(reportFor(x.id))),anyDue=getVisible().some(x=>waitingToOpen(reportFor(x.id)));
+ const noOpen=state.mapMode==='open'&&!anyOpen&&!anyDue;
+ const viewName={open:anyOpen?'Open lifts':'Scheduled today',lifts:'All lifts',runs:'Runs',all:'Lifts & runs'}[state.mapMode];
  $('.mapModes').innerHTML=mapping&&!state.open?
    btn('layers',noOpen?'No open lifts reported':viewName,'layers','viewMode')+
    (noOpen?btn('mapMode:lifts','Show all','','dark'):btn('tab:lifts','List','list','dark')):'';

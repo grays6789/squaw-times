@@ -642,3 +642,14 @@ test('Morning lifts scheduled by Icecoast appear with their opening times',()=>{
  receive(app(bag,morning),{icecoast:[row('KT-22 Express','scheduled',{opens:540})]});
  assert.equal(app(bag,morning)("restoreOperations();reportFor('l-kt-22').opens"),540);
 });
+test('Lifts waiting to open are labeled for the map',()=>{
+ const morning=Date.parse('2027-01-12T15:30:00Z');
+ const run=app({},morning);
+ const row=(name,status,extra={})=>({side:'Palisades',name,status,observedAt:morning,...extra});
+ receive(run,{icecoast:[row('KT-22 Express','scheduled',{opens:540}),row('Siberia','delayed'),row('Headwall','scheduled'),row('Red Dog','closed',{opens:420}),row('Big Blue','open')]});
+ assert.equal(run("opensLabel(reportFor('l-kt-22'))"),'Opens 9:00 AM');
+ assert.equal(run("opensLabel(reportFor('l-siberia-express'))"),'Delayed');
+ assert.equal(run("opensLabel(reportFor('l-headwall-express'))"),'Scheduled');
+ assert.equal(run("waitingToOpen(reportFor('l-red-dog-express'))"),false);
+ assert.equal(run("waitingToOpen(reportFor('l-big-blue-express'))"),false);
+});

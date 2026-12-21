@@ -95,7 +95,8 @@ const atlas=(()=>{
  function tint(id){let n=atTime(id);if(!n)return '#8a9cad';let mul=state.hour<0?1:.28;return colors[[60,125,220,360,550,Infinity].findIndex(a=>a*mul>n)]}
  const sPts=f=>f.path.map(pt=>xy(...pt));
  const onlyOpen=()=>state.tab==='map'&&state.mapMode==='open';
- const showLift=l=>focused()?state.sel===l.id:state.tab!=='map'||l.side===state.side&&(!onlyOpen()||canRide(reportFor(l.id)))&&(onlyOpen()||l.type!=='magic_carpet'||z>=.32);
+ // Before opening, the Open lifts view also shows the lifts scheduled to run today.
+ const showLift=l=>focused()?state.sel===l.id:state.tab!=='map'||l.side===state.side&&(!onlyOpen()||canRide(reportFor(l.id))||waitingToOpen(reportFor(l.id)))&&(onlyOpen()||l.type!=='magic_carpet'||z>=.32);
  function visible(f){
    if(!state.layers.trails&&state.tab!=='traffic'||state.layers[f.level]===false)return false;
    if(state.tab!=='map')return true;
@@ -138,8 +139,8 @@ const atlas=(()=>{
  }
  function liftPin(l){
    const active=state.sel===l.id,t=reports(l.id),name=liftName(l).replace('Gold Coast Funitel','Funitel').replace(' Express','').replace('Base to Base · Palisades','B2B · Palisades').replace('Base to Base · Alpine','B2B · Alpine');
-   const status=reportFor(l.id);
-   const label=status?.status==='partial'?'Mid only':isUnavailable(status)?statusWords[status.status]:queueWarning(l.id)?'Delay?':t?.minutes!=null?waitNumber(t)+'m':t?.band?.split(' ')[0]||(status?.status==='open'?'Open':'');
+   const status=reportFor(l.id),due=waitingToOpen(status);
+   const label=status?.status==='partial'?'Mid only':due?(status.opens!=null&&status.status!=='delayed'?'Opens '+TahoeHours.time(status.opens,false):opensLabel(status)):isUnavailable(status)?statusWords[status.status]:queueWarning(l.id)?'Delay?':t?.minutes!=null?waitNumber(t)+'m':t?.band?.split(' ')[0]||(status?.status==='open'?'Open':'');
    const pts=sPts(l);const size=13;
    let font=`700 ${size}px Body`;g.font=font;
    let tw=Math.ceil(g.measureText(name).width)+17, a=label?tw+Math.ceil(g.measureText(label).width)+11:tw,b=32;
@@ -149,9 +150,9 @@ const atlas=(()=>{
     if(!can(x,y,a+7,b+8))continue;
     marks.push([x,y,a,b,l.id]);g.save();g.shadowColor='#142c4e40';g.shadowBlur=6;g.shadowOffsetY=2;
     round(x-a/2,y-b/2,a,b,10,'#fff');g.restore();
-    let hue=status?.status==='hold'||status?.status==='delayed'?'#855200':status?.status==='open'&&t?.minutes==null?'#00623e':t?.minutes==null?'#42556b':t.minutes<10?'#8f4200':'#a11d10',mx=x-a/2+tw;text(name,x-a/2+tw/2,y+.5,font,'#152233');
+    let hue=due&&status.status!=='delayed'?'#20568a':status?.status==='hold'||status?.status==='delayed'?'#855200':status?.status==='open'&&t?.minutes==null?'#00623e':t?.minutes==null?'#42556b':t.minutes<10?'#8f4200':'#a11d10',mx=x-a/2+tw;text(name,x-a/2+tw/2,y+.5,font,'#152233');
     if(!label)break;
-    round(mx-1,y-b/2+3,a-tw-2,b-6,7,['hold','delayed'].includes(status?.status)?'#ffe9b2':t?.minutes==null&&status?.status!=='open'?'#e9edf0':t?.minutes==null?'#e7edf0':t.minutes<5?'#fff0d6':t.minutes<10?'#ffe0c0':'#ffdfd7');
+    round(mx-1,y-b/2+3,a-tw-2,b-6,7,due&&status.status!=='delayed'?'#e1edf8':['hold','delayed'].includes(status?.status)?'#ffe9b2':t?.minutes==null&&status?.status!=='open'?'#e9edf0':t?.minutes==null?'#e7edf0':t.minutes<5?'#fff0d6':t.minutes<10?'#ffe0c0':'#ffdfd7');
     text(label,mx+(a-tw)/2-2,y+.5,font,hue);break;
    }
  }
@@ -283,7 +284,7 @@ const atlas=(()=>{
 
     const operating=traffic||replay?null:reportFor(l.id);
     const map=state.tab==='map',restricted=isUnavailable(operating)||operating?.status==='partial';
-    const shade=map?waitColor(reports(l.id)):'#243e51';
+    const shade=map&&waitingToOpen(operating)&&operating.status!=='delayed'?'#3a77b3':map?waitColor(reports(l.id)):'#243e51';
     const width=on?4.6:map?3.1:1.7;
     stroke(pts,'#fff',width+3,[],.93);stroke(pts,shade,width,restricted?[5,5]:[],traffic?.55:1);
     const n=map&&!on?0:Math.floor((l.lengthM||0)*z/54);for(let j=1;j<n;j++){let [x,y]=at(pts,j/n);if(x<0||x>w||y<0||y>h)continue;
@@ -297,7 +298,7 @@ const atlas=(()=>{
     if(singleTrail()||traffic&&selected?.level&&!state.cellMode)stationPins(selected,()=>selected.path);
     if(!traffic&&!replay&&drawLifts()){
      if(selected?.id.startsWith('l-'))liftPin(selected);
-     const order=liftByTraffic.filter(showLift).map(l=>({l,rank:liftOrder[reportFor(l.id)?.status]??5})).sort((a,b)=>a.rank-b.rank);
+     const order=liftByTraffic.filter(showLift).map(l=>({l,rank:waitingToOpen(reportFor(l.id))?1.5:liftOrder[reportFor(l.id)?.status]??5})).sort((a,b)=>a.rank-b.rank);
      for(let {l,rank} of order){if(l!==selected&&(rank<2||priority(l)<(z<.155?12:z<.24?20:29)||z>.35||l.lengthM>1050)&&!(l.type==='magic_carpet'&&z<.6&&!onlyOpen()))liftPin(l)}
     }
     if(!replay&&state.tab!=='map'&&(!small()||z>.23))for(let [x,y,t] of zones){let [u,v]=xy(x,y);if(can(u,v,t.length*8.7+8,23)){

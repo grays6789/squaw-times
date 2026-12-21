@@ -8,6 +8,9 @@ let remote={},resortPending=false,resortStarted=0,receivedAt=0,ownRides={};
 let resortFailed=false,operationsWake=null,calendarDay=today();
 const opsKey='ops-cache-v6';
 const canRide=r=>r?.status==='open'||r?.status==='partial';
+// Scheduled, delayed, or closed with an Icecoast opening time still ahead today.
+const waitingToOpen=(r,clock=TahoeHours.windowAt())=>!!r&&!canRide(r)&&(r.status==='scheduled'||r.status==='delayed'||r.status==='closed'&&r.opens!=null&&r.opens>clock.minute);
+const opensLabel=r=>r.status==='delayed'?'Delayed':r.opens!=null?'Opens '+TahoeHours.time(r.opens):'Scheduled';
 const stampMs=s=>{let v=Number(s)||Date.parse(s);return v<1e11?v*1000:v};
 // Icecoast's reported day window, in minutes after midnight Pacific.
 const minuteOfDay=v=>Number.isSafeInteger(v)&&v>=0&&v<1440;
