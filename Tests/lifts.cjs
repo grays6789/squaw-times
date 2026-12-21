@@ -413,12 +413,13 @@ test('estimate provenance and the wait labels are independent of branding',()=>{
  const run=reviewApp();
  assert.equal(run("sourceName({})"),'Live Wait Time');
 
- assert.equal(run("sourceName({forecast:true})"),'Snowlist Forecast');
+ assert.equal(run("sourceName({forecast:true})"),'Palisades estimate');
 
+ assert.match(run("state.sample=true;liftList()"),/Palisades estimate/);
  assert.equal(run("typeof compare"),'undefined');
  run("state.sample=true;state.fromList=true");
  const html=run("liftInfo(feat['l-kt-22'])");
- assert.match(html,/Live Wait Time/);assert.match(html,/Snowlist Forecast/);
+ assert.match(html,/Live Wait Time/);assert.match(html,/Palisades estimate/);
  assert.doesNotMatch(html,/Compare lifts/);
 });
 test('five recent restarts give one tentative alert and a new open report confirms it',()=>{

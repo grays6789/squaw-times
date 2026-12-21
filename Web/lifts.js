@@ -7,7 +7,8 @@ const sourceLinks=o=>o==='Icecoast'?iceLink():'';
 const measuredName=x=>x?.own?'My wait':'Live Wait Time';
 const labelAgo=n=>n?`${n}m ago`:'Just now';
 const statusHtml=r=>r?`<span class="status ${r.status}">${esc(statusWords[r.status])}</span>`:'';
-const sourceName=v=>v?.forecast?'Snowlist Forecast':measuredName(v);
+const estimateLabel='Palisades estimate';
+const sourceName=v=>v?.forecast?estimateLabel:measuredName(v);
 const freshReport=rows=>rows.map(x=>x.r).filter(x=>x&&x.origin!=='Sample').sort((a,b)=>b.time-a.time)[0];
 const liftOrder={open:0,partial:0,wind:1,hold:1,delayed:2,scheduled:3,closed:4,unknown:5};
 function liftList(){
@@ -60,7 +61,7 @@ function liftList(){
     ${!sample&&!archived?iconBtn('refresh','refresh-cw','Refresh lift status',resortPending?'loading':''):''}
   </div>
   <div class="rows grouped">${subs||`<div class="empty">${ico(state.sort==='saved'?'star':'chair',28)}<strong>${noItems}</strong><p>${state.sort==='saved'?'Tap a star to add a favorite.':'Check the mountain report for current access.'}</p>${btn('sort:popular','All lifts')}</div>`}</div>
-  <div class="feedFoot">${sources.length?'Lift status via '+sources.join(' · '):''}${forecast?`<div>Forecasts by ${snowLink()} · ${weatherCredit()}</div>`:''}</div>
+  <div class="feedFoot">${sources.length?'Lift status via '+sources.join(' · '):''}${forecast?`<div>Estimates by ${snowLink()} · ${weatherCredit()}</div>`:''}</div>
   <div class="homeEnd">${sample?btn('live','Back to today','calendar-days','bare'):btn('sources','Data sources','info','bare')}${officialLink()}${nativeApp?btn('group',offline?'Community waits':'My group','key-round','bare'):''}${btn('privacy','Privacy','lock-keyhole','bare')}</div></div>`
 }
 function weatherCredit(){
@@ -96,12 +97,12 @@ function liftInfo(r){
  ${off?'<div class="reportNote">'+(b.status==='wind'?'The resort reports windy conditions. Public access is unconfirmed.':'No wait estimate for this status.')+'</div>':`<div class="waitBoard">
 
    <div class="${a?'myMain':''}"><strong>${title}</strong><b style="color:${waitHue(a?.minutes)}">${a?waitText(a):'—'}</b><small>${message}</small></div>
-   <div><strong>Snowlist Forecast</strong><b>${forecast?esc(waitText(forecast)):'—'}</b><small>${demo?'Simulated':forecast?snowLink()+' · '+timeStr(forecast.time):'No estimate'}</small></div>
+   <div><strong>${estimateLabel}</strong><b>${forecast?esc(waitText(forecast)):'—'}</b><small>${demo?'Simulated':forecast?snowLink()+' · '+timeStr(forecast.time):'No estimate'}</small></div>
  </div>`}
  ${demo?'<div class="demonote">Sample day · All values are simulated</div>':''}
  ${nearby}
 
- <p class="note">${b?.time?sourceLinks(b.origin)+' · '+timeStr(b.time)+' PT. ':''}${providerNames[id]?'Carpet location is approximate. ':''}Confirm access with the resort.${forecast&&!demo?'<br>Forecast by '+snowLink()+' · '+weatherCredit():''}</p>
+ <p class="note">${b?.time?sourceLinks(b.origin)+' · '+timeStr(b.time)+' PT. ':''}${providerNames[id]?'Carpet location is approximate. ':''}Confirm access with the resort.${forecast&&!demo?'<br>Estimate by '+snowLink()+' · '+weatherCredit():''}</p>
  ${officialLink()}${btn('sources','How waits work','info','bare')}</div>`
 }
 function dataSources(){
@@ -111,7 +112,7 @@ function dataSources(){
  <p>While Today is active, we check every five minutes from ${TahoeHours.time(clock.open-180)} to ${TahoeHours.time(clock.close)} PT during winter, starting three hours before the first scheduled public lift. The app checks again when you return.</p>
  <p>${last?'Last check at '+last+'. ':''}Lift status comes from ${iceLink()}. Reports expire after 15 minutes. A missing report means the status is unknown.</p>
  ${btn('alerts','Lift alerts','bell','secondary wide')}
- <h3>Forecasts</h3><p>${snowLink()} models line lengths. Forecasts appear only for lifts reported open. We round forecasts to the nearest five minutes. Estimates that round to zero appear as &lt;5 min. Live waits keep their one-minute precision. ${weatherCredit()}.</p>
+ <h3>${estimateLabel}</h3><p>${snowLink()} models these waits for Palisades Tahoe, including Alpine. The resort doesn’t supply these times. We show them only for lifts reported open and round them to the nearest five minutes. Estimates that round to zero appear as &lt;5 min. Live waits keep their one-minute precision. ${weatherCredit()}.</p>
  <h3>Live Wait Time</h3><p>We show the median of completed waits from at least three different skiers in 15 minutes. At least one must be from the last five minutes. Waits are detected automatically while you record your ski day. Each skier’s latest verified wait counts once per lift. Your wait may vary depending on which line you join.</p>
  <p>Viewing waits does not require GPS. Three people reporting from the line can show how long they’ve waited so far. If that median exceeds recent completed waits by at least three minutes, we flag a possible increase. We flag a possible stop when at least three skiers and two thirds of reporters stop for a minute after making progress. Neither warning confirms a closure.</p>
  <p>If you stop to meet friends before joining a line, GPS can’t always tell when you joined. We exclude waits with a stationary start of 30 seconds or more. Stops after you’re moving in line still count.</p>
