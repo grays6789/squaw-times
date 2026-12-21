@@ -25,6 +25,7 @@ migrate("0006_snowy.sql");
 migrate("0007_passes.sql");
 migrate("0008_queue.sql");
 migrate("0009_resume.sql");
+migrate("0010_installs.sql");
 assert.deepEqual(existingCache(),beforeUpgrade);
 sql.exec("DELETE FROM ski_status_feed");
 const env={BETA_TOKENS:JSON.stringify(tokens), DB:{

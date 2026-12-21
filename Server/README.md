@@ -21,6 +21,10 @@ To deploy by hand instead:
 
 To revoke a token, remove it from the array in the password manager, then put the updated array into the same Worker secret. For a replacement, use a fresh token. If possible, let the tester erase today's contribution first. Old tokens cannot access the service after revocation. To pause all access, remove the Worker secret.
 
+## Automatic sign-up
+
+Anyone with the genuine KT Times app on a real iPhone can contribute without an invitation. On first launch the app calls `GET /api/join` for a one-time challenge, makes an App Attest key, has Apple attest it with the SHA-256 of the challenge, and posts `{challenge, keyId, attestation}` to `POST /api/join`. `attest.mjs` checks the certificate chain against Apple's App Attestation root, the nonce, the key ID, the app ID (`APP_ATTEST_APP_ID`, set by the deploy workflow from the `APPLE_TEAM_ID` secret), the counter and the App Attest environment. The Worker then returns a random install token and stores only its hash in `ski_installs`. That token works on `/api/board` exactly like an invitation. Lift alerts stay invitation-only because push delivery is sized for a small group. Each network gets 10 sign-up attempts a day. Without `APP_ATTEST_APP_ID` the endpoint returns 503 and the app stays view-only. Run `node Server/join-test.mjs` to check Apple's published sample attestation and the routes.
+
 ## Public viewing
 
 With `PUBLIC_WAITS` set to the string `true`, `GET /api/waits` returns only today's aggregate waits and provisional queue signals. Supply no credentials or query parameters. The response omits uphill events. Traffic maps are empty and the endpoint never reads traffic tables. Check it over HTTPS after deployment, then set `publicWaitHost` in Web/beta.js to the bare Worker hostname before distribution. The viewer automatically fetches today's board on launch. In an unconfigured test build use **Lifts → Community waits → View waits only**. A preset host must never contain a secret.

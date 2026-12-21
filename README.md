@@ -84,7 +84,9 @@ bash ci_scripts/ci_pre_xcodebuild.sh
 node --test Tests/tracking.cjs Tests/lifts.cjs Tests/wait-audit.cjs Tests/locked.cjs
 node Tests/bridge.cjs
 node Tests/pairing.cjs
+node Tests/community-join.cjs
 node Server/test.mjs
+node Server/join-test.mjs
 ```
 
 The GitHub workflow also installs a disposable simulator copy and tests navigation, both lift sections, the recorder bridge, zoom, replay and hourly traffic. The QA script is outside the distributed app.
