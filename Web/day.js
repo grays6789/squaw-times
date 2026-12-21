@@ -30,6 +30,20 @@ function dayPlayback(q){
  const segment=q.segments.find(s=>s.startIndex<=state.cursor&&s.endIndex>=state.cursor);
  return ({lift:'On lift',ski:'Skiing',wait:'In line',rest:'Stopped'})[segment?.type]||''
 }
+// GPS fixes arrive in batches, so count wall time since the last fix while recording.
+function liveSeconds(q){
+ const last=q?.points?.at(-1)?.t;
+ const extra=isTracking()&&mode!=='paused'&&Number.isFinite(last)?Math.max(0,(Date.now()-last)/1000):0;
+ return Math.max(0,(q?.elapsedSec||0)+extra)
+}
+let liveClockTimer=null;
+function startLiveClock(){
+ if(liveClockTimer||typeof setInterval!=='function')return;
+ liveClockTimer=setInterval(()=>{
+  const el=document.getElementById('liveClock');
+  if(el&&state.track&&isTracking())el.textContent=dur(liveSeconds(state.track))
+ },1000)
+}
 function dayInfo(){
  const q=state.track, live=isTracking(), paused=mode==='paused',
   saved=read('days',[]).filter(d=>!q||d.id!==sessionKey),
@@ -47,7 +61,6 @@ function dayInfo(){
   html=head('My day','Private ski log')+'<div class="pad">';
   if(geoError)html+='<p class="notice">'+esc(geoError)+'</p>';
   html+=start()+buttons(btn('import','Import GPX','upload'),btn('tryDay','Try sample','play'));
-  if(nativeApp)html+=btn('native','GPS controls &amp; archive','watch','secondary wide');
   if(!saved.length)html+='<p class="note">Track runs, speed, vertical and time in lift lines. Your route stays on this device.</p>';
  }else{
   const points=q.points,focus=state.focus,rides=riddenLifts(q),items=daySegments(q),
@@ -60,7 +73,8 @@ function dayInfo(){
    waitFor=r=>q.waits.find(w=>w.liftId===r.liftId&&w.end===r.start),
    waitTextFor=r=>{const w=waitFor(r);return w?.verified&&w.accepted&&!w.unclearEntry&&!w.partial?(w.seconds?duration(w.seconds):'Walk-on'):'—'},
    name=ride?ride.name:run?position:live?(paused?'Paused':'Recording'):q.preview?'Sample day':'My day',
-   subtitle=live?(paused?'Tracking paused':!points.length?'Waiting for GPS…':({ski:'Skiing',rest:'Stopped',lift:'On lift',wait:'In line'})[q.state])+' · '+dur(q.elapsedSec)
+   liveState=paused?'Tracking paused':!points.length?'Waiting for GPS…':({ski:'Skiing',rest:'Stopped',lift:'On lift',wait:'In line'})[q.state],
+   subtitle=live?liveState+' · '+dur(liveSeconds(q))
     :q.preview?(run?'Sample · '+(ride?position:run.name)+' · '+timeStr(run.start):'Preview only · Not saved or shared')
     :run?((ride?position:run.name)+' · '+timeStr(run.start)):((q.start!=null?dateAt(q.start):'')+' · '+(sessionName==='Imported GPX'?'Imported GPX':'Private')),
    modes=`<div class="dayModes" role="group" aria-label="Review timeline">
@@ -75,7 +89,8 @@ function dayInfo(){
     const chip=both?ico(isRide?'chair':'route',16)+(isRide?'Lift ':'Run ')+n:lifts?n+' · '+esc(s.name):n;
     return `<button data-act="run:${i}" class="${isRide?'up':'down'}" aria-label="${esc(label)}" aria-pressed="${focused===i}">${chip}</button>`
   }).join('');
-  html=live?head(name,subtitle):`<div class="railhead dayHead">
+  if(live)startLiveClock();
+ html=live?`<div class="railhead"><h1>${esc(name)}</h1><div class="subline">${esc(liveState)} · <span id="liveClock">${dur(liveSeconds(q))}</span></div></div>`:`<div class="railhead dayHead">
     <div class="spread"><h1>${esc(name)}</h1>${btn('closeLog','My day','chevron-left','homeDay')}</div>
     <div class="subline">${esc(subtitle)}</div>
     ${modes}

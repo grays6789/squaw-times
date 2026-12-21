@@ -63,7 +63,7 @@ function liftList(){
   ${webEdition?`<div class="appBanner"><span><strong>Time your own waits and record your day</strong><small>Those are in the KT Times iPhone app.</small></span>${appStoreLink('dark appstore',appStoreURL?'App Store':'Coming soon')}</div>`:''}
   <div class="rows grouped">${subs||`<div class="empty">${ico(state.sort==='saved'?'star':'chair',28)}<strong>${noItems}</strong><p>${state.sort==='saved'?'Tap a star to add a favorite.':'Check the mountain report for current access.'}</p>${btn('sort:popular','All lifts')}</div>`}</div>
   <div class="feedFoot">${sources.length?'Lift status via '+sources.join(' · '):''}${forecast?`<div>Estimates by ${snowLink()} · ${weatherCredit()}</div>`:''}</div>
-  <div class="homeEnd">${btn('sources','Data sources','info','bare')}${officialLink()}${nativeApp?btn('group',offline?'Community waits':'My group','key-round','bare'):''}${btn('privacy','Privacy','lock-keyhole','bare')}</div></div>`
+  <div class="homeEnd">${btn('sources','Data sources','info','bare')}${officialLink()}${btn('privacy','Privacy','lock-keyhole','bare')}</div></div>`
 }
 function weatherCredit(){
  return `${external('https://www.openstreetmap.org/copyright','© OpenStreetMap')} · ${external('https://open-meteo.com/','Open-Meteo')} ${external('https://creativecommons.org/licenses/by/4.0/','CC BY 4.0')}`
@@ -120,7 +120,6 @@ function dataSources(){
  <p>If you stop to meet friends before joining a line, GPS can’t always tell when you joined. We exclude waits with a stationary start of 30 seconds or more. Stops after you’re moving in line still count.</p>
  <p>On the map, waits darken from orange to red. Gray means no time. Tap a lift to see the source of its wait. A dashed lift has an access restriction.</p>
  <p>Your own recent wait is labeled “My wait”. A fresh KT Times prediction takes priority, followed by measured waits and then the Palisades estimate. Lines can change before you reach them.</p>
- ${nativeApp?btn('group',offline?'Community waits':'Manage test group','key-round','secondary wide'):''}
  ${btn('dismiss','Done','','dark wide')}`)
 }
 

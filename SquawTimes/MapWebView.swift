@@ -176,6 +176,7 @@ struct MapWebView: UIViewRepresentable {
             latest: () => send('latest'),
             exportGPX: () => send('exportGPX'),
             openRecorder: () => send('openRecorder'),
+            removeRecording: id => send('removeRecording', {id: String(id)}),
             importGPX: () => send('importGPX'),
             share: (name,text) => send('share', {name:String(name), text:String(text)})
           });
@@ -227,6 +228,8 @@ struct MapWebView: UIViewRepresentable {
             case "latest": hasListeners = true; stateChanged(); fixesAvailable()
             case "exportGPX": recorder.export(nil)
             case "openRecorder": recorder.showRecorder = true
+            case "removeRecording":
+                if let id = body["id"] as? String { recorder.remove(id: id) }
             case "share":
                 if let name = body["name"] as? String, let text = body["text"] as? String {
                     recorder.shareFile(name: name, text: text)

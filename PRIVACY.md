@@ -8,13 +8,13 @@ KT Times is an independent ski tracker for Palisades Tahoe and Alpine. **You can
 
 The iPhone welcome tour uses the map bundled with the app. It doesn’t start GPS, share anything or turn on notifications. You can replay it from **Map info** or **Privacy**. The app remembers on your device when you finish or skip the tour.
 
-**Record a day** opens setup. When you tap **Start GPS**, or start recording in **GPS controls & archive**, the same iPhone recorder uses precise location, timestamps, altitude, speed and GPS accuracy to identify runs, lifts and possible waits. Recording can continue when the app is in the background or your screen is locked. Pause or finish to stop recording. You can change location permission in iPhone Settings.
+**Record a day** opens setup. When you tap **Start GPS**, the iPhone recorder uses precise location, timestamps, altitude, speed and GPS accuracy to identify runs, lifts and possible waits. Recording can continue when the app is in the background or your screen is locked. Pause or finish to stop recording. You can change location permission in iPhone Settings.
 
-The app keeps your GPS track and imported GPX data locally. **My day** and the iPhone recorder archive can each hold a copy. Community reports do not contain your raw GPS track. GPX files you export can include precise locations and timestamps. Device backups and exported copies are managed separately from the app.
+The app keeps your GPS track and imported GPX data locally. **My day** and a backup inside the iPhone recorder can each hold a copy. Community reports do not contain your raw GPS track. GPX files you export can include precise locations and timestamps. Device backups and exported copies are managed separately from the app.
 
 ## Sharing
 
-Nothing is shared unless you record. **When you tap Start GPS, sharing GPS waits and lift activity and sharing hourly pass counts are both on by default.** The setup screen says so above the Start GPS button and has a checkbox for each, so you can turn either off before you start. You can also change them during a recording in **Lifts → Privacy**, or withdraw today’s reports there. Joining a ski group or the community board doesn’t share your history. Turning sharing on partway through a recording may include earlier activity from that session. You can also contribute eligible summaries from a saved recording for today.
+Nothing is shared unless you record. **When you tap Start GPS, sharing GPS waits and lift activity and sharing hourly pass counts are both on by default.** The setup screen says so above the Start GPS button and has a checkbox for each, so you can turn either off before you start. You can also change them during a recording in **Lifts → Privacy**, or withdraw today’s reports there. Joining the community board doesn’t share your history. Turning sharing on partway through a recording may include earlier activity from that session. You can also contribute eligible summaries from a saved recording for today.
 
 - **GPS waits and lift activity.** Your group server can receive a lift identifier, timing, seconds waited, measurement method and quality, possible stops, progress in line and summaries of distance, elevation gain and duration on a lift. These reports help estimate waits and detect changes in queues and lift activity. If enabled, queue reports can continue in the background while you record.
 - **Pass counts.** Your group server receives trail or 150 m area identifiers, the Tahoe date and hour, pass counts and a random recording identifier. This lets the service count repeat descents without counting a retry twice.
@@ -28,7 +28,7 @@ Group results require at least three qualifying participant codes. A community s
 
 The iPhone group service uses HTTPS and is designed for Cloudflare Workers and D1. Only connect to a server you trust. Its operator manages invitations and can access the summaries it receives. Your invitation is saved in the iPhone Keychain. The server uses a daily code derived from that invitation to prevent duplicate votes. A group organizer may know which invitation belongs to you.
 
-On first launch the iPhone app joins the KT Times community board without an invitation. It uses Apple’s App Attest service to prove to the server that it is the genuine app on a real iPhone. The server receives a key identifier and Apple’s attestation for this app, which contain no name, account, location or device identifier, and returns a random token that is saved in the Keychain. The server keeps only a hash of that token. To limit repeated sign-ups it counts attempts per network for the day, using a hash of your IP address that it deletes the next day. Joining shares nothing else. Your waits and passes are only sent if you turn on sharing. You can leave the community board in **Lifts → Community waits**.
+On first launch the iPhone app joins the KT Times community board without an invitation. It uses Apple’s App Attest service to prove to the server that it is the genuine app on a real iPhone. The server receives a key identifier and Apple’s attestation for this app, which contain no name, account, location or device identifier, and returns a random token that is saved in the Keychain. The server keeps only a hash of that token. To limit repeated sign-ups it counts attempts per network for the day, using a hash of your IP address that it deletes the next day. Joining shares nothing else. Your waits and passes are only sent if you turn on sharing.
 
 ## Website and services
 
@@ -43,7 +43,7 @@ KT Times does not sell your information, serve ads or use your skiing to track y
 
 ### Recordings on your iPhone
 
-Finish recording. In **My day**, open the saved day and tap **Delete this day**. In **GPS controls & archive** (previously **Open iPhone recorder**), find it under **Recorded days**, tap the trash icon and confirm. Delete exported files separately. Deleting a local copy doesn’t withdraw shared reports.
+Finish recording. In **My day**, open the saved day and tap **Delete this day**. This also removes the iPhone recorder’s backup copy of that day. Delete exported files separately. Deleting a local copy doesn’t withdraw shared reports.
 
 ### Shared reports
 

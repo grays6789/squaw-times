@@ -90,7 +90,7 @@ function alertsPanel(){
   ${check('alertSwitch','Show alerts in the app',activityAlerts())}
   ${device?`<p>Get iPhone notifications for both mountains, even when the app is closed. Your group server will store a device token.</p>
    <button class="secondary wide" data-act="pushToggle" ${pushBusy?'disabled':''}>${pushBusy?'Updating…':pushEnabled?'Turn off iPhone alerts':'Enable iPhone alerts'}</button>
-   <p role="status">${esc(pushMessage)}</p>`:nativeApp&&offline?btn('group','Connect group','key-round','secondary wide'):'<p>In-app alerts appear while Today is open. Sharing your location is optional.</p>'}
+   <p role="status">${esc(pushMessage)}</p>`:'<p>In-app alerts appear while Today is open. Sharing your location is optional.</p>'}
   ${officialLink()}`)
 }
 function togglePush(){

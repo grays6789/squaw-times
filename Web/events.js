@@ -80,8 +80,8 @@ async function act(action){
   case 'pause':return pauseGPS();
   case 'end':return popup('end','End this day?',`<p>Stop location tracking and save this recording privately on this device.</p>${btn('finish','End and save','check','dark wide')}${btn('dismiss','Keep recording','','secondary wide')}`);
   case 'finish':return endGPS();
-  case 'native':return nativeApp?.openRecorder();
   case 'tryDay':return tryDay();
+  case 'sampleDay':hideModal();if(isTracking())return toast('Finish your active day first.');if(!state.track?.preview){stopPlay();state.track=null;state.cursor=null;state.focus=null;sessionKey=null;go('day');tryDay()}return;
   case 'closeLog':exitPreview();stopPlay();state.track=null;state.cursor=null;state.focus=null;sessionKey=null;return go('day');
   case 'history':state.expanded=false;await viewTrack(v);$('#info').scrollTop=0;return;
   case 'dayMode':
@@ -93,7 +93,7 @@ async function act(action){
   case 'import':hideModal();state.expanded=false;if(nativeApp)return nativeApp.importGPX();$('#importer').click();return;
   case 'export':return downloadGPX();
   case 'deleteDay':if(state.track?.preview)return;return popup('confirm','Delete from this device?',`<p>This removes the selected recording from My day. Shared reports are managed separately in Privacy.</p>${btn('delete:'+k,'Delete','trash-2','dark wide')}`);
-  case 'delete':if(state.track?.preview)return;hideModal();if(v==='deleteDay'){ownRides={};stopPlay();await dbEntry('delete',sessionKey);write('days',read('days',[]).filter(d=>d.id!==sessionKey));state.track=null;state.focus=null;sessionKey=null;write('own',{});write('passLog',{});personalPasses={};sync()}return render(true);
+  case 'delete':if(state.track?.preview)return;hideModal();if(v==='deleteDay'){ownRides={};stopPlay();if(sessionKey?.startsWith('record-'))nativeApp?.removeRecording?.(sessionKey.slice(7));await dbEntry('delete',sessionKey);write('days',read('days',[]).filter(d=>d.id!==sessionKey));state.track=null;state.focus=null;sessionKey=null;write('own',{});write('passLog',{});personalPasses={};sync()}return render(true);
   case 'fold':state.expanded=!state.expanded;render();return
  }
 }
