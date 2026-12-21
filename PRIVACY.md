@@ -1,6 +1,6 @@
 # KT Times privacy policy
 
-Effective December 20, 2026 · [Contact support](mailto:Grayson@tigertail.design) · [Support](SUPPORT.md)
+Effective December 21, 2026 · [Contact support](mailto:Grayson@tigertail.design) · [Support](SUPPORT.md)
 
 KT Times is an independent ski tracker for Palisades Tahoe and Alpine. **You can view available lift waits without giving the app your location or sharing a recording.** Recording a day, sharing lift observations, sharing pass counts and enabling notifications are separate choices.
 
@@ -26,7 +26,7 @@ A lift and boarding time can reveal a precise location. Area and trail summaries
 
 - The iPhone group service uses HTTPS and is designed for Cloudflare Workers and D1. Only connect to a server you trust. Its operator manages invitations and can access the summaries it receives. Your invitation is saved in the iPhone Keychain. The board uses a daily code derived from the invitation to prevent duplicate votes. A group organizer may know which invitation belongs to you.
 - The private web preview uses its hosting service and a daily code derived from your signed-in identity for contributions. It is separate from the iPhone server.
-- The app contacts our Cloudflare service for Icecoast lift status and contacts Snowlist for wait forecasts. Our server requests the lift reports from Icecoast without forwarding your IP address. The app sends no ski tracks or personal reports to those feeds. Network services receive normal connection information, including your IP address. Opening an external link, including this page on GitHub, is subject to that site's privacy practices.
+- The app contacts our Cloudflare service for Icecoast lift status and contacts Snowlist for wait forecasts. Our server requests the lift reports from Icecoast without forwarding your IP address. The app sends no ski tracks or personal reports to those feeds. Network services receive normal connection information, including your IP address. This website, kttimes.app, is hosted on GitHub Pages and sets no cookies or analytics. GitHub receives normal connection information when you visit. Opening an external link is subject to that site's privacy practices.
 - If you email support, we receive your address and what you choose to send. We use that information to respond and troubleshoot. Please leave out passwords, invitation tokens and GPS files.
 
 KT Times does not sell your information, serve ads or use your skiing to track you across other companies’ apps or websites.

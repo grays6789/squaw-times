@@ -70,6 +70,10 @@ The native archive and My day can keep two separate local copies. Delete both to
 
 Before distribution, verify the build, physical background operation, battery use, network behavior, App Store privacy disclosures and export compliance. A successful simulator build does not establish on-snow accuracy.
 
+## Website
+
+[kttimes.app](https://kttimes.app) is built from `site/` by `node site/build.mjs` into `_site/`. The privacy and support pages are generated from PRIVACY.md and SUPPORT.md, so edit those files rather than the HTML. Pushing to main deploys the site through GitHub Pages (`.github/workflows/website.yml`). Set `APP_STORE_URL` at the top of site/build.mjs once the App Store listing is live.
+
 ## Development
 
 Run these checks in the repository root with Node.js 24 or newer.

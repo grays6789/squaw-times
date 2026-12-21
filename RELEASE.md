@@ -9,8 +9,8 @@ Build 12 · December 20, 2026 · [Support](SUPPORT.md) · [Privacy](PRIVACY.md)
 | Name | KT Times |
 | Subtitle | Lift waits and ski tracking |
 | Category | Sports |
-| Privacy policy URL | https://github.com/grays6789/squaw-times/blob/main/PRIVACY.md |
-| Support URL | https://github.com/grays6789/squaw-times/blob/main/SUPPORT.md |
+| Privacy policy URL | https://kttimes.app/privacy/ |
+| Support URL | https://kttimes.app/support/ |
 | Support email | Grayson@tigertail.design |
 
 **Description**

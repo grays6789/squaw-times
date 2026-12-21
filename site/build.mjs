@@ -1,0 +1,224 @@
+// Builds the kttimes.app website into _site/.
+// The privacy and support pages are generated from PRIVACY.md and SUPPORT.md
+// at the repository root, so those files stay the single source of truth.
+//
+//   node site/build.mjs            # writes _site/
+//   node site/build.mjs --out dir  # writes somewhere else
+
+import { readFileSync, writeFileSync, mkdirSync, cpSync, rmSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+// Paste the App Store link here once Apple approves the listing,
+// e.g. 'https://apps.apple.com/us/app/kt-times/id1234567890'.
+// While it is empty the site shows "Coming soon to the App Store".
+export const APP_STORE_URL = '';
+
+export const DOMAIN = 'kttimes.app';
+export const SUPPORT_EMAIL = 'Grayson@tigertail.design';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const root = resolve(here, '..');
+
+// ---------- Minimal Markdown for PRIVACY.md and SUPPORT.md ----------
+
+const esc = s => s.replace(/&(?!(?:[a-z]+|#\d+);)/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+// Links between the Markdown documents point at the site pages instead.
+const pageFor = { 'PRIVACY.md': '/privacy/', 'SUPPORT.md': '/support/', 'README.md': '/' };
+
+function inline(text) {
+  // Keep entities the source already wrote, such as &lt;5 min.
+  let out = text.replace(/&lt;/g, '\u0001').replace(/&gt;/g, '\u0002');
+  out = esc(out).replace(/\u0001/g, '&lt;').replace(/\u0002/g, '&gt;');
+  out = out.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_, label, href) => {
+    const target = pageFor[href] ?? href;
+    const external = /^https?:/.test(target) && !target.includes(DOMAIN);
+    return `<a href="${target}"${external ? ' rel="noopener"' : ''}>${label}</a>`;
+  });
+  out = out.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+  out = out.replace(/`([^`]+)`/g, '<code>$1</code>');
+  return out;
+}
+
+const cells = row => row.trim().replace(/^\||\|$/g, '').split('|').map(c => c.trim());
+
+export function markdown(md) {
+  const lines = md.replace(/\r/g, '').split('\n');
+  const html = [];
+  let i = 0;
+  while (i < lines.length) {
+    const line = lines[i];
+    if (!line.trim()) { i++; continue; }
+    const h = line.match(/^(#{1,3})\s+(.*)$/);
+    if (h) { html.push(`<h${h[1].length}>${inline(h[2])}</h${h[1].length}>`); i++; continue; }
+    if (line.startsWith('|') && /^\|?\s*-{3}/.test(lines[i + 1] ?? '')) {
+      const head = cells(line);
+      i += 2;
+      const body = [];
+      while (i < lines.length && lines[i].startsWith('|')) body.push(cells(lines[i++]));
+      html.push('<div class="table"><table><thead><tr>' + head.map(c => `<th scope="col">${inline(c)}</th>`).join('') +
+        '</tr></thead><tbody>' + body.map(r => '<tr>' + r.map(c => `<td>${inline(c)}</td>`).join('') + '</tr>').join('') +
+        '</tbody></table></div>');
+      continue;
+    }
+    if (/^[-*]\s/.test(line)) {
+      const items = [];
+      while (i < lines.length && /^[-*]\s/.test(lines[i])) items.push(lines[i++].replace(/^[-*]\s+/, ''));
+      html.push('<ul>' + items.map(t => `<li>${inline(t)}</li>`).join('') + '</ul>');
+      continue;
+    }
+    const para = [];
+    while (i < lines.length && lines[i].trim() && !/^(#|\||[-*]\s)/.test(lines[i])) para.push(lines[i++]);
+    html.push(`<p>${inline(para.join(' '))}</p>`);
+  }
+  return html.join('\n');
+}
+
+// ---------- Page shell ----------
+
+const nav = current => [
+  ['/', 'Home', 'hide-s'],
+  ['/support/', 'Support', ''],
+  ['/privacy/', 'Privacy', ''],
+].map(([href, label, cls]) =>
+  `<a href="${href}"${cls ? ` class="${cls}"` : ''}${href === current ? ' aria-current="page"' : ''}>${label}</a>`).join('');
+
+function page({ path, title, description, body }) {
+  const url = `https://${DOMAIN}${path}`;
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>${title}</title>
+<meta name="description" content="${description}">
+<link rel="canonical" href="${url}">
+<meta name="theme-color" content="#0e2b3c">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="KT Times">
+<meta property="og:title" content="${title}">
+<meta property="og:description" content="${description}">
+<meta property="og:url" content="${url}">
+<meta property="og:image" content="https://${DOMAIN}/assets/social.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/assets/logo.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+<link rel="preload" href="/assets/fonts/bold.woff" as="font" type="font/woff" crossorigin>
+<link rel="stylesheet" href="/assets/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="wrap">
+<a class="brand" href="/"><img src="/assets/logo.svg" alt="" width="34" height="34">KT Times</a>
+<nav aria-label="Site">${nav(path)}</nav>
+</div></header>
+<main id="main">
+${body}
+</main>
+<footer class="foot"><div class="wrap">
+<p>KT Times is an independent app. It is not affiliated with or endorsed by Palisades Tahoe, Alterra or Ikon Pass. Always check official reports, signs and ski patrol.</p>
+<nav aria-label="Footer"><a href="/support/">Support</a><a href="/privacy/">Privacy policy</a><a href="mailto:${SUPPORT_EMAIL}">${SUPPORT_EMAIL}</a></nav>
+</div></footer>
+</body>
+</html>
+`;
+}
+
+function storeButton() {
+  if (APP_STORE_URL) {
+    return `<a class="store" href="${APP_STORE_URL}"><span><small>Download on the</small><b>App Store</b></span></a>
+<p>For iPhone · iOS 16 or later</p>`;
+  }
+  return `<span class="store" aria-disabled="true"><span><small>Coming soon to the</small><b>App Store</b></span></span>
+<p>For iPhone · iOS 16 or later</p>`;
+}
+
+const features = [
+  ['01', 'Live lift waits', 'See the current line at every Palisades and Alpine lift, measured by skiers’ phones on the mountain rather than guessed.'],
+  ['02', 'Lift status at a glance', 'Open, on hold or closed for every chair, gondola and the Tram, with the time of each report so you know how fresh it is.'],
+  ['03', 'Offline trail map', 'Lifts, runs and terrain are built in, so the map works where cell service doesn’t. Tap a lift to see the runs that start at the top.'],
+  ['04', 'Record your day', 'Track every lift ride and descent with GPS, then replay the day on the map. Your route stays on your phone.'],
+  ['05', 'Know when it opens', 'Optional alerts when a lift opens, or when skiers start riding a lift that hasn’t been reported open yet.'],
+  ['06', 'Private by design', 'You can see waits without sharing your location. Contributing waits is off until you turn it on, and raw GPS never leaves the phone.'],
+];
+
+function home() {
+  return page({
+    path: '/',
+    title: 'KT Times · Live lift lines for Palisades Tahoe',
+    description: 'Know the line before you ride. Live lift waits, lift status and an offline trail map for Palisades Tahoe and Alpine, on iPhone.',
+    body: `<section class="hero">
+<div class="wrap">
+<p class="eyebrow">Live lift lines · Palisades Tahoe</p>
+<h1>Know the line <em>before you ride.</em></h1>
+<p class="lede">KT Times shows real lift waits, lift status and an offline trail map for Palisades and Alpine, so you spend the day skiing instead of standing in line.</p>
+<div class="cta">${storeButton()}</div>
+</div>
+<div class="shot"><img src="/assets/hero.jpg" width="2400" height="763" alt="The KT Times lift list showing Palisades lifts with live waits: Siberia Express 3 minutes, Shirley Lake Express 5, Headwall Express 12 and KT-22 24 minutes." fetchpriority="high"></div>
+</section>
+<section class="features"><div class="wrap">
+<h2>Everything you check on the chair, in one app.</h2>
+<p class="intro">Made for both sides of the mountain, from the Tram to Base to Base.</p>
+<div class="grid">
+${features.map(([n, h, p]) => `<article class="card"><span class="dot" aria-hidden="true">${n}</span><h3>${h}</h3><p>${p}</p></article>`).join('\n')}
+</div>
+</div></section>
+<section class="band"><div class="wrap">
+<div>
+<h2>How waits are measured</h2>
+<p>When skiers record their day and choose to share, KT Times times how long each phone spends in line before the lift carries it uphill. A live wait appears once at least three different skiers have reported within the last 15 minutes.</p>
+<p>When there aren’t enough reports yet, the app can show a forecast and labels it clearly. <a href="/support/">Read what each number means</a>.</p>
+</div>
+<ul>
+<li><b>Measured, not guessed.</b> Waits come from GPS timing of real lift lines.</li>
+<li><b>Fresh or nothing.</b> Old reports expire, and a missing wait never shows as zero.</li>
+<li><b>Only summaries are shared.</b> Lift, timing and wait length. Never your route.</li>
+</ul>
+</div></section>`,
+  });
+}
+
+function doc(file, path, title, description, contact) {
+  let md = readFileSync(join(root, file), 'utf8');
+  // The first heading becomes the page title, and the line under it the byline.
+  const [, heading] = md.match(/^#\s+(.*)$/m);
+  md = md.replace(/^#\s+.*\n+/, '');
+  const firstPara = md.split('\n\n')[0];
+  md = md.slice(firstPara.length);
+  return page({
+    path, title, description,
+    body: `<article class="doc">
+<h1>${inline(heading.replace(/^KT Times /, '').replace(/^./, c => c.toUpperCase()))}</h1>
+<p class="meta">${inline(firstPara)}</p>
+${contact ?? ''}
+${markdown(md)}
+</article>`,
+  });
+}
+
+export function build(out = join(root, '_site')) {
+  rmSync(out, { recursive: true, force: true });
+  mkdirSync(out, { recursive: true });
+  cpSync(join(here, 'assets'), join(out, 'assets'), { recursive: true });
+  writeFileSync(join(out, 'CNAME'), DOMAIN + '\n');
+  writeFileSync(join(out, '.nojekyll'), '');
+  writeFileSync(join(out, 'index.html'), home());
+  mkdirSync(join(out, 'privacy'));
+  writeFileSync(join(out, 'privacy', 'index.html'), doc('PRIVACY.md', '/privacy/', 'Privacy policy · KT Times',
+    'How KT Times handles your location, recordings and shared lift waits.'));
+  mkdirSync(join(out, 'support'));
+  writeFileSync(join(out, 'support', 'index.html'), doc('SUPPORT.md', '/support/', 'Support · KT Times',
+    'Get help with KT Times: what the wait numbers mean, recording a day, and contacting support.',
+    `<div class="contact"><p><strong>Need help?</strong> Email <a href="mailto:${SUPPORT_EMAIL}?subject=KT%20Times%20support">${SUPPORT_EMAIL}</a>.</p></div>`));
+  writeFileSync(join(out, '404.html'), page({
+    path: '/404.html', title: 'Page not found · KT Times', description: 'This page does not exist.',
+    body: `<article class="doc"><h1>Page not found</h1><p>That page doesn’t exist. Try the <a href="/">home page</a>, <a href="/support/">support</a> or the <a href="/privacy/">privacy policy</a>.</p></article>`,
+  }));
+  return out;
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const i = process.argv.indexOf('--out');
+  console.log('Built', build(i > 0 ? resolve(process.argv[i + 1]) : undefined));
+}
