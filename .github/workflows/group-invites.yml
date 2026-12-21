@@ -1,0 +1,66 @@
+name: Make group server invite tokens
+# Run by hand from the Actions tab. It replaces every existing invite.
+on:
+  workflow_dispatch:
+    inputs:
+      count:
+        description: Number of skiers (1 to 64). This replaces all existing invites.
+        required: true
+        default: '5'
+permissions:
+  contents: read
+concurrency: squaw-times-beta
+jobs:
+  invites:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN || secrets.CF_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID || secrets.CF_ACCOUNT_ID }}
+      WRANGLER_SEND_METRICS: "false"
+      COUNT: ${{ inputs.count }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Install Wrangler
+        run: npm install --prefix "$RUNNER_TEMP/kt-tools" --no-audit --no-fund wrangler@4
+      - name: Make tokens and save them in the Worker
+        run: |
+          set -euo pipefail
+          if [[ ! "$COUNT" =~ ^[0-9]+$ ]] || (( COUNT < 1 || COUNT > 64 )); then echo "::error::count must be 1 to 64"; exit 1; fi
+          umask 077
+          mkdir -p "$RUNNER_TEMP/invites"
+          node Server/tokens.mjs "$COUNT" > "$RUNNER_TEMP/tokens.json"
+          # Keep the tokens out of the log.
+          node -e 'for (const t of JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"))) console.log("::add-mask::"+t)' "$RUNNER_TEMP/tokens.json"
+          "$RUNNER_TEMP/kt-tools/node_modules/.bin/wrangler" secret put BETA_TOKENS --name squaw-times-beta < "$RUNNER_TEMP/tokens.json"
+          node -e '
+            const fs=require("fs"),tokens=JSON.parse(fs.readFileSync(process.argv[1],"utf8"));
+            const lines=[
+              "KT Times group invites",
+              "Server: squaw-times-beta.graysonflynn114.workers.dev",
+              "",
+              "Give each skier the server address and ONE token below.",
+              "Never give the same token to two people.",
+              "",
+              ...tokens.map((t,i)=>"Skier "+(i+1)+": "+t),
+              "",
+              "Full list for your password manager (needed to add or revoke someone later):",
+              JSON.stringify(tokens),
+              ""];
+            fs.writeFileSync(process.argv[2],lines.join("\n"));
+          ' "$RUNNER_TEMP/tokens.json" "$RUNNER_TEMP/invites/kt-times-invites.txt"
+          rm -f "$RUNNER_TEMP/tokens.json"
+      - name: Keep the tokens for download (deleted after 1 day)
+        uses: actions/upload-artifact@v4
+        with:
+          name: kt-times-invites
+          path: ${{ runner.temp }}/invites/kt-times-invites.txt
+          retention-days: 1
+          if-no-files-found: error
