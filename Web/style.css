@@ -499,3 +499,12 @@ header .brand img{border-radius:23%;outline:1px solid #ffffff3b}header .brand i{
 .traffic .railhead.trafficHead{display:block}.traffic .trafficHead .spread h1{font-size:25px}
 .traffic .trafficHead .chips button{font-size:15px}.traffic .trafficHead .chips .ico{display:inline}
 @media(max-width:365px){.traffic .trafficHead .chips .ico{display:none}}
+.dayModes{display:flex;padding:3px;background:#edf3f6;gap:3px;border-radius:12px;margin-top:12px}
+.dayModes button{flex:1;min-height:39px;border-radius:9px;gap:6px;color:#36546a;font-size:15px;font-weight:700}
+.dayModes button[aria-pressed=true]{color:white;background:#102d3e}
+.dayModes span{font-size:13px;font-weight:400;opacity:.84}
+.dayHead .lapRail button{padding:0 12px;white-space:nowrap;font-size:14px}
+.dayHead h1{line-height:1.04}.dayHead .homeDay{flex:none}
+.dayHead .runsNav{margin-top:9px}
+.dayHead+.pad{padding-top:12px}
+@media(max-width:375px){.dayHead h1{font-size:21px}.dayHead+.pad .stats.trip b{font-size:24px}}

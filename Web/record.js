@@ -71,7 +71,7 @@ async function rebuildPassLog(day){
  }
 }
 function navigateTrack(q,key,title){
- stopPlay();sessionName=title;sessionKey=key;state.track=q;state.focus=null;state.cursor=null;state.sel=null;state.tab='day';state.open=true;
+ stopPlay();state.dayMode='lifts';sessionName=title;sessionKey=key;state.track=q;state.focus=null;state.cursor=null;state.sel=null;state.tab='day';state.open=true;
  const anchor=q.segments?.find(s=>s.liftId||s.trailIds?.length);
  if(anchor)state.side=feat[anchor.liftId||anchor.trailIds[0]]?.side||state.side;
  render();const inside=q.points.filter(p=>inMap([p.lng,p.lat])).map(p=>[p.lng,p.lat]);if(inside.length)atlas.fit(inside,.5);else atlas.home()
@@ -107,7 +107,7 @@ function downloadGPX(){
 }
 function inMap(p){return p[0]>=-120.321&&p[0]<-120.21&&p[1]>=39.126&&p[1]<39.225}
 function readySession(){
- stopPlay();queueShared=false;engine=new SkiEngine(mountain);sessionKey='record-'+Date.now();sessionName='Recorded day';state.track=engine.summary();state.focus=null;state.cursor=null;state.sel=null;state.fix=null;lastPush=lastSummary=lastSaveAt=0;geoError='';mode='recording';state.open=true;state.expanded=false;state.tab='day';source(false);
+ stopPlay();state.dayMode='lifts';queueShared=false;engine=new SkiEngine(mountain);sessionKey='record-'+Date.now();sessionName='Recorded day';state.track=engine.summary();state.focus=null;state.cursor=null;state.sel=null;state.fix=null;lastPush=lastSummary=lastSaveAt=0;geoError='';mode='recording';state.open=true;state.expanded=false;state.tab='day';source(false);
 }
 function startGPS(){
  shareWaits=!!$('#agreeWait')?.checked;shareHits=!!$('#agreeVisits')?.checked;hideModal();readySession();render(true);if(nativeApp){nativeApp.start();setBackgroundSharing(shareWaits)}else beginWatch()
@@ -182,7 +182,7 @@ function pauseGPS(){if(!engine)return;
 async function endGPS(stopNative=true){
  if(!engine)return;hideModal();clearTimeout(gpsTimer);
  if(watchId!==null)navigator.geolocation.clearWatch(watchId);watchId=null;mode='idle';
- const q=engine.summary(),finishedKey=sessionKey;if(typeof ownMeasurement==='function')ownMeasurement(q);engine=null;state.track=q.points.length?q:null;state.tab='day';state.open=true;state.sel=null;state.fix=null;
+ const q=engine.summary(),finishedKey=sessionKey;if(typeof ownMeasurement==='function')ownMeasurement(q);engine=null;state.dayMode='lifts';state.track=q.points.length?q:null;state.tab='day';state.open=true;state.sel=null;state.fix=null;
  if(nativeApp)setBackgroundSharing(false);
  if(stopNative&&nativeApp)nativeApp.stop();
  render(true);if(q.points.length){const geo=q.points.filter(p=>inMap([p.lng,p.lat])).map(p=>[p.lng,p.lat]);if(geo.length)atlas.fit(geo);else atlas.home();localCount(q);state.myPasses=true;const saved=await saveRecord(true);if(saved)toast('Day saved on this device.');if(sessionKey===finishedKey)await submitTrack(q,true);sync()}else toast('No GPS fixes to save.');
@@ -202,7 +202,8 @@ function initNative(){
 }
 function stopPlay(){clearInterval(replayer);replayer=null}
 function runFocus(i){
- stopPlay();let q=state.track,r=q?.runs[i];if(!q)return;
+ stopPlay();const q=state.track;if(!q||isTracking())return;
+ const r=daySegments(q)[i];
  state.focus=r?[r.startIndex,r.endIndex]:null;state.cursor=null;
  refreshInfo();atlas.fit((r?q.points.slice(r.startIndex,r.endIndex+1):q.points).map(p=>[p.lng,p.lat]),.85)
 }

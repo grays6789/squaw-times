@@ -103,6 +103,36 @@ const atlas=(()=>{
     text(label,mx+(a-tw)/2-2,y+.5,font,hue);break;
    }
  }
+ function dayRoutes(q){
+   const list=daySegments(q),rides=state.dayMode!=='trails';
+   const focus=state.focus,drawn=new Set(),pins=[];
+   for(const [index,s] of list.entries()){
+     if(focus&&(s.startIndex!==focus[0]||s.endIndex!==focus[1]))continue;
+     if(state.cursor!=null&&s.startIndex>state.cursor)continue;
+     const last=Math.min(s.endIndex,state.cursor??s.endIndex);
+     const path=q.points.slice(s.startIndex,last+1).map(p=>xy(p.lng,p.lat));
+     if(!path.length)continue;
+     stroke(path,'#fff',7);stroke(path,'#f34c23',4);
+     for(const pt of [path[0],path[path.length-1]])circle(...pt,4.2,'#102d3e','#fff',1.8);
+     if(!state.layers.labels||drawn.has(s.name)||path.length<2)continue;
+     drawn.add(s.name);
+     const count=focus||state.cursor!=null?1:list.filter(r=>r.name===s.name).length;
+     const name=(rides?s.name.replace(/ Express$/,''):s.name.split(' / ')[0])+(count>1?' ×'+count:'');
+     pins.push({index,path,name})
+   }
+   for(const {index,path,name} of pins){
+     const font='700 12px Body';g.font=font;
+     const width=g.measureText(name).width+16;
+     for(const portion of [.5,.8,.24,.1,.92]){
+       const [x,y]=at(path,portion);
+       if(!can(x,y,width+5,29))continue;
+       round(x-width/2,y-12,width,24,7,'#102d3ef5');
+       text(name,x,y,font,'#fff');marks.push([x,y,width,24,index]);break
+     }
+   }
+   const cursor=q.points[state.cursor];
+   if(cursor)circle(...xy(cursor.lng,cursor.lat),6,'#f34c23','#fff',3)
+ }
  function route(){
    let q=state.track;if(!q)return;
    let a=state.focus??[0,q.points.length-1],end=state.cursor??a[1];
@@ -136,7 +166,7 @@ const atlas=(()=>{
      const [x,y]=xy(...SkiEngine.center(id));const len=150*z;
      g.globalAlpha=.53;round(x-len/2+1,y-len/2+1,len-2,len-2,Math.min(4,len/6),tint(id));g.globalAlpha=1
    }
-   if(state.layers.trails||traffic){
+   if(!replay&&(state.layers.trails||traffic)){
      const lw=clamp(z*5.5+0.85,1.55,3.8);
      for(let [r,p] of lines)stroke(p,'#ffffff',lw+1.7,[],.75);
      for(let [r,p] of lines)stroke(p,traffic?tint(r.id):trailColor[r.level]||'#536073',lw+(traffic?1.35:0),focused()?[5,4]:r.level==='double'&&!traffic?[3,3]:[],replay||state.cellMode&&traffic?.36:traffic&&!atTime(r.id)?.5:.91);
@@ -182,7 +212,8 @@ const atlas=(()=>{
       }
     }
    }
-   if(replay||isTracking()&&state.tab!=='map')route();
+   if(replay)dayRoutes(replay);
+   else if(isTracking()&&state.tab!=='map')route();
    if(state.fix){let [x,y]=xy(...state.fix);circle(x,y,16,'#1660f036');circle(x,y,7,'#1568ed','#fff',3)}
    let amount=[1000,500,200,100,50,20,10].find(v=>v*z<(small()?54:92))||10;
    $('#scale').innerHTML=`<span style="width:${amount*z}px"></span>${amount} m`;
@@ -190,12 +221,15 @@ const atlas=(()=>{
  function pick(x,y,area=false){
    if(state.tab==='day'&&state.track){
      if(isTracking()||area)return;
-     // Keep taps inside the ski log and select the nearest recorded descent.
+     const label=marks.find(([a,b,p,q])=>Math.abs(x-a)<p/2+3&&Math.abs(y-b)<q/2+4);
+     if(label)return act('run:'+label[4]);
+     // Only consider the segments visible in the selected review mode.
      let best=small()?17:10,index=-1;
-     const {points,runs}=state.track;
-     runs.forEach((run,i)=>{
+     const {points}=state.track;
+     daySegments(state.track).forEach((run,i)=>{
+       if(state.focus&&run.startIndex!==state.focus[0])return;
        let previous=null;
-       for(let j=run.startIndex;j<=run.endIndex;j++){
+       for(let j=run.startIndex;j<=Math.min(run.endIndex,state.cursor??run.endIndex);j++){
          const fix=points[j],p=xy(fix.lng,fix.lat);
          if(previous){
            const [a,b]=previous,dx=p[0]-a,dy=p[1]-b;

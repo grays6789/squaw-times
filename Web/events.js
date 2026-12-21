@@ -83,6 +83,10 @@ async function act(action){
   case 'native':return nativeApp?.openRecorder();
   case 'closeLog':if(sessionKey==='sample'){state.myPasses=false;personalPasses={}}stopPlay();state.track=null;state.cursor=null;state.focus=null;sessionKey=null;return go('day');
   case 'sampleTrack':case 'history':state.expanded=false;await viewTrack(k==='sampleTrack'?'sample':v);$('#info').scrollTop=0;return;
+  case 'dayMode':
+    state.dayMode=v==='trails'?'trails':'lifts';
+    if(isTracking())return refreshInfo(true);
+    return act('run:-1');
   case 'run':state.expanded=false;runFocus(+v);$('#info').scrollTop=0;return;
   case 'play':return playDay();
   case 'import':hideModal();state.expanded=false;if(nativeApp)return nativeApp.importGPX();$('#importer').click();return;

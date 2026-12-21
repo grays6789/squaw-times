@@ -1,4 +1,8 @@
 'use strict';
+// Ride history comes from matched lift segments. A missing or ambiguous
+// line measurement must neither hide a ride nor create a fictitious wait.
+const riddenLifts=q=>(q.segments||[]).filter(s=>s.type==='lift'&&s.liftId);
+const daySegments=q=>state.dayMode==='trails'?q.runs:riddenLifts(q);
 function dayInfo(){
  const q=state.track, live=isTracking(), paused=mode==='paused', sample=sessionKey==='sample',
   saved=read('days',[]).filter(d=>!q||d.id!==sessionKey),
@@ -19,34 +23,53 @@ function dayInfo(){
   if(nativeApp)html+=btn('native','Open iPhone recorder','watch','secondary wide');
   if(!saved.length)html+='<p class="note">Track runs, speed, vertical and time in lift lines. Your route stays on this device.</p>';
  }else{
-  const points=q.points, focus=state.focus, focused=focus?q.runs.findIndex(r=>r.startIndex===focus[0]&&r.endIndex===focus[1]):-1,
-   run=focused>=0?q.runs[focused]:null, part=run||q, name=run?'Run '+(focused+1)+' of '+q.runs.length:live?(paused?'Paused':'Recording'):sample?'Sample day':'My day',
+  const points=q.points,focus=state.focus,rides=riddenLifts(q),lifts=state.dayMode!=='trails',items=lifts?rides:q.runs,
+   focused=focus?items.findIndex(r=>r.startIndex===focus[0]&&r.endIndex===focus[1]):-1,
+   run=items[focused],ride=lifts&&run,part=run||q,
+   waitFor=r=>q.waits.find(w=>w.liftId===r.liftId&&w.end===r.start),
+   waitTextFor=r=>{const w=waitFor(r);return w?.verified&&w.accepted&&!w.unclearEntry&&!w.partial?(w.seconds?duration(w.seconds):'Walk-on'):'—'},
+   name=ride?ride.name:run?'Run '+(focused+1)+' of '+items.length:live?(paused?'Paused':'Recording'):sample?'Sample day':'My day',
    subtitle=live?(paused?'Tracking paused':!points.length?'Waiting for GPS…':({ski:'Skiing',rest:'Stopped',lift:'On lift',wait:'In line'})[q.state])+' · '+dur(q.elapsedSec)
-    :run?(run.name+' · '+timeStr(run.start)):((q.start!=null?dateAt(q.start):'')+' · '+(sample?'Simulated':sessionName==='Imported GPX'?'Imported GPX':'Private'));
+    :run?((ride?'Ride '+(focused+1)+' of '+items.length:run.name)+' · '+timeStr(run.start)):((q.start!=null?dateAt(q.start):'')+' · '+(sample?'Simulated':sessionName==='Imported GPX'?'Imported GPX':'Private')),
+   modes=`<div class="dayModes" role="group" aria-label="Show on map">
+    <button data-act="dayMode:lifts" aria-pressed="${lifts}">${ico('chair',17)} Lifts <span>${rides.length}</span></button>
+    <button data-act="dayMode:trails" aria-pressed="${!lifts}">${ico('route',17)} Trails <span>${q.runs.length}</span></button>
+   </div>`;
   html=live?head(name,subtitle):`<div class="railhead dayHead">
     <div class="spread"><h1>${esc(name)}</h1>${btn('closeLog','My day','chevron-left','homeDay')}</div>
     <div class="subline">${esc(subtitle)}</div>
-    ${q.runs.length?`<nav class="runsNav" aria-label="Review ski runs">
+    ${modes}
+    ${items.length?`<nav class="runsNav" aria-label="Review ${lifts?'lift rides':'ski runs'}">
       ${btn('run:-1','Full day','','dayAll'+(!run?' current':''))}
-      <div class="lapRail">${q.runs.map((r,i)=>`<button data-act="run:${i}" aria-label="Run ${i+1}, ${esc(r.name)}" aria-pressed="${focused===i}">${i+1}</button>`).join('')}</div>
-    </nav>`:''}</div>`;
+      <div class="lapRail">${items.map((r,i)=>`<button data-act="run:${i}" aria-label="${lifts?'Ride':'Run'} ${i+1}, ${esc(r.name)}" aria-pressed="${focused===i}">${i+1}${lifts?' · '+esc(r.name):''}</button>`).join('')}</div>
+    </nav>`:`<p class="note">No ${lifts?'lift rides':'downhill runs'} detected.</p>`}</div>`;
   html+='<div class="pad">';
   if(live){
    html+=buttons(btn('pause',paused?'Resume':'Pause',paused?'play':'pause','secondary'),btn('end','End day','square','dark'));
+   html+=modes;
    if(q.queue&&!paused)html+=`<div class="signalBox"><strong>${esc(liftName(feat[q.queue.liftId]))} · ${dur(q.queue.seconds)}</strong><p>Possible queue · Your wait is confirmed after boarding.</p></div>`;
    if(geoError)html+='<p class="notice">'+esc(geoError)+'</p>';
    else if(!nativeApp&&!paused)html+='<p class="note">Keep this page visible and the screen awake to record GPS.</p>';
   }
-  html+=trio(stat(toFeet(part.verticalM),'Vertical','ft'),stat(miles(part.distanceM),'Distance','mi'),
-    run?stat(dur(run.durationSec).slice(run.durationSec>=3600?0:3),'Moving',''):stat(q.runs.length,'Runs',''));
+  html+=ride?trio(stat(duration(ride.durationSec),'Ride time',''),stat(waitTextFor(ride),'Line wait',''),stat(toFeet(ride.verticalM),'Gain','ft')):
+    trio(stat(toFeet(part.verticalM),'Vertical','ft'),stat(miles(part.distanceM),'Distance','mi'),
+    run?stat(dur(run.durationSec).slice(run.durationSec>=3600?0:3),'Moving',''):stat(items.length,lifts?'Rides':'Runs',''));
   if(!live&&points.length>1){
    let [a,b]=focus||[0,points.length-1], idx=clamp(state.cursor??a,a,b);
-   html+=`<div class="spread">${btn('play',replayer?'Pause':idx===b?'Replay':run?'Play run':'Play day',replayer?'pause':'play','dark')}<output id="readout" for="position">${timeStr(points[idx].t)}</output></div>
+   html+=`<div class="spread">${btn('play',replayer?'Pause':idx===b?'Replay':ride?'Play ride':run?'Play run':'Play day',replayer?'pause':'play','dark')}<output id="readout" for="position">${timeStr(points[idx].t)}</output></div>
     <input id="position" type="range" min="${a}" max="${b}" value="${idx}" aria-label="Replay position" style="width:100%;margin:8px 0;accent-color:currentColor">`;
 
   }
-  html+=trio(stat(Math.round(part.avgMph),'Average','mph'),stat(Math.round(part.maxMph),'Peak','mph'),
+  if(!ride)html+=trio(stat(Math.round(part.avgMph),'Average','mph'),stat(Math.round(part.maxMph),'Peak','mph'),
     run?stat(run.trailIds.length,'Trails',''):stat(mins(q.waitSec),'In line','min'));
+  if(items.length){
+   html+='<h3>'+(lifts?'Lifts taken':'Trails skied')+'</h3>'+items.map((r,i)=>{
+    const current=live&&!paused&&q.state==='lift'&&r.endIndex===points.length-1;
+    const label=(i+1)+'. '+r.name,wait=lifts?waitTextFor(r):'—';
+    const sub=timeStr(r.start)+' · '+(lifts?(current?'On lift':duration(r.durationSec)+' ride')+(wait==='—'?'':' · '+(wait==='Walk-on'?wait:wait+' wait')):toFeet(r.verticalM)+' ft · '+miles(r.distanceM)+' mi');
+    return live?line(label,sub,lifts?toFeet(r.verticalM)+' ft':duration(r.durationSec)):row('run:'+i,lifts?'chair':'route',label,sub,focused===i);
+   }).join('');
+  }else if(live)html+='<p class="note">'+(lifts?'Lift rides':'Runs')+' will appear here as you ski.</p>';
   if(!run){
    if(q.elapsedSec>0){
     const split=[['Skiing',q.skiSec,'#e94c2c'],['Lifts',q.liftSec,'#336483'],['Lines',q.waitSec,'#82a7b9'],['Stops',q.restSec,'#c8d1d6']];
@@ -57,7 +80,7 @@ function dayInfo(){
    else html+=buttons(btn('export','Export GPX','download','secondary'),btn('record','New day','circle-dot','secondary'));
   }
   if(!live&&!sample&&!offline&&sessionName==='Recorded day'&&q.end&&SkiEngine.clock(q.end).date===today()&&(q.hits.length||q.waits.some(w=>w.accepted)))html+=btn('contribute','Share summary with board','share-2','secondary wide');
-  if(!live&&!run&&q.hits.length){
+  if(!live&&!run&&!lifts&&q.hits.length){
    html+=btn('myTraffic','Review my passes','chart-column','secondary wide');
    const repeated=new Map();
    for(const h of passBuckets(q))if(h.trailId&&h.date===SkiEngine.clock(q.start).date)
@@ -65,13 +88,7 @@ function dayInfo(){
    const laps=[...repeated].filter(([,n])=>n>1).sort((a,b)=>b[1]-a[1]);
    if(laps.length)html+='<h3>Repeat laps</h3>'+laps.map(([id,n])=>row('myTraffic:'+id,'route',feat[id].name,n+' passes · View by hour')).join('');
   }
-  if(q.runs.length){
-   html+='<h3>Runs</h3>'+q.runs.map((r,i)=>{
-    const label=(i+1)+'. '+r.name, sub=timeStr(r.start)+' · '+toFeet(r.verticalM)+' ft · '+miles(r.distanceM)+' mi';
-    return live?line(label,sub,duration(r.durationSec)):row('run:'+i,'route',label,sub,focused===i);
-   }).join('');
-  }else if(!live)html+='<p class="note">No downhill runs detected in this track.</p>';
-  if(!run&&q.waits.length){
+  if(lifts&&q.waits.length){
    html+='<h3>Lift waits</h3>'+q.waits.map((w,i)=>{
     if(w.unclearEntry)return line(w.name,timeStr(w.end)+' · Unclear line entry','Excluded');
     const lane=gpsLane(w),canLabel=sessionName==='Recorded day'&&w.verified&&w.accepted&&!w.partial&&validStamp(w.end);

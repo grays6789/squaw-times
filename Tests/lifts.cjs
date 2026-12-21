@@ -434,6 +434,11 @@ test('sample shows repeat laps in the same and separate hours, once per place an
  assert.equal(run('atTime("t-easy-slider",9)'),2);
  assert.equal(run('atTime("t-mountain-run")'),2);
  for(const h of [10,11])assert.equal(run('atTime("t-mountain-run",'+h+')'),1);
+ assert.match(run('dayInfo()'),/Lifts taken/);
+ assert.equal(run('daySegments(q).length'),7);
+ assert.match(run('dayInfo()'),/1 · Gold Coast Funitel/);
+ assert.doesNotMatch(run('dayInfo()'),/Trails skied/);
+ run("state.dayMode='trails'");
  assert.match(run('dayInfo()'),/myTraffic:t-mountain-run/);
  assert.equal(run('Object.keys(countsFromDevice().counts).length'),0);
  assert.equal(run('summaryPayload(q).hits.length'),0);
@@ -561,4 +566,24 @@ test('guest delay flags suppress old medians, disappear on expiry and never over
  assert.equal(run('q.stalled=true;queueWarning(id)'),'Line may be stopped');
  assert.equal(run('lastContact-=45000;queueWarning(id)'),'');
  assert.equal(run("lastContact=Date.now();remote[id]={status:'hold',time:Date.now()};queueWarning(id)"),'');
+});
+test('My day defaults to actual lift segments, counts repeated rides and never invents a wait',()=>{
+ const run=reviewApp();
+ run(`const day=new SkiEngine(mountain,samplePoints(mountain)).summary();
+   const first=day.segments.find(s=>s.type==='lift');
+   day.segments.push({...first,start:day.end+1,end:day.end+1+first.durationSec*1000});
+   state.track=day;state.sample=true;sessionKey='sample';day.waits=[]`);
+ assert.equal(run("state.dayMode"),"lifts");
+ assert.equal(run("daySegments(day).length"),8);
+ assert.match(run("dayInfo()"),/8 · Gold Coast Funitel/);
+ assert.doesNotMatch(run("dayInfo()"),/Trails skied|Walk-on/);
+ run("state.focus=[first.startIndex,first.endIndex]");
+ assert.match(run("dayInfo()"),/Play ride/);
+ assert.match(run("dayInfo()"),/—<i><\/i><\/b><span>Line wait/);
+ run("state.focus=null;mode='recording'");
+ assert.match(run("dayInfo()"),/Lifts taken/);
+ assert.doesNotMatch(run("dayInfo()"),/Play ride|Play day/);
+ run("state.dayMode='trails'");
+ assert.equal(run("daySegments(day).length"),7);
+ assert.match(run("dayInfo()"),/Trails skied/);
 });

@@ -106,6 +106,11 @@
     await until('seven sample runs', () => title() === 'Sample day' &&
       find('#info .stats.trip > div:nth-child(3) b')?.textContent.trim() === '7', 12000);
     await click('.lapRail ' + action('run:0'));
+    await until('first recorded ride', () => title() === 'Gold Coast Funitel' && find(action('play'))?.textContent.includes('Play ride'));
+    await click('.lapRail ' + action('run:1'));
+    await until('next recorded ride', () => title() === 'Siberia Express');
+    await click(action('dayMode:trails'));
+    await click('.lapRail ' + action('run:0'));
     await until('first descent', () => title() === 'Run 1 of 7');
     await click('.lapRail ' + action('run:1'));
     await until('second descent', () => title() === 'Run 2 of 7');

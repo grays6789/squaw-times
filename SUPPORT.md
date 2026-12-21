@@ -24,7 +24,7 @@ A dash can mean too few reports, stale data or restricted access. Check [Palisad
 
 ## How do I review a run?
 
-Open a saved day in **My day**. Tap a number above the stats or tap the recorded route. Swipe across the numbers for later runs. Tap **Full day** to see all runs or **My day** to return to the log.
+Open **My day** to see the lifts you rode, including repeat rides. Tap a lift on the map or swipe through the lift names above your stats. Choose **Trails** to see descents, then tap a run number or its recorded route. Tap **Full day** to see all runs or **My day** to return to the log.
 
 In **Traffic**, choose **Find run** or tap a run. Choose **Areas** to select a square. Use the arrows or chart for hourly totals and **All day** to reset the time. **Show all** returns to the mountain.
 
