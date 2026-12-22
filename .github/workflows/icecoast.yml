@@ -7,6 +7,7 @@ on:
       - .github/workflows/icecoast.yml
       - Server/check-ice.mjs
       - Server/ice.mjs
+      - Server/resort.mjs
       - Server/status.mjs
       - Server/status.jsonc
       - Web/hours.js
@@ -52,7 +53,7 @@ jobs:
           ' > "$secrets_file"
           unset ICECOAST_API_KEY
           "$RUNNER_TEMP/kt-tools/node_modules/.bin/wrangler" deploy --config Server/status.jsonc --secrets-file "$secrets_file"
-      - name: Verify the public response and both Icecoast mountain IDs
+      - name: Verify the public response, the resort feed and both Icecoast mountain IDs
         env:
           ICECOAST_API_KEY: ${{ secrets.ICECOAST_API_KEY }}
         run: node Server/check-ice.mjs

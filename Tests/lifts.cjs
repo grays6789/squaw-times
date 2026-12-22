@@ -641,7 +641,7 @@ test('My Day preview leaves the selected date, saved recordings, waits and traff
  assert.equal(run('state.side'),'Alpine');
  assert.match(run('dayInfo()'),/Try sample[\s\S]*history:record-real/);
 });
-test('Morning lifts scheduled by Icecoast appear with their opening times',()=>{
+test('Morning lifts say Scheduled and keep their opening times',()=>{
  const morning=Date.parse('2027-01-12T15:30:00Z');
  const run=app({},morning);
  const row=(name,status,extra={})=>({side:'Palisades',name,status,observedAt:morning,...extra});
@@ -659,19 +659,12 @@ test('Morning lifts scheduled by Icecoast appear with their opening times',()=>{
  assert.equal(run("reportFor('l-kt-22').closes"),960);
  assert.equal(run("reportFor('l-exhibition').opens"),undefined);
  assert.equal(run("reportFor('l-belmont').opens"),undefined);
+ // Each lift says Scheduled in its own row, in the same place and format as Open.
  const html=run('liftList()');
- const plan=html.match(/<section class="morningPlan"[\s\S]*?<\/section>/)?.[0]||'';
- assert.match(plan,/Scheduled this morning/);
- assert.match(plan,/7 lifts · first at 8:30 AM/);
- const order=[...plan.matchAll(/<b>([^<]+)<\/b>/g)].map(m=>m[1]);
- assert.deepEqual(order,['8:30 AM','9:00 AM','10:00 AM','Delayed','Time TBA']);
- assert.match(plan,/data-act="pick:l-gold-coast-funitel"/);
- assert.doesNotMatch(plan,/l-big-blue-express/);
- assert.match(html,/Opens 9:00 AM/);
- run("state.sort='open'");
- assert.doesNotMatch(run('liftList()'),/morningPlan/);
- run("state.sort='popular';state.side='Alpine'");
- assert.doesNotMatch(run('liftList()'),/morningPlan/);
+ const shown=id=>html.match(new RegExp('data-lift="'+id+'"[\\s\\S]*?</button>'))[0];
+ assert.match(shown('l-kt-22'),/<span class="status scheduled">Scheduled<\/span>/);
+ assert.match(shown('l-big-blue-express'),/<span class="status open">Open<\/span>/);
+ assert.doesNotMatch(html,/Scheduled this morning|Opens \d/);
  // The saved copy keeps the schedule across a relaunch.
  const bag={};
  receive(app(bag,morning),{icecoast:[row('KT-22 Express','scheduled',{opens:540})]});
@@ -717,4 +710,40 @@ test('saved days are counted again after detection improves or a partial save gr
  run("write('days',[{id:'record-a',t:pts[0].t,runs:3,vert:'1',complete:false}])");
  await run('rebuildPassLog(day)');
  assert.equal(run('reads'),1);
+});
+
+test('The resort feed leads, Icecoast fills gaps, and each is credited',()=>{
+ const run=app(),resort=(name,status,extra={})=>({side:'Palisades',name,status,observedAt:winterNoon-60000,...extra});
+ receive(run,{icecoast:[ice('KT-22','closed'),ice('Murphy','open')],resort:[resort('KT-22 Express','open',{opens:540,closes:960})]});
+ assert.equal(run("reportFor('l-kt-22').status"),'open');
+ assert.equal(run("reportFor('l-kt-22').origin"),'Palisades Tahoe');
+ assert.equal(run("reportFor('l-murphy').origin"),'Icecoast');
+ // A newer Icecoast copy on the community board cannot override it either.
+ run("board.resort=parseStatus({icecoast:["+JSON.stringify(ice('KT-22','closed'))+"]})");
+ assert.equal(run("reportFor('l-kt-22').status"),'open');
+ assert.match(run('liftList()'),/Lift status via <a[^>]+palisadestahoe\.com[^>]+>Palisades Tahoe<\/a> · <a[^>]+icecoast/);
+ // Once the resort report is old, a fresh Icecoast report takes over.
+ const late=app();
+ receive(late,{icecoast:[ice('KT-22','hold')],resort:[resort('KT-22 Express','open',{observedAt:winterNoon-20*60000})]});
+ assert.equal(late("reportFor('l-kt-22').status"),'hold');
+});
+test('Mid-station status and planned hours survive a relaunch',()=>{
+ const bag={};
+ receive(app(bag),{resort:[{side:'Alpine',name:'Treeline Cirque',status:'partial',observedAt:winterNoon},{side:'Palisades',name:'Red Dog',status:'scheduled',planned:true,opens:780,closes:960,observedAt:winterNoon}]});
+ const run=app(bag);run('restoreOperations()');
+ assert.equal(run("reportFor('l-treeline-cirque').status"),'partial');
+ assert.equal(run("reportFor('l-red-dog-express').planned"),true);
+ assert.match(run('liftList()'),/status scheduled/);
+});
+test('Reaching the posted hour or switching provider never announces an opening',()=>{
+ const step=(first,second)=>{
+  const run=app();run("globalThis.toasts=[];globalThis.toast=t=>toasts.push(t);globalThis.t0=Date.now()");
+  receive(run,first);run('announceActivity();Date.now=()=>t0+300000');
+  receive(run,second);run('announceActivity()');
+  return run('toasts.length')
+ };
+ const row=(status,time,extra={})=>({side:'Palisades',name:'KT-22 Express',status,observedAt:time,...extra}),next=winterNoon+300000;
+ assert.equal(step({resort:[row('scheduled',winterNoon,{planned:true})]},{resort:[row('open',next)]}),0);
+ assert.equal(step({icecoast:[row('scheduled',winterNoon)]},{resort:[row('open',next)]}),0);
+ assert.equal(step({resort:[row('hold',winterNoon)]},{resort:[row('open',next)]}),1);
 });

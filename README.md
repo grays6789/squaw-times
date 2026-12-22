@@ -35,7 +35,7 @@ While Today is visible, the app checks on launch or return and at five-minute cl
 
 ## Lift data
 
-[Icecoast](https://icecoast.us/developers) is the sole source of external operating status. The app reads the [public cache](https://kt-times-status.graysonflynn114.workers.dev/api/status) without location permission or a group account. It checks the mountain, lift and original observation time. Icecoast can go hours between checks, so a report older than 15 minutes stays visible with its time and never triggers an alert. Reports expire when the Tahoe date changes. The trail directory and map remain available. Use the [Mountain Report](https://www.palisadestahoe.com/mountain-information/mountain-report), signs and patrol for trail access.
+Lift status and hours come first from the resort's public lift feed (`Server/resort.mjs`), with [Icecoast](https://icecoast.us/developers) covering lifts it leaves out and outages. The app reads the [public cache](https://kt-times-status.graysonflynn114.workers.dev/api/status) without location permission or a group account. It checks the mountain, lift and original observation time. Icecoast can go hours between checks, so a report older than 15 minutes stays visible with its time and never triggers an alert. Reports expire when the Tahoe date changes. The trail directory and map remain available. Use the [Mountain Report](https://www.palisadestahoe.com/mountain-information/mountain-report), signs and patrol for trail access.
 
 Ahsoka and Big Carpet have approximate map positions. Only lifts with a matching report receive a status. A missing wait never counts as zero. KT Times measurements take priority over forecasts.
 

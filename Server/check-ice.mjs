@@ -1,6 +1,7 @@
 // One deployment diagnostic, independent of the scheduled cache. Only counts,
 // HTTP codes and names matched against our own map enter the Actions log.
 import {icecoastSources,mountainLifts,parseIcecoast,clockMinutes} from './ice.mjs';
+import {parseResort,resortFeed,resortState} from './resort.mjs';
 import {readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
 const endpoint="https://kt-times-status.graysonflynn114.workers.dev/api/status";
@@ -8,9 +9,21 @@ const res=await fetch(endpoint,{redirect:"error",signal:AbortSignal.timeout(1500
 assert.equal(res.status,200);
 const publicFeed=await res.json();
 assert(Array.isArray(publicFeed.icecoast));
-console.log("Public status endpoint OK. Fresh rows:",publicFeed.icecoast.length);
+assert(Array.isArray(publicFeed.resort));
+console.log("Public status endpoint OK. Icecoast rows:",publicFeed.icecoast.length,"Resort rows:",publicFeed.resort.length);
 const {lifts}=JSON.parse(readFileSync(new URL('../Web/mountain.json',import.meta.url)));
 for(const lift of lifts) assert.equal(globalThis.IceLifts.find(lift.name,lift.side),lift.id);
+const resort=await fetch(resortFeed,{headers:{"Accept":"application/json"},redirect:"error",signal:AbortSignal.timeout(15000)});
+console.log("Resort feed HTTP",resort.status);
+if(!resort.ok)process.exitCode=1;
+else{
+  const raw=await resort.json(),all=(raw.MountainAreas||[]).flatMap(a=>a.Lifts||[]);
+  const known=all.filter(l=>globalThis.IceLifts.find(l.Name,"Palisades")||globalThis.IceLifts.find(l.Name,"Alpine"));
+  const unread=[...new Set(all.map(l=>l.StatusEnglish).filter(s=>!resortState(s)))].slice(0,5);
+  const usable=parseResort(raw,Date.now()).length;
+  console.log("Resort lifts",all.length,"mapped",known.length,"usable now",usable,"unreadable statuses",unread,"updated",raw.LastUpdate);
+  if(!known.length || globalThis.TahoeHours.windowAt(Date.now()).active && !usable)process.exitCode=1;
+}
 for(const [source,{side,slug}] of icecoastSources){
   const resp=await fetch("https://api.icecoast.us/api/v1/mountains/"+slug+"?include=lifts",{
     headers:{"X-API-Key":process.env.ICECOAST_API_KEY,"Accept":"application/json"},

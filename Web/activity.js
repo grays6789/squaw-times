@@ -35,13 +35,15 @@ function announceActivity(now=Date.now()){
    const current=reportFor(id),prior=priorReports.get(id);
    if(!current||!validStamp(current.time,now))continue;
    if(!prior||current.time>prior.time){
-     if(current.status==='open'&&waitingReport(prior)&&validStamp(prior.time,now)&&
+     // Only one provider changing its own report confirms an opening. The clock
+     // reaching the posted hour, or a switch of provider, does not.
+     if(current.status==='open'&&waitingReport(prior)&&!prior.planned&&prior.origin===current.origin&&validStamp(prior.time,now)&&
         ![remote[id],board.resort?.[id]].some(v=>waitingReport(v)&&v.time>=current.time&&validStamp(v.time,now))){
        recentOpenings.set(id,current.time);
        alerts.push(alertText(id,true))
      }
      if(current.status!=='open')recentOpenings.delete(id);
-     priorReports.set(id,{status:current.status,time:current.time})
+     priorReports.set(id,{status:current.status,time:current.time,origin:current.origin,planned:current.planned})
    }
    const u=movement(id,now);if(!u)continue;
    const previous=notified[id];
