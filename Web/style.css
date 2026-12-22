@@ -288,7 +288,7 @@ header .rec svg{color:#ed431e}
 .liftHome .liftItem{gap:6px}
 .liftHome .liftItem .rowtext{display:block}
 .liftHome .liftItem .rowtext strong{font-size:19px;line-height:1.17;letter-spacing:-.58px}
-.liftHome .liftItem.closed .rowtext strong,.liftHome .liftItem.scheduled .rowtext strong{color:#536574;font-size:17px}
+.liftHome .liftItem.closed .rowtext strong{color:#536574;font-size:17px}
 .liftHome .liftItem.hasTime .liftRow{min-height:77px;padding-block:10px}
 .liftHome .liftZone .liftItem .hours{font:700 17px/1.2 Cond,Body,sans-serif;letter-spacing:.1px;color:#405b70}
 .liftHome .liftItem.closed strong,.liftHome .liftItem.unknown strong{color:#435664}
@@ -607,9 +607,3 @@ header .brand img{border-radius:23%;outline:1px solid #ffffff3b}header .brand i{
  .tourCopy{padding-top:8px}
  #tourTitle{font-size:32px}
 }
-.morningPlan{margin:16px var(--g) 4px;padding:14px 16px 10px;background:#edf4f8;border-radius:12px;color:#294457}
-.morningPlan h2{font-size:15px;letter-spacing:-.2px;margin:0 0 6px}.morningPlan h2 small{font-size:12px;color:#4c6475}.morningPlan h2 small a{color:inherit}
-.planRow{display:flex;gap:12px;align-items:baseline;padding:7px 0;border-top:1px solid #d6e3ec}.planRow:first-of-type{border-top:0}
-.planRow b{flex:none;width:68px;font:13px Mono;letter-spacing:.2px;color:var(--ink)}.planRow span{display:flex;flex-wrap:wrap;gap:4px 12px}
-.planRow button{font-size:14px;color:var(--ink);padding:2px 0;min-height:28px;text-align:left}.planRow button:hover{color:var(--red)}
-.opensAt{color:#294457}

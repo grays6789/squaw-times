@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import worker,{MountainStatus} from "./status.mjs";
 import {clockMinutes,icecoastSources,mountainLifts,parseIcecoast} from "./ice.mjs";
+import {parseResort,resortState,cleanResort} from "./resort.mjs";
+import {readFileSync} from "node:fs";
 import {randomBytes} from "node:crypto";
 const savedFetch=globalThis.fetch, savedNow=Date.now;
 let now=Date.parse("2027-01-08T05:55:00-08:00");
@@ -15,8 +17,16 @@ const service=new MountainStatus({storage},env);
 env.STATUS={idFromName:s=>s,get:()=>({fetch:(url,opts)=>service.fetch(new Request(url,opts))})};
 const read=async()=> (await worker.fetch(new Request("https://app.example/api/status"),env)).json();
 const tick=(t=now)=>worker.scheduled({scheduledTime:t},env);
-let calls=0;
+let calls=0,resortCalls=0,resortDown=true;
+const snapshot=JSON.parse(readFileSync(new URL('../Tests/fixtures/resort-feed.json',import.meta.url)));
+const feedAt=t=>({...snapshot,LastUpdate:new Date(t).toISOString()});
 globalThis.fetch=async (url,options)=>{
+  if(new URL(url).hostname==="mtnpowder.com"){
+    resortCalls++;
+    assert.equal(options.headers["X-API-Key"],undefined);
+    assert.equal(options.redirect,"manual");
+    return resortDown?new Response("<html>",{status:503}):Response.json(feedAt(now));
+  }
   assert.equal(new URL(url).hostname,"api.icecoast.us");
   assert.equal(options.headers["X-API-Key"],env.ICECOAST_API_KEY);
   // Cloudflare throws on redirect:"error", which Node accepts.
@@ -32,7 +42,7 @@ try {
   await tick();assert.equal(calls,0);
   now+=300000;
   await tick(now-300000);assert.equal(calls,0);
-  await Promise.all([tick(),tick(),tick()]);assert.equal(calls,2);
+  await Promise.all([tick(),tick(),tick()]);assert.equal(calls,2);assert.equal(resortCalls,1);
   assert.equal((await worker.fetch(new Request("https://app.example/api/status",{method:"POST"}),env)).status,404);
   const initial=await read();
   assert.equal(initial.icecoast.length,2);
@@ -66,5 +76,39 @@ try {
   assert.deepEqual(seen(null,minutes(3)),[]);
   assert.equal(record(now,now,{id:"another-mountain"}),null);
   assert.equal(record(now,now,{lifts:undefined}),null);
+  // Every lift in a real copy of the feed maps to the app: 24 of 39 open, as the resort counted.
+  const at=t=>Date.parse("2026-12-22T"+t+":00-08:00");
+  const rowsAt=t=>parseResort(feedAt(at(t)),at(t)), pick=(rows,name)=>rows.find(r=>r.name===name);
+  const noon=rowsAt("12:38"), count=(rows,...s)=>rows.filter(r=>s.includes(r.status)).length;
+  assert.equal(noon.length,39);
+  assert.equal(count(noon,"open","partial"),24);
+  assert.equal(pick(noon,"Treeline Cirque").status,"partial");
+  assert.deepEqual(pick(noon,"Red Dog"),{name:"Red Dog",side:"Palisades",status:"open",observedAt:at("12:38"),opens:540,closes:960});
+  // Lifts closed for weeks still list 9 to 4. That must not read as an opening time.
+  assert.deepEqual(pick(noon,"KT-22 Express"),{name:"KT-22 Express",side:"Palisades",status:"closed",observedAt:at("12:38")});
+  // Left marked open overnight: scheduled before the posted hours, closed after them.
+  const dawn=rowsAt("06:30");
+  assert.equal(count(dawn,"open","partial"),0);
+  assert.equal(count(dawn,"scheduled"),24);
+  assert.deepEqual(pick(dawn,"High Camp Carpet"),{name:"High Camp Carpet",side:"Palisades",status:"scheduled",observedAt:at("06:30"),planned:true,opens:600,closes:930});
+  assert.equal(pick(rowsAt("08:50"),"Base to Base Gondola to Alpine").status,"open");
+  assert.equal(pick(rowsAt("15:35"),"Shirley Lake Express").status,"closed");
+  assert.equal(pick(rowsAt("15:35"),"Red Dog").status,"open");
+  // Yesterday's feed, a future one or junk is never used.
+  assert.deepEqual(parseResort(feedAt(at("12:38")-86400000),at("12:38")),[]);
+  assert.deepEqual(parseResort(feedAt(at("14:00")),at("12:38")),[]);
+  for(const junk of [null,{},{LastUpdate:"--"},{LastUpdate:new Date(now).toISOString(),MountainAreas:[{Lifts:[null,{Name:"Fake",StatusEnglish:"open"},{Name:"Red Dog",StatusEnglish:"open"}]}]}])
+    assert.deepEqual(parseResort(junk,now),[]);
+  for(const [text,state] of [["wind_hold","hold"],["Delayed","delayed"],["anticipated_weather_impact","delayed"],["scheduled","scheduled"],["not_open",null],["--",null],[3,null]])
+    assert.equal(resortState(text),state,String(text));
+  assert.equal(cleanResort(noon,at("12:38")+86400000).length,0);
+  // The resort feed works without an Icecoast key and survives an outage of its own.
+  resortDown=false;delete env.ICECOAST_API_KEY;
+  now=Date.parse("2027-01-08T10:00:00-08:00");await tick();
+  const live=await read();
+  assert.equal(live.resort.length,39);
+  resortDown=true;now+=300000;await tick();
+  assert.deepEqual((await read()).resort,live.resort);
+  console.log("Resort feed mapping, posted hours, expiry and outages passed.");
   console.log("Status cache, call limits, public fields, failures, expiry and opening times passed.");
 } finally {globalThis.fetch=savedFetch; Date.now=savedNow}
