@@ -54,7 +54,12 @@ final class Recorder: NSObject, ObservableObject, CLLocationManagerDelegate {
         super.init()
         manager.delegate = self
         manager.activityType = .fitness
-        manager.desiredAccuracy = kCLLocationAccuracyBest
+        UIDevice.current.isBatteryMonitoringEnabled = true
+        chooseAccuracy()
+        NotificationCenter.default.addObserver(self, selector: #selector(batteryChanged),
+            name: UIDevice.batteryLevelDidChangeNotification, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(batteryChanged),
+            name: UIDevice.batteryStateDidChangeNotification, object: nil)
         manager.distanceFilter = kCLDistanceFilterNone
         manager.pausesLocationUpdatesAutomatically = false
         manager.showsBackgroundLocationIndicator = true
@@ -68,6 +73,11 @@ final class Recorder: NSObject, ObservableObject, CLLocationManagerDelegate {
                 sessionID = open.id
                 open.count = points.count
                 open.lastFix = points.last?.date
+                // iOS can end the app in a pocket. That was not a pause, so carry on
+                // as soon as the app is open again instead of waiting for Resume.
+                if open.activeSince != nil, let last = open.lastFix, -last.timeIntervalSinceNow < 90 * 60 {
+                    wantsStart = true
+                }
                 open.suspend(at: open.lastFix ?? open.start)
                 try store.save(open)
                 today = open
@@ -75,6 +85,19 @@ final class Recorder: NSObject, ObservableObject, CLLocationManagerDelegate {
                 note = "Recovered a paused recording. Resume or finish your day."
             }
         } catch { self.alertMessage = "The local archive could not be opened. " + error.localizedDescription }
+    }
+
+    /// The navigation setting also uses the motion sensors, which helps in trees and
+    /// cabins but costs power. Fall back to plain GPS before the battery runs out.
+    private func chooseAccuracy() {
+        let device = UIDevice.current
+        let low = device.batteryState == .unplugged && device.batteryLevel >= 0 && device.batteryLevel < 0.3
+        let wanted = low ? kCLLocationAccuracyBest : kCLLocationAccuracyBestForNavigation
+        if manager.desiredAccuracy != wanted { manager.desiredAccuracy = wanted }
+    }
+
+    @objc private func batteryChanged() {
+        DispatchQueue.main.async { [weak self] in self?.chooseAccuracy() }
     }
 
     func start() {

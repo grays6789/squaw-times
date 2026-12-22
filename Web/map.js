@@ -92,7 +92,7 @@ const atlas=(()=>{
    if(!force&&occupied.some(r=>L<r[1]&&R>r[0]&&T<r[3]&&B>r[2]))return false;
    occupied.push([L,R,T,B]);return true
  }
- function tint(id){let n=atTime(id);if(!n)return '#8a9cad';let mul=state.hour<0?1:.28;return colors[[60,125,220,360,550,Infinity].findIndex(a=>a*mul>n)]}
+ function tint(id){let n=atTime(id);if(!n)return '#8a9cad';if(privateTraffic())return colors[Math.min(5,n)];let mul=state.hour<0?1:.28;return colors[[60,125,220,360,550,Infinity].findIndex(a=>a*mul>n)]}
  const sPts=f=>f.path.map(pt=>xy(...pt));
  const onlyOpen=()=>state.tab==='map'&&state.mapMode==='open';
  // Before opening, the Open lifts view also shows the lifts scheduled to run today.
@@ -103,6 +103,8 @@ const atlas=(()=>{
    if(focused())return focusRuns.includes(f);
    return f.side===state.side&&state.mapMode!=='lifts'&&(!onlyOpen()||z>=.32)
  }
+ // Name the runs with passes before longer runs nobody has skied.
+ const labelRank=r=>state.sel===r.id?1e6:r.lengthM+(state.tab==='traffic'&&atTime(r.id)?1e5:0);
  const singleTrail=()=>state.tab==='map'&&feat[state.sel]?.level;
  const drawLifts=()=>focused()||state.layers.lifts&&!singleTrail()&&!(state.tab==='map'&&state.mapMode==='runs');
  const stationCache=new WeakMap();
@@ -304,9 +306,9 @@ const atlas=(()=>{
     if(!replay&&state.tab!=='map'&&(!small()||z>.23))for(let [x,y,t] of zones){let [u,v]=xy(x,y);if(can(u,v,t.length*8.7+8,23)){
       g.save();if('letterSpacing' in g)g.letterSpacing='1.5px';text(t,u,v,'700 12px Body','#3b5164',3.4);g.restore()
     }}
-    if((focused()||!small()||traffic||state.mapMode==='runs'||z>=.24||selected?.level)&&!replay&&!(traffic&&state.cellMode)&&(state.layers.trails||traffic))for(let r of (focused()?focusRuns:mountain.trails).slice().sort((a,b)=>(state.sel===b.id?1e6:b.lengthM)-(state.sel===a.id?1e6:a.lengthM))){
+    if((focused()||!small()||traffic||state.mapMode==='runs'||z>=.24||selected?.level)&&!replay&&!(traffic&&state.cellMode)&&(state.layers.trails||traffic))for(let r of (focused()?focusRuns:mountain.trails).slice().sort((a,b)=>labelRank(b)-labelRank(a))){
       if(singleTrail()&&r!==selected&&z<.75)continue;
-      if(!visible(r)||r.lengthM*z<(focused()?15:traffic?27:68)&&state.sel!==r.id)continue;
+      if(!visible(r)||r.lengthM*z<(focused()?15:traffic?27:68)&&state.sel!==r.id&&!(traffic&&!state.cellMode&&atTime(r.id)))continue;
       let pts=sPts(r), t=r.name.split(' (')[0],n=traffic&&!state.cellMode?atTime(r.id):null;
       if(traffic&&!n&&state.sel!==r.id&&z<.24)continue;
       if(n)t+='  '+n;

@@ -57,6 +57,14 @@ function trafficHours(){
  if(state.hour>=0)hours.add(state.hour);
  return [...hours].sort((a,b)=>a-b)
 }
+// Every run you skied, including short ones the map has no room to label.
+function skiedRuns(){
+ const rows=mountain.trails.filter(t=>canonical(t.id)===t.id&&atTime(t.id)).sort((a,b)=>atTime(b.id)-atTime(a.id)||a.name.localeCompare(b.name));
+ const other=atTime('unnamed'),passes=n=>n+(n===1?' pass':' passes');
+ if(!rows.length&&!other)return '';
+ return '<h3>Runs you skied</h3>'+rows.map(t=>`<button class="dayRow" data-act="pick:${t.id}">${ico('route',18)}<span><strong>${esc(t.name)}</strong><small>${passes(atTime(t.id))}</small></span>${ico('chevron-right',16)}</button>`).join('')+
+  (other?`<button class="dayRow" data-act="areaMode">${ico('square-dashed',18)}<span><strong>Off the named runs</strong><small>${other} ${other===1?'descent':'descents'} · See Areas</small></span>${ico('chevron-right',16)}</button>`:'')
+}
 function trafficInfo(){
  const id=state.sel||'all',r=feat[id],area=id!=='all'&&!r,hr=state.hour,n=atTime(id),data=trafficCounts()[canonical(id)]?.hours||{},hi=Math.max(1,...Object.values(data));
  const mine=privateTraffic(),old=legacyTraffic(),hrs=trafficHours();
@@ -79,6 +87,7 @@ function trafficInfo(){
  ${iconBtn('playhour',autoHour?'pause':'play',autoHour?'Pause':'Replay hours')}</div>
  <div class="bars">${hrs.map(h=>`<button data-act="hour:${h}" class="${h===hr?'cur':''}" aria-pressed="${h===hr}" aria-label="${hour(h)}, ${data[h]??'no report'}" title="${hour(h)} · ${numOrDash(data[h])}"><div><i style="height:${data[h]?Math.max(6,100*data[h]/hi):3}%"></i></div><span>${h%12||12}${h===hrs[0]||h===12?h<12?'a':'p':''}</span></button>`).join('')}</div>
  <p class="note">${hint}</p>
+ ${mine&&id==='all'&&!state.cellMode?skiedRuns():''}
  ${mine&&state.track?btn('tab:day','Back to My day','chevron-left','secondary wide'):''}
  ${r?btn('trail:'+r.id,'Run details','mountain-snow','secondary wide'):''}
  ${id!=='all'?btn('trafficHelp','How counts work','info','bare'):''}

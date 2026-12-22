@@ -22,21 +22,23 @@ async function saveRecord(complete){
 }
 // Keep precise lap start times local. Only cumulative counts per hour
 // and a random, date-scoped recording ID are eligible for upload.
-function passBuckets(q){
+// Descents that crossed no mapped run stay on this device as 'unnamed'.
+function passBuckets(q,local=false){
  if(q?.preview)return [];
- const seen=new Set(), totals=new Map();
+ const seen=new Set(), totals=new Map(), named=new Set(q.hits.filter(h=>h.trailId).map(h=>h.lap));
  function add(lap,spot,date,hour){
    const key=lap+'/'+spot;
    if(seen.has(key))return;
    seen.add(key);
    const bucket=date+'/'+spot+'/'+hour;
-   if(!totals.has(bucket))totals.set(bucket,{date,hour,passes:0,...(spot==='all'?{whole:true}:spot.startsWith('t-')?{trailId:spot}:{cellId:spot})});
+   if(!totals.has(bucket))totals.set(bucket,{date,hour,passes:0,...(spot==='all'?{whole:true}:spot==='unnamed'?{unnamed:true}:spot.startsWith('t-')?{trailId:spot}:{cellId:spot})});
    totals.get(bucket).passes++;
  }
  for(const hit of q.hits){
    if(!Number.isFinite(hit.lap))continue;
    const {date,hour}=SkiEngine.clock(hit.lap);
    add(hit.lap,'all',date,hour);
+   if(local&&!named.has(hit.lap))add(hit.lap,'unnamed',date,hour);
    add(hit.lap,canonical(hit.trailId||hit.cellId),hit.date,hit.hour);
  }
  return [...totals.values()]
@@ -56,19 +58,24 @@ function passPayload(q){
  }
  return {hits,recording:keys[key]}
 }
-function localCount(q){
+// Counts are derived from the saved points. The stamp makes a day count again
+// after detection improves, or when only part of it had been saved before.
+const PASS_VERSION=2;
+const passStamp=d=>PASS_VERSION+(d.complete===false?'/'+d.runs+'/'+d.vert:'');
+function localCount(q,day={}){
  if(q?.preview||!q?.points?.length)return;
- const cache=read('passLog',{});cache[q.start]=passBuckets(q);
- write('passLog',cache)
+ const cache=read('passLog',{}),stamps=read('passStamps',{});cache[q.start]=passBuckets(q,true);
+ stamps[q.start]=passStamp(day);
+ if(write('passLog',cache))write('passStamps',stamps)
 }
 // Upgrade old local summaries from saved points without sharing anything.
 async function rebuildPassLog(day){
  const saved=read('days',[]).filter(d=>SkiEngine.clock(d.t).date===day);
- const cache=read('passLog',{});
+ const cache=read('passLog',{}),stamps=read('passStamps',{});
  for(const d of saved){
-   if(Object.hasOwn(cache,d.t)||d.id===sessionKey&&isTracking())continue;
+   if(Object.hasOwn(cache,d.t)&&stamps[d.t]===passStamp(d)||d.id===sessionKey&&isTracking())continue;
    const points=await dbEntry('get',d.id);
-   if(points?.length&&read('days',[]).some(a=>a.id===d.id))localCount(new SkiEngine(mountain,points).summary());
+   if(points?.length&&read('days',[]).some(a=>a.id===d.id))localCount(new SkiEngine(mountain,points).summary(),d);
  }
 }
 // A replay has no recording key. Leave the selected Tahoe date, traffic
@@ -95,7 +102,7 @@ async function viewTrack(key){
  hideModal();
  try{
   const p=await dbEntry('get',key);if(!p?.length)throw Error('Day unavailable.');
-  const q=new SkiEngine(mountain,p).summary();source(SkiEngine.clock(q.start).date);navigateTrack(q,key,read('days',[]).find(d=>d.id===key)?.title||'Saved day');localCount(q);state.myPasses=true;sync()
+  const q=new SkiEngine(mountain,p).summary();source(SkiEngine.clock(q.start).date);const saved=read('days',[]).find(d=>d.id===key);navigateTrack(q,key,saved?.title||'Saved day');localCount(q,saved);state.myPasses=true;sync()
  }catch(e){toast(e.message)}
 }
 async function importTrack(data){
@@ -127,7 +134,7 @@ function beginWatch(){
 }
 function trouble(msg){geoError=msg;toast(msg);if(engine&&!engine.points.length){if(watchId!==null)navigator.geolocation.clearWatch(watchId);watchId=null;mode='idle';engine=null;state.track=null}render()}
 function receive(point){
- if(!engine||(mode!=='recording'&&!(nativeApp&&mode==='paused'&&point?.recovered)))return;
+ if(!engine||(mode!=='recording'&&!(nativeApp&&['paused','finishing'].includes(mode))))return;
  const result=engine.add(point);if(!result)return;
  geoError='';state.fix=[result.lng,result.lat];if(engine.points.length===1){if(inMap(state.fix))atlas.center(state.fix);else toast('Outside the resort map. Only private GPS stats are available.')}
  if(Date.now()-lastSummary<900){clearTimeout(gpsTimer);gpsTimer=setTimeout(snapshot,950)}else snapshot()
@@ -138,7 +145,8 @@ function gpsReport({liftId,end,seconds,quality}){
 function snapshot(){
  if(!engine)return;const previousWaits=state.track?.waits?.filter(w=>w.verified).length||0;lastSummary=Date.now();state.track=engine.summary();if(typeof ownMeasurement==='function')ownMeasurement(state.track);
  if(Date.now()-lastSaveAt>15000)saveRecord(false);if(Date.now()-lastPush>=30000||state.track.ascents.at(-1)?.observedAt>lastPush)submitTrack(state.track,false);
- if(state.tab==='day'||state.tab==='lifts'&&state.track.waits.filter(w=>w.verified).length!==previousWaits||state.sel?.startsWith('l-')&&state.track.waits.filter(w=>w.verified).length!==previousWaits)refreshInfo();else atlas.refresh()
+ if(state.tab==='day'||state.tab==='lifts'&&state.track.waits.filter(w=>w.verified).length!==previousWaits||state.sel?.startsWith('l-')&&state.track.waits.filter(w=>w.verified).length!==previousWaits)refreshInfo();
+ else if(state.tab==='traffic'){personalPasses=countsFromDevice().counts;if(privateTraffic())refreshInfo();else atlas.refresh()}else atlas.refresh()
 }
 async function submitTrack(q,force){
  if(!q||q.preview||sessionName!=='Recorded day'||!sessionKey?.startsWith('record-')||!(shareWaits||shareHits)||offline)return;const sid=sessionKey;if(pending){if(!force)return;await pending;if(sid!==sessionKey||!shareWaits&&!shareHits)return;}
@@ -148,12 +156,29 @@ async function submitTrack(q,force){
  let done;pending=new Promise(resolve=>done=resolve);const sending=pending;lastPush=Date.now();
  try{await sendApi('POST',{hits,recording,waits,...activity});if(sessionKey===sid&&shareWaits)queueShared=!!activity.queue;sync()}catch(e){toast('Saved locally. '+e.message)}finally{if(pending===sending)pending=false;done()}
 }
-function pauseGPS(){if(!engine)return;
+function pauseGPS(){if(!engine||mode==='finishing')return;
  if(mode==='recording'){mode='paused';engine.pause();if(nativeApp)nativeApp.pause();else if(watchId!==null)navigator.geolocation.clearWatch(watchId);watchId=null;snapshot()}
  else{mode='recording';if(nativeApp)nativeApp.resume();else beginWatch()}
  render()
 }
+// iOS holds back fixes for this page while the phone is locked. End the native
+// recording first. It sends every remaining fix, then reports that it is idle,
+// so ending right after unlocking cannot drop the last runs.
+let finishTimer,finishCount;
+function finishGPS(){
+ if(!engine||mode==='finishing')return;
+ if(!nativeApp)return endGPS();
+ hideModal();mode='finishing';setBackgroundSharing(false);nativeApp.stop();render();toast('Saving the rest of your day…');
+ finishCount=-1;clearInterval(finishTimer);
+ finishTimer=setInterval(()=>{
+  if(mode!=='finishing')return clearInterval(finishTimer);
+  const count=engine.points.length+engine.rejected;
+  if(count===finishCount)endGPS(false);
+  finishCount=count
+ },5000)
+}
 async function endGPS(stopNative=true){
+ clearInterval(finishTimer);
  if(!engine)return;hideModal();clearTimeout(gpsTimer);
  if(watchId!==null)navigator.geolocation.clearWatch(watchId);watchId=null;mode='idle';
  const q=engine.summary(),finishedKey=sessionKey;if(typeof ownMeasurement==='function')ownMeasurement(q);engine=null;state.dayMode='all';state.focus=null;state.cursor=null;state.expanded=false;state.track=q.points.length?q:null;state.tab='day';state.open=true;state.sel=null;state.fix=null;
@@ -170,6 +195,7 @@ function initNative(){
  addEventListener('squaw-state',e=>{
   const {status,message}=e.detail,initial=firstState;
   firstState=false;
+  if(mode==='finishing'&&(status==='recording'||status==='paused'))return;
   if(status==='recording'||status==='paused'){if(!engine)readySession();if(e.detail.session)sessionKey='record-'+e.detail.session;mode=status;render()}
   else if(status==='denied'||status==='error')trouble(message||'Location unavailable.');
   else if(status==='idle'&&engine)endGPS(false);

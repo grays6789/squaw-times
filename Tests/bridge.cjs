@@ -15,7 +15,7 @@ const ctx = {
   addEventListener: (type, action) => { listeners[type] = action },
   document: {querySelector: () => null, querySelectorAll: () => []},
   location: {protocol: 'file:'},
-  setTimeout: () => {}, clearTimeout: () => {}, clearInterval: () => {},
+  setInterval: () => 1, setTimeout: () => {}, clearTimeout: () => {}, clearInterval: () => {},
   matchMedia: () => ({matches: true}),
   localStorage: {getItem: k => local[k], setItem: (k,v) => { local[k] = v }},
   toast: () => {}, atlas: {fit(){}, center(){}, refresh(){}}, render: () => {},
@@ -85,5 +85,22 @@ assert.equal(requests[0].action,'latest');
   assert.equal(run('state.focus[0]'),run('state.track.runs[0].startIndex'));
   run('runFocus(-1)');
   assert.equal(run('state.track.points.length'),lastCount+1);
+
+  // Unlock and end at once. Fixes held back while locked still reach the day.
+  fire('state', {status: 'idle', session: ''});
+  fire('state', {status: 'recording', session: 'locked', samples: 0, start: pts[0].t});
+  const half = pts.length >> 1;
+  for (const p of pts.slice(0, half)) fire('gps', p);
+  await run('finishGPS()');
+  assert.equal(requests.at(-1).action, 'stop');
+  assert.equal(run('mode'), 'finishing');
+  run('pauseGPS()');
+  assert.equal(run('mode'), 'finishing');
+  for (const p of pts.slice(half)) fire('gps', p);
+  fire('state', {status: 'idle', session: ''});
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(run('mode'), 'idle');
+  assert.equal(tracks.get('record-locked').length, pts.length);
+  assert.equal(run('state.track.runs.length'), 7);
   console.log('Bridge checks passed. 7 descents, 7 waits, GPX export, paused recovery and reopening saved days.');
 })().catch(error => { console.error(error); process.exitCode = 1 });
