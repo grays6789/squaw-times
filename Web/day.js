@@ -116,8 +116,11 @@ function dayInfo(){
     <input id="position" type="range" min="${a}" max="${b}" value="${idx}" aria-label="Replay position" style="width:100%;margin:8px 0;accent-color:currentColor">`;
 
   }
-  if(!ride)html+=trio(stat(Math.round(part.avgMph),'Average','mph'),stat(Math.round(part.maxMph),'Peak','mph'),
-    run?stat(run.trailIds.length,'Trails',''):stat(mins(q.waitSec),'In line','min'));
+  if(!ride){
+   const pace=[stat(Math.round(part.avgMph),'Average','mph'),stat(Math.round(part.maxMph),'Peak','mph')];
+   html+=run?trio(...pace,stat(run.trailIds.length,'Trails','')):
+    `<div class="stats trip four">${pace.join('')}${stat(mins(q.waitSec),'In line','min')}${stat(mins(q.liftSec),'Lift time','min')}</div>`;
+  }
   if(items.length){
    html+='<h3>'+(both?'Day timeline':lifts?'Lifts taken':'Trails skied')+'</h3>'+items.map((r,i)=>{
     const isRide=r.type==='lift',current=live&&!paused&&q.state==='lift'&&r.endIndex===points.length-1;

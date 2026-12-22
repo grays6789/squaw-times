@@ -14,7 +14,7 @@ concurrency:
 jobs:
   upload:
     name: Archive, sign and upload KT Times
-    runs-on: macos-26
+    runs-on: macos-26-intel
     timeout-minutes: 40
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
@@ -102,8 +102,12 @@ jobs:
           fi
           mkdir -p ~/.appstoreconnect/private_keys
           cp "$RUNNER_TEMP/asc/AuthKey_${ASC_KEY_ID}.p8" ~/.appstoreconnect/private_keys/
-          xcrun altool --upload-app -f "$ipa" -t ios --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID"
+          xcrun altool --upload-app -f "$ipa" -t ios --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID" 2>&1 | tee "$RUNNER_TEMP/upload.log" || true
           rm -rf ~/.appstoreconnect/private_keys
+          # altool can exit 0 after Apple rejects a build, so trust only its own success line.
+          if grep -q "UPLOAD FAILED" "$RUNNER_TEMP/upload.log" || ! grep -qiE "UPLOAD SUCCEEDED|No errors uploading" "$RUNNER_TEMP/upload.log"; then
+            echo "::error::App Store Connect did not accept the build. See the upload output above."; exit 1
+          fi
           echo "Uploaded. The build appears in App Store Connect → TestFlight after Apple finishes processing (usually 5–30 minutes)."
 
       - name: Remove API key
