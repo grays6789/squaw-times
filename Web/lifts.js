@@ -14,22 +14,6 @@ const sourceName=v=>v?.predicted?'Joining now':v?.forecast?estimateLabel:measure
 const freshReport=rows=>rows.map(x=>x.r).filter(Boolean).sort((a,b)=>b.time-a.time)[0];
 // A reported opening time wins over the typical hours guide.
 const reportedHours=r=>r?.opens==null?'':TahoeHours.time(r.opens,false)+(r.closes!=null?'–'+TahoeHours.time(r.closes,false):'');
-function morningPlan(rows,clock){
- if(state.day!==today()||['open','hold'].includes(state.sort))return '';
- const due=rows.filter(x=>waitingToOpen(x.r,clock));
- if(!due.length)return '';
- const rank=r=>r.status==='delayed'?2000:r.opens??3000;
- const groups=new Map();
- for(const x of due.sort((a,b)=>rank(a.r)-rank(b.r)||liftName(a.f).localeCompare(liftName(b.f)))){
-  const label=x.r.status==='delayed'?'Delayed':x.r.opens!=null?TahoeHours.time(x.r.opens):'Time TBA';
-  if(!groups.has(label))groups.set(label,[]);
-  groups.get(label).push(x.f)
- }
- const lines=[...groups].map(([label,lifts])=>`<div class="planRow"><b>${esc(label)}</b><span>${lifts.map(f=>`<button type="button" data-act="pick:${f.id}">${esc(liftName(f))}</button>`).join('')}</span></div>`).join('');
- const n=due.length,first=due.find(x=>x.r.opens!=null&&x.r.status!=='delayed');
- const title=clock.minute<720?'Scheduled this morning':'Still to open today';
- return `<section class="morningPlan" aria-label="${title}"><h2>${title}<small>${n} ${n===1?'lift':'lifts'}${first?' · first at '+TahoeHours.time(first.r.opens):''} · ${sourceList(due.map(x=>x.r))}</small></h2>${lines}</section>`
-}
 const liftOrder={open:0,partial:0,wind:1,hold:1,delayed:2,scheduled:3,closed:4,unknown:5};
 function liftList(){
  const clock=TahoeHours.windowAt(),archived=state.day!==today();
@@ -48,12 +32,11 @@ function liftList(){
  const row=({f,r,value,saved})=>{
   const hours=TahoeHours.schedule(f.id,clock),name=liftName(f);
   const signal=activityLabel(f.id);
-  const opens=waitingToOpen(r,clock)&&r.opens!=null&&r.status!=='delayed'?`<small class="opensAt">Opens ${TahoeHours.time(r.opens)}</small>`:'';
   const tag=r?statusHtml(r):known?'<span class="status unknown">No report</span>':'';
   const reading=value?`<span class="reading" style="--wait-ink:${waitHue(value.minutes)}"><b class="bigwait">${esc(waitNumber(value))}<i>min</i></b><small>${sourceName(value)}</small></span>`:'';
   return `<div class="liftItem ${r?.status||'unknown'} ${value?'hasTime':''}">
     <button type="button" data-act="pick:${f.id}" class="liftRow" data-lift="${f.id}">
-      <span class="rowtext"><strong>${esc(name)}</strong>${value?tag:''}${opens}${signal?`<small class="rideSignal">${esc(signal)}</small>`:''}</span>
+      <span class="rowtext"><strong>${esc(name)}</strong>${value?tag:''}${signal?`<small class="rideSignal">${esc(signal)}</small>`:''}</span>
       ${reading||tag||`<span class="hours">${reportedHours(r)||hours||'—'}</span>`}
     </button>
     ${iconBtn('star:'+f.id,'star',(saved?'Unsave ':'Save ')+esc(name),saved?'starred':'saveLift')}
@@ -82,7 +65,6 @@ function liftList(){
     ${!archived?iconBtn('refresh','refresh-cw','Refresh lift status',resortPending?'loading':''):''}
   </div>
   ${webEdition?`<div class="appBanner"><span><strong>Time your own waits and record your day</strong><small>Those are in the KT Times iPhone app.</small></span>${appStoreLink('dark appstore',appStoreURL?'App Store':'Coming soon')}</div>`:''}
-  ${morningPlan(rows,clock)}
   <div class="rows grouped">${subs||`<div class="empty">${ico(state.sort==='saved'?'star':'chair',28)}<strong>${noItems}</strong><p>${state.sort==='saved'?'Tap a star to add a favorite.':'Check the mountain report for current access.'}</p>${btn('sort:popular','All lifts')}</div>`}</div>
   <div class="feedFoot">${sources?'Lift status via '+sources:''}${forecast?`<div>Estimates by ${snowLink()} · ${weatherCredit()}</div>`:''}</div>
   <div class="homeEnd">${btn('sources','Data sources','info','bare')}${officialLink()}${btn('privacy','Privacy','lock-keyhole','bare')}</div></div>`
@@ -134,7 +116,7 @@ function dataSources(){
  <h3>Automatic updates</h3>
  <p>While Today is active, we check every five minutes from ${TahoeHours.time(clock.open-180)} to ${TahoeHours.time(clock.close)} PT during winter, starting three hours before the first scheduled public lift. The app checks again when you return.</p>
  <p>${last?'Last check at '+last+'. ':''}Lift status and hours come from the public lift feed for ${resortLink()}. ${iceLink()} covers lifts the feed leaves out and any time it is down. Icecoast can go hours between checks, so we show the time of any report older than 15 minutes. Lifts may have opened or closed since. A missing report means the status is unknown.</p>
- <p>Before the lifts open, we list the ones the resort has running today under “Scheduled this morning”, with their posted opening times. A schedule is a plan, not a confirmed opening. The resort can leave a lift marked open overnight, so we show it as scheduled until its posted opening time and closed after its posted closing time.</p>
+ <p>Before the lifts open, the ones the resort has running today say “Scheduled”. Tap a lift for its posted hours. A schedule is a plan, not a confirmed opening. The resort can leave a lift marked open overnight, so we show it as scheduled until its posted opening time and closed after its posted closing time.</p>
  ${btn('alerts','Lift alerts','bell','secondary wide')}
  <h3>${estimateLabel}</h3><p>${snowLink()} models these waits for Palisades Tahoe, including Alpine. The resort doesn’t supply these times. We show them for lifts last reported open, or scheduled in an older report once the day is underway, and round them to the nearest five minutes. Estimates that round to zero appear as &lt;5 min. Live waits keep their one-minute precision. ${weatherCredit()}.</p>
  <h3>Joining now</h3><p>KT Times predicts your full wait from the time you enter the line. It compares when recent riders joined and how long each waited. A surge or drop in arrivals can change the prediction before those skiers board. When the evidence is thin, we show the available measurements or an outside estimate instead.</p>

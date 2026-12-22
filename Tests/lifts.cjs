@@ -641,7 +641,7 @@ test('My Day preview leaves the selected date, saved recordings, waits and traff
  assert.equal(run('state.side'),'Alpine');
  assert.match(run('dayInfo()'),/Try sample[\s\S]*history:record-real/);
 });
-test('Morning lifts scheduled by Icecoast appear with their opening times',()=>{
+test('Morning lifts say Scheduled and keep their opening times',()=>{
  const morning=Date.parse('2027-01-12T15:30:00Z');
  const run=app({},morning);
  const row=(name,status,extra={})=>({side:'Palisades',name,status,observedAt:morning,...extra});
@@ -659,19 +659,12 @@ test('Morning lifts scheduled by Icecoast appear with their opening times',()=>{
  assert.equal(run("reportFor('l-kt-22').closes"),960);
  assert.equal(run("reportFor('l-exhibition').opens"),undefined);
  assert.equal(run("reportFor('l-belmont').opens"),undefined);
+ // Each lift says Scheduled in its own row, in the same place and format as Open.
  const html=run('liftList()');
- const plan=html.match(/<section class="morningPlan"[\s\S]*?<\/section>/)?.[0]||'';
- assert.match(plan,/Scheduled this morning/);
- assert.match(plan,/7 lifts · first at 8:30 AM/);
- const order=[...plan.matchAll(/<b>([^<]+)<\/b>/g)].map(m=>m[1]);
- assert.deepEqual(order,['8:30 AM','9:00 AM','10:00 AM','Delayed','Time TBA']);
- assert.match(plan,/data-act="pick:l-gold-coast-funitel"/);
- assert.doesNotMatch(plan,/l-big-blue-express/);
- assert.match(html,/Opens 9:00 AM/);
- run("state.sort='open'");
- assert.doesNotMatch(run('liftList()'),/morningPlan/);
- run("state.sort='popular';state.side='Alpine'");
- assert.doesNotMatch(run('liftList()'),/morningPlan/);
+ const shown=id=>html.match(new RegExp('data-lift="'+id+'"[\\s\\S]*?</button>'))[0];
+ assert.match(shown('l-kt-22'),/<span class="status scheduled">Scheduled<\/span>/);
+ assert.match(shown('l-big-blue-express'),/<span class="status open">Open<\/span>/);
+ assert.doesNotMatch(html,/Scheduled this morning|Opens \d/);
  // The saved copy keeps the schedule across a relaunch.
  const bag={};
  receive(app(bag,morning),{icecoast:[row('KT-22 Express','scheduled',{opens:540})]});
@@ -710,7 +703,7 @@ test('Mid-station status and planned hours survive a relaunch',()=>{
  const run=app(bag);run('restoreOperations()');
  assert.equal(run("reportFor('l-treeline-cirque').status"),'partial');
  assert.equal(run("reportFor('l-red-dog-express').planned"),true);
- assert.match(run('liftList()'),/Opens 1:00 PM/);
+ assert.match(run('liftList()'),/status scheduled/);
 });
 test('Reaching the posted hour or switching provider never announces an opening',()=>{
  const step=(first,second)=>{
