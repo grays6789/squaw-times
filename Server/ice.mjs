@@ -4,7 +4,7 @@ import "../Web/hours.js";
 const userAgent = "KTTimes-Beta/1.0 (+https://github.com/grays6789/squaw-times)";
 // Requests originate from the scheduler. Never forward request headers,
 // locations, group tokens or board contents to any provider.
-async function fetchJSON(url, auth={}) {
+export async function fetchJSON(url, auth={}) {
   const headers = {"Accept":"application/json","User-Agent":userAgent,...auth};
   try {
     // Workers reject redirect:"error" before sending anything. With "manual" a

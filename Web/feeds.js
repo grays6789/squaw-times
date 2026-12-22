@@ -7,19 +7,29 @@ const liftIDs=IceLifts.ids;
 let remote={},resortPending=false,resortStarted=0,receivedAt=0,ownRides={};
 let resortFailed=false,operationsWake=null,calendarDay=today();
 const opsKey='ops-cache-v6';
+// The resort's own feed comes first. Icecoast covers lifts it leaves out and any outage.
+const resortOrigin='Palisades Tahoe';
+const feedStatuses={[resortOrigin]:['open','partial','closed','scheduled','hold','delayed'],Icecoast:['open','closed','scheduled','hold','delayed']};
+const knownReport=(r,now=Date.now())=>!!r&&Object.hasOwn(feedStatuses,r.origin)&&feedStatuses[r.origin].includes(r.status)&&sameDayStamp(r.time,now);
+const bestReport=(rows,now=Date.now())=>{
+ const valid=rows.filter(r=>knownReport(r,now)).sort((a,b)=>b.time-a.time);
+ return valid.find(r=>r.origin===resortOrigin&&validStamp(r.time,now))??valid[0]??null
+};
 const canRide=r=>r?.status==='open'||r?.status==='partial';
-// Scheduled, delayed, or closed with an Icecoast opening time still ahead today.
+// Scheduled, delayed, or closed with a reported opening time still ahead today.
 const waitingToOpen=(r,clock=TahoeHours.windowAt())=>!!r&&!canRide(r)&&!pastSchedule(r,clock)&&(r.status==='scheduled'||r.status==='delayed'||r.status==='closed'&&r.opens!=null&&r.opens>clock.minute);
 const opensLabel=r=>r.status==='delayed'?'Delayed':r.opens!=null?'Opens '+TahoeHours.time(r.opens):'Scheduled';
 const stampMs=s=>{let v=Number(s)||Date.parse(s);return v<1e11?v*1000:v};
-// Icecoast's reported day window, in minutes after midnight Pacific.
+// The reported day window, in minutes after midnight Pacific.
 const minuteOfDay=v=>Number.isSafeInteger(v)&&v>=0&&v<1440;
 function withHours(out,x){
  if(minuteOfDay(x?.opens)&&(x.closes==null||minuteOfDay(x.closes)&&x.closes>x.opens)){out.opens=x.opens;if(x.closes!=null)out.closes=x.closes}
+ // The status came from posted hours, so it can't show that a lift just opened.
+ if(x?.planned===true&&out.status==='scheduled')out.planned=true;
  return out
 }
 const validStamp=(time,now=Date.now(),ttl=15)=>Number.isFinite(time)&&time<=now+30000&&now-time<ttl*60000&&SkiEngine.clock(time).date===SkiEngine.clock(now).date;
-// Icecoast can go hours between checks. Keep today's last report and show its
+// Reports can go hours between checks. Keep today's last one and show its
 // time. Alerts and anything that overrides skiers still need a recent one.
 const sameDayStamp=(time,now=Date.now())=>validStamp(time,now,1440);
 const olderReport=r=>!!r&&sameDayStamp(r.time)&&!validStamp(r.time);
@@ -28,12 +38,12 @@ const asOf=r=>olderReport(r)?'as of '+timeStr(r.time):'';
 const pastSchedule=(r,clock=TahoeHours.windowAt())=>r?.status==='scheduled'&&olderReport(r)&&clock.minute>=Math.max(540,r.opens??0);
 function parseStatus(data,now=Date.now()){
  const result={};
- for(const row of Array.isArray(data?.icecoast)?data.icecoast.slice(0,100):[]){
+ const feeds=[['Icecoast',data?.icecoast],[resortOrigin,data?.resort]];
+ for(const [origin,rows] of feeds)for(const row of Array.isArray(rows)?rows.slice(0,100):[]){
    const id=typeof row?.name==='string'?IceLifts.find(row.name,row.side):null;
    if(!isLiftKey(id)||feat[id].side!==row.side||!sameDayStamp(row.observedAt,now))continue;
-   if(!['open','closed','scheduled','hold','delayed'].includes(row.status))continue;
-   if(!result[id]||row.observedAt>result[id].time)
-     result[id]=withHours({status:row.status,time:row.observedAt,origin:'Icecoast',minutes:null},row)
+   if(!feedStatuses[origin].includes(row.status))continue;
+   result[id]=bestReport([result[id],withHours({status:row.status,time:row.observedAt,origin,minutes:null},row)],now)
  }
  return result
 }
@@ -41,8 +51,7 @@ function parseStatus(data,now=Date.now()){
 const estimateMinutes=minutes=>Math.round(minutes/5)*5;
 function reportFor(id){
  if(state.day!==today())return null;
- const candidates=[board.resort?.[id],remote[id]].filter(r=>r?.origin==='Icecoast'&&sameDayStamp(r.time));
- return candidates.sort((a,b)=>b.time-a.time)[0]??null
+ return bestReport([board.resort?.[id],remote[id]])
 }
 function isUnavailable(rec){return !!rec&&!canRide(rec)&&!pastSchedule(rec)}
 function measured(id){
@@ -72,8 +81,8 @@ function filterSaved(items,now){
  const clean={};
  for(const f of mountain.lifts){
    const x=items?.[f.id];
-   if(!sameDayStamp(x?.time,now)||x.origin!=='Icecoast'||!['open','closed','hold','scheduled','delayed'].includes(x.status))continue;
-   clean[f.id]=withHours({time:x.time,status:x.status,minutes:null,origin:'Icecoast'},x)
+   if(!knownReport(x,now))continue;
+   clean[f.id]=withHours({time:x.time,status:x.status,minutes:null,origin:x.origin},x)
  }
  return clean
 }
@@ -93,7 +102,7 @@ function updateOperations(data,now=Date.now()){
    const last=saved[id];
    if(!last||item.time>=last.time)saved[id]=item
  }
- remote=saved;resortFailed=!Object.keys(fresh).length&&!Object.values(board.resort||{}).some(r=>r.origin==='Icecoast'&&sameDayStamp(r.time,now));receivedAt=now;
+ remote=saved;resortFailed=!Object.keys(fresh).length&&!Object.values(board.resort||{}).some(r=>knownReport(r,now));receivedAt=now;
  write(opsKey,{checked:resortStarted||now,items:remote,forecasts,failed:resortFailed})
 }
 function rollDate(){

@@ -688,3 +688,39 @@ test('Lifts waiting to open are labeled for the map',()=>{
  assert.equal(run("waitingToOpen(reportFor('l-red-dog-express'))"),false);
  assert.equal(run("waitingToOpen(reportFor('l-big-blue-express'))"),false);
 });
+
+test('The resort feed leads, Icecoast fills gaps, and each is credited',()=>{
+ const run=app(),resort=(name,status,extra={})=>({side:'Palisades',name,status,observedAt:winterNoon-60000,...extra});
+ receive(run,{icecoast:[ice('KT-22','closed'),ice('Murphy','open')],resort:[resort('KT-22 Express','open',{opens:540,closes:960})]});
+ assert.equal(run("reportFor('l-kt-22').status"),'open');
+ assert.equal(run("reportFor('l-kt-22').origin"),'Palisades Tahoe');
+ assert.equal(run("reportFor('l-murphy').origin"),'Icecoast');
+ // A newer Icecoast copy on the community board cannot override it either.
+ run("board.resort=parseStatus({icecoast:["+JSON.stringify(ice('KT-22','closed'))+"]})");
+ assert.equal(run("reportFor('l-kt-22').status"),'open');
+ assert.match(run('liftList()'),/Lift status via <a[^>]+palisadestahoe\.com[^>]+>Palisades Tahoe<\/a> · <a[^>]+icecoast/);
+ // Once the resort report is old, a fresh Icecoast report takes over.
+ const late=app();
+ receive(late,{icecoast:[ice('KT-22','hold')],resort:[resort('KT-22 Express','open',{observedAt:winterNoon-20*60000})]});
+ assert.equal(late("reportFor('l-kt-22').status"),'hold');
+});
+test('Mid-station status and planned hours survive a relaunch',()=>{
+ const bag={};
+ receive(app(bag),{resort:[{side:'Alpine',name:'Treeline Cirque',status:'partial',observedAt:winterNoon},{side:'Palisades',name:'Red Dog',status:'scheduled',planned:true,opens:780,closes:960,observedAt:winterNoon}]});
+ const run=app(bag);run('restoreOperations()');
+ assert.equal(run("reportFor('l-treeline-cirque').status"),'partial');
+ assert.equal(run("reportFor('l-red-dog-express').planned"),true);
+ assert.match(run('liftList()'),/Opens 1:00 PM/);
+});
+test('Reaching the posted hour or switching provider never announces an opening',()=>{
+ const step=(first,second)=>{
+  const run=app();run("globalThis.toasts=[];globalThis.toast=t=>toasts.push(t);globalThis.t0=Date.now()");
+  receive(run,first);run('announceActivity();Date.now=()=>t0+300000');
+  receive(run,second);run('announceActivity()');
+  return run('toasts.length')
+ };
+ const row=(status,time,extra={})=>({side:'Palisades',name:'KT-22 Express',status,observedAt:time,...extra}),next=winterNoon+300000;
+ assert.equal(step({resort:[row('scheduled',winterNoon,{planned:true})]},{resort:[row('open',next)]}),0);
+ assert.equal(step({icecoast:[row('scheduled',winterNoon)]},{resort:[row('open',next)]}),0);
+ assert.equal(step({resort:[row('hold',winterNoon)]},{resort:[row('open',next)]}),1);
+});
