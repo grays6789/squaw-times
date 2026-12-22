@@ -131,6 +131,11 @@
     if (find(action('sampleTrack')) || find(action('sample')) || find(action('alertDemo'))) {
       throw new Error('Production UI exposed a demo control');
     }
+    await click(action('auto'));
+    await until('automatic start panel', () => find('#pop[open] ' + action('autoOn')));
+    if (autoStart?.enabled !== false) throw new Error('Automatic start must be off until chosen');
+    await click('#pop ' + action('dismiss'));
+    steps.push('Automatic start is offered and off by default');
     const priorDay=state.day;
     await click(action('tryDay'));
     await until('sample replay',()=>title()==='Sample day'&&document.querySelectorAll('.lapRail button').length===14);

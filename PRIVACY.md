@@ -1,6 +1,6 @@
 # KT Times privacy policy
 
-Effective December 21, 2026 · [Contact support](mailto:Grayson@tigertail.design) · [Support](SUPPORT.md)
+Effective December 22, 2026 · [Contact support](mailto:Grayson@tigertail.design) · [Support](SUPPORT.md)
 
 KT Times is an independent ski tracker for Palisades Tahoe and Alpine. **You can view available lift waits without giving the app your location or sharing a recording.** Recording and enabling notifications are separate choices. When you record, sharing anonymous lift waits and pass counts is on by default, and you can turn either off before you start or at any time.
 
@@ -10,11 +10,13 @@ The iPhone welcome tour uses the map bundled with the app. It doesn’t start GP
 
 **Record a day** opens setup. When you tap **Start GPS**, the iPhone recorder uses precise location, timestamps, altitude, speed and GPS accuracy to identify runs, lifts and possible waits. Recording can continue when the app is in the background or your screen is locked. Pause or finish to stop recording. You can change location permission in iPhone Settings.
 
+**Start automatically** is off until you turn it on in **My day**. It needs **Always** location access. iOS then tells KT Times when your iPhone enters or leaves the base areas at Palisades Tahoe and Alpine, even if the app is closed. The app turns on precise location for up to 40 minutes to see whether you have reached a lift, and starts recording if you have. This happens from November through May, between 7 AM and 4 PM. Fixes from that check aren’t saved or sent. An automatic day ends about 20 minutes after you leave the mountain, or at 5:30 PM. The drive away isn’t recorded, and a visit without any skiing is deleted. Turn it off in **My day → Start automatically**, or remove Always access in iPhone Settings.
+
 The app keeps your GPS track and imported GPX data locally. **My day** and a backup inside the iPhone recorder can each hold a copy. Community reports do not contain your raw GPS track. GPX files you export can include precise locations and timestamps. Device backups and exported copies are managed separately from the app.
 
 ## Sharing
 
-Nothing is shared unless you record. **When you tap Start GPS, sharing GPS waits and lift activity and sharing hourly pass counts are both on by default.** The setup screen says so above the Start GPS button and has a checkbox for each, so you can turn either off before you start. You can also change them during a recording in **Lifts → Privacy**, or withdraw today’s reports there. Joining the community board doesn’t share your history. Turning sharing on partway through a recording may include earlier activity from that session. You can also contribute eligible summaries from a saved recording for today.
+Nothing is shared unless you record. **When you tap Start GPS, sharing GPS waits and lift activity and sharing hourly pass counts are both on by default.** The setup screen says so above the Start GPS button and has a checkbox for each, so you can turn either off before you start. For automatic days you make the same two choices when you turn on **Start automatically**, where both are also checked by default. Those reports are sent once you open the app that day. You can also change them during a recording in **Lifts → Privacy**, or withdraw today’s reports there. Joining the community board doesn’t share your history. Turning sharing on partway through a recording may include earlier activity from that session. You can also contribute eligible summaries from a saved recording for today.
 
 - **GPS waits and lift activity.** Your group server can receive a lift identifier, timing, seconds waited, measurement method and quality, possible stops, progress in line and summaries of distance, elevation gain and duration on a lift. These reports help estimate waits and detect changes in queues and lift activity. If enabled, queue reports can continue in the background while you record.
 - **Pass counts.** Your group server receives trail or 150 m area identifiers, the Tahoe date and hour, pass counts and a random recording identifier. This lets the service count repeat descents without counting a retry twice.

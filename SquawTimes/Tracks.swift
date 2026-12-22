@@ -72,6 +72,10 @@ struct SkiDay: Codable, Identifiable {
     var peakSpeed = 0.0
     var descent = 0.0
     var liftNames: [String] = []
+    /// Started on its own at the mountain. Optional so older recordings still open.
+    var auto: Bool? = nil
+    /// False until the page has a copy for My day.
+    var handed: Bool? = nil
 
     mutating func suspend(at date: Date) {
         if let from = activeSince { elapsed += max(0, date.timeIntervalSince(from)) }

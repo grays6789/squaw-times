@@ -198,7 +198,7 @@ function launch(){
  if(isTracking())return go('day');
  popup('record','Record a ski day',`<p>Use precise location for your runs, vertical, speed and lift waits. Your full route stays on this device.</p><div class="notice">${nativeApp?'Your iPhone can continue recording with the screen locked.':'Keep this page visible and your screen awake while recording. A locked phone can interrupt browser GPS.'}</div>
  ${!offline?`<h3>Sharing</h3>${check('agreeWait','Share GPS waits and lift activity',true)}${check('agreeVisits','Share hourly pass counts for runs and 150 m areas',true)}<p><b>Tapping Start GPS shares these anonymously with the KT Times community board.</b> Uncheck either box to keep it on this iPhone. You can change this anytime in Privacy. Shared waits contribute to public lift estimates and line warnings. We send the lift ID, queue duration, timing, possible stops, GPS quality, distance and elevation gain. Grouped movement can trigger a lift alert. Your route stays private. ${btn('privacy','Data and privacy','','link')}</p>`:''}
- ${btn('start','Start GPS','circle-dot','rec wide')}${btn('import','Import GPX','upload','secondary wide')}`)
+ ${btn('start','Start GPS','circle-dot','rec wide')}${nativeApp?.setAutoStart&&!autoStart?.enabled?btn('auto','Start automatically from now on','','secondary wide'):''}${btn('import','Import GPX','upload','secondary wide')}`)
 }
 function privacy(){
  popup('privacy','Your location data',`<p>${external('https://kttimes.app/privacy/','Privacy policy')} &nbsp; · &nbsp; ${external('https://kttimes.app/support/','Contact support')}</p>

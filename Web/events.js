@@ -83,6 +83,10 @@ async function act(action){
   case 'tryDay':return tryDay();
   case 'sampleDay':hideModal();if(isTracking())return toast('Finish your active day first.');if(!state.track?.preview){stopPlay();state.track=null;state.cursor=null;state.focus=null;sessionKey=null;go('day');tryDay()}return;
   case 'closeLog':exitPreview();stopPlay();state.track=null;state.cursor=null;state.focus=null;sessionKey=null;return go('day');
+  case 'auto':return autoPanel();
+  case 'autoOn':return setAuto(true);
+  case 'autoOff':return setAuto(false);
+  case 'autoSettings':return nativeApp.openSettings();
   case 'history':state.expanded=false;await viewTrack(v);$('#info').scrollTop=0;return;
   case 'dayMode':
     state.dayMode=['trails','lifts'].includes(v)?v:'all';
@@ -118,6 +122,7 @@ $('#ski').addEventListener('change',async e=>{
   }
  }
  if(el.id==='toggleHits')shareHits=el.checked;
+ if(['autoWait','autoHits'].includes(el.id)&&autoStart?.enabled)saveAutoShare();
 });
 document.addEventListener('keydown',e=>{if(e.key==='/'&&!$('#pop').open){e.preventDefault();search()}if(e.key==='Enter'&&e.target.id==='query'&&$('#results').dataset.first)selectFeature($('#results').dataset.first);if(e.key==='Escape'&&!$('#pop').open&&state.tab!=='lifts')act('back')});
 let handle=$('.handle');handle.onpointerdown=e=>{dragY=e.clientY;handle.setPointerCapture(e.pointerId)};handle.onpointerup=e=>{const offset=e.clientY-dragY;if(Math.abs(offset)>18){handle.onclick=ev=>ev.stopPropagation();setTimeout(()=>handle.onclick=null,200);if(offset>0&&!state.expanded)return go('map');state.expanded=offset<0;render()}};

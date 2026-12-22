@@ -176,6 +176,8 @@ struct MapWebView: UIViewRepresentable {
             pause: () => send('pause'),
             resume: () => send('resume'),
             stop: () => send('stop'),
+            setAutoStart: enabled => send('setAutoStart', {enabled}),
+            openSettings: () => send('openSettings'),
             latest: () => send('latest'),
             exportGPX: () => send('exportGPX'),
             openRecorder: () => send('openRecorder'),
@@ -228,6 +230,10 @@ struct MapWebView: UIViewRepresentable {
             case "start", "resume": hasListeners = true; recorder.start()
             case "pause": recorder.pause()
             case "stop": recorder.stop()
+            case "setAutoStart":
+                if let enabled = body["enabled"] as? Bool { hasListeners = true; recorder.setAutoStart(enabled) }
+            case "openSettings":
+                if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
             case "latest": hasListeners = true; stateChanged(); fixesAvailable()
             case "exportGPX": recorder.export(nil)
             case "openRecorder": recorder.showRecorder = true
@@ -334,13 +340,29 @@ struct MapWebView: UIViewRepresentable {
                     fixesAvailable()
                     return
                 }
+                if let id = openSession { recorder.markSeen(id) }
                 openSession = nil
                 endPending = false
+            } else if let day = recorder.loadUnseenDay() {
+                // Replay it as a paused recording. The page saves it once every fix has arrived.
+                openSession = day.id
+                sessionID = nil
+                endPending = true
+                emitState(status: "paused", day: day)
+                fixesAvailable()
+                return
             }
+            emitState(status: recorder.status, day: recorder.today)
+        }
+
+        private func emitState(status: String, day: SkiDay?) {
             let state: [String: Any] = [
-                "status": recorder.status, "message": recorder.note, "samples": recorder.points.count,
-                "start": (recorder.today?.start.timeIntervalSince1970 ?? 0) * 1000,
-                "session": recorder.today?.id.uuidString ?? ""
+                "status": status, "message": recorder.note, "samples": recorder.points.count,
+                "start": (day?.start.timeIntervalSince1970 ?? 0) * 1000,
+                "session": day?.id.uuidString ?? "",
+                "auto": day?.auto == true,
+                "discarded": recorder.discarded?.uuidString ?? "",
+                "autoStart": ["enabled": recorder.autoStart, "access": recorder.locationAccess] as [String: Any]
             ]
             emit("squaw-state", detail: state)
         }

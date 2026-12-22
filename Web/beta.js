@@ -202,6 +202,8 @@ async function initGroup(){
   const token=await betaKey(host);
   if(ticket!==beta.revision)return;
   beta.token=token;offline=false;nativeApp.getLiftAlerts?.(host);
+  // An automatic day may already be recording before the board connects.
+  if(shareWaits)setBackgroundSharing(true);
   source(state.day);
   render();
  }catch{if(ticket===beta.revision)toast('Group access paused. Reconnect from Privacy.')}

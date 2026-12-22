@@ -122,10 +122,50 @@ function downloadGPX(){
  const url=URL.createObjectURL(new Blob([payload],{type:'application/gpx+xml'})),a=document.createElement('a');a.href=url;a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000)
 }
 function inMap(p){return p[0]>=-120.321&&p[0]<-120.21&&p[1]>=39.126&&p[1]<39.225}
+// Automatic start lives in the iPhone app. The page only shows and changes it.
+let autoStart=null,nativeSession='';
+const autoShare=()=>({wait:false,hits:false,...read('autoShare',{})});
+function autoStatus(){
+ return !autoStart?.enabled?'Off':autoStart.access==='always'?'On':autoStart.access==='open'?'Only when KT Times is open':'Needs location access'
+}
+function autoPanel(){
+ const on=!!autoStart?.enabled,share=on?autoShare():{wait:true,hits:true},access=autoStart?.access;
+ popup('auto','Start automatically',`<p>KT Times can start recording when you reach the lifts at Palisades or Alpine, and save your day after you leave. You don’t need to open the app.</p>
+ ${!on?`<div class="notice">iPhone will ask for your location. Choose <b>Allow While Using App</b>, then <b>Change to Always Allow</b>.</div>`
+  :access==='always'?'<div class="notice"><b>On.</b> Your next ski day starts by itself.</div>'
+  :access==='open'?'<div class="notice"><b>Almost there.</b> Without Always access, a day only starts when you open KT Times at the lifts. In iPhone Settings, set Location to <b>Always</b>.</div>'
+  :'<div class="notice"><b>Location is off.</b> In iPhone Settings, set Location to <b>Always</b> and turn on Precise Location.</div>'}
+ ${!offline?`<h3>Sharing</h3>${check('autoWait','Share GPS waits and lift activity',share.wait)}${check('autoHits','Share hourly pass counts for runs and 150 m areas',share.hits)}<p>${on?'':'<b>Turning this on shares these anonymously with the KT Times community board on every automatic day.</b> Uncheck either box to keep it on this iPhone. '}Sharing begins once you open the app that day. Your route stays private. ${btn('privacy','Data and privacy','','link')}</p>`:''}
+ <p>It looks for you from November through May, between 7 AM and 4 PM. The blue location arrow shows when GPS is on. If you end a day yourself, it won’t start again until tomorrow.</p>
+ ${on?(access!=='always'?btn('autoSettings','Open iPhone Settings','info','dark wide'):'')+btn('autoOff','Turn off','','secondary wide'):btn('autoOn','Turn on','circle-dot','rec wide')}`)
+}
+function saveAutoShare(){
+ if($('#autoWait'))write('autoShare',{wait:$('#autoWait').checked,hits:$('#autoHits').checked})
+}
+function setAuto(on){
+ if(on)saveAutoShare();
+ nativeApp.setAutoStart(on);hideModal()
+}
+function autoChanged(next){
+ const before=JSON.stringify(autoStart);autoStart=next;
+ if(JSON.stringify(next)===before)return;
+ if(dialogName==='auto'&&$('#pop').open)autoPanel();
+ if(state.tab==='day'&&!state.track)refreshInfo()
+}
+// The iPhone decided this was not a ski day, such as a stop in the village.
+async function dropGPS(){
+ const key=sessionKey;clearTimeout(gpsTimer);clearInterval(finishTimer);
+ mode='idle';engine=null;state.track=null;state.fix=null;sessionKey=null;shareWaits=shareHits=false;setBackgroundSharing(false);
+ write('days',read('days',[]).filter(d=>d.id!==key));render(true);
+ await dbEntry('delete',key)
+}
 function readySession(){
+ nativeSession='';
  stopPlay();state.dayMode='lifts';queueShared=false;engine=new SkiEngine(mountain);sessionKey='record-'+Date.now();sessionName='Recorded day';state.track=engine.summary();state.focus=null;state.cursor=null;state.sel=null;state.fix=null;lastPush=lastSummary=lastSaveAt=0;geoError='';mode='recording';state.open=true;state.expanded=false;state.tab='day';source();
 }
 function startGPS(){
+ // An automatic start can win the race with this button. Keep its recording.
+ if(nativeApp&&isTracking()){shareWaits=!!$('#agreeWait')?.checked;shareHits=!!$('#agreeVisits')?.checked;setBackgroundSharing(shareWaits);hideModal();return go('day')}
  shareWaits=!!$('#agreeWait')?.checked;shareHits=!!$('#agreeVisits')?.checked;hideModal();readySession();render(true);if(nativeApp){nativeApp.start();setBackgroundSharing(shareWaits)}else beginWatch()
 }
 function beginWatch(){
@@ -195,9 +235,24 @@ function initNative(){
  addEventListener('squaw-state',e=>{
   const {status,message}=e.detail,initial=firstState;
   firstState=false;
+  if(e.detail.autoStart)autoChanged(e.detail.autoStart);
   if(mode==='finishing'&&(status==='recording'||status==='paused'))return;
-  if(status==='recording'||status==='paused'){if(!engine)readySession();if(e.detail.session)sessionKey='record-'+e.detail.session;mode=status;render()}
+  if(status==='recording'||status==='paused'){
+   const {session,auto}=e.detail;
+   // A new day can begin while an earlier one is still loading. The app sends that one again.
+   if(engine&&nativeSession&&session&&session!==nativeSession)engine=null;
+   if(!engine){
+    readySession();
+    if(auto){
+     const share=autoShare();shareWaits=share.wait;shareHits=share.hits;setBackgroundSharing(shareWaits);
+     if(status==='recording')toast('Your ski day started automatically.')
+    }
+   }
+   if(session){nativeSession=session;sessionKey='record-'+session}
+   mode=status;render()
+  }
   else if(status==='denied'||status==='error')trouble(message||'Location unavailable.');
+  else if(status==='idle'&&engine&&e.detail.discarded&&sessionKey==='record-'+e.detail.discarded)dropGPS();
   else if(status==='idle'&&engine)endGPS(false);
   // Never cover a recovered recording or open a tour when a day ends.
   else if(initial&&status==='idle'&&!read('welcomed',false)&&!isTracking()&&

@@ -61,6 +61,7 @@ function dayInfo(){
   html=head('My day','Private ski log')+'<div class="pad">';
   if(geoError)html+='<p class="notice">'+esc(geoError)+'</p>';
   html+=start()+buttons(btn('import','Import GPX','upload'),btn('tryDay','Try sample','play'));
+  if(nativeApp?.setAutoStart)html+=row('auto','map-pin','Start automatically',autoStatus());
   if(!saved.length)html+='<p class="note">Track runs, speed, vertical and time in lift lines. Your route stays on this device.</p>';
  }else{
   const points=q.points,focus=state.focus,rides=riddenLifts(q),items=daySegments(q),

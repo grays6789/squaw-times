@@ -19,7 +19,7 @@ const ctx = {
   matchMedia: () => ({matches: true}),
   localStorage: {getItem: k => local[k], setItem: (k,v) => { local[k] = v }},
   toast: () => {}, atlas: {fit(){}, center(){}, refresh(){}}, render: () => {},
-  hideModal: () => {}, refreshInfo: () => {},
+  dialogName: '', hideModal: () => {}, refreshInfo: () => {},
   fakeStore: async (method, key, val) => {
     if (method === 'put') tracks.set(key, structuredClone(val));
     if (method === 'get') return structuredClone(tracks.get(key));
@@ -102,5 +102,42 @@ assert.equal(requests[0].action,'latest');
   assert.equal(run('mode'), 'idle');
   assert.equal(tracks.get('record-locked').length, pts.length);
   assert.equal(run('state.track.runs.length'), 7);
+  // An automatic day the page never saw: fixes arrive paused, then it ends.
+  run("write('autoShare',{wait:true,hits:false})");
+  const auto = {enabled: true, access: 'always'};
+  fire('state', {status: 'paused', session: 'unseen', auto: true, autoStart: auto});
+  assert.equal(run('autoStatus()'), 'On');
+  assert.equal(run('shareWaits'), true);
+  assert.equal(run('shareHits'), false);
+  for (const p of pts.slice(0, half)) fire('gps', {...p, recovered: true});
+  // A new day starts before the old one finished loading. They must not mix.
+  fire('state', {status: 'recording', session: 'morning', auto: true, autoStart: auto});
+  assert.equal(run('engine.points.length'), 0);
+  assert.equal(run('sessionKey'), 'record-morning');
+  for (const p of pts) fire('gps', p);
+  // Same session again keeps the recording.
+  fire('state', {status: 'recording', session: 'morning', auto: true, autoStart: auto});
+  assert.equal(run('engine.points.length'), pts.length);
+  fire('state', {status: 'idle', session: '', discarded: 'other', autoStart: auto});
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(tracks.get('record-morning').length, pts.length);
+  fire('state', {status: 'paused', session: 'unseen', auto: true, autoStart: auto});
+  for (const p of pts) fire('gps', {...p, recovered: true});
+  fire('state', {status: 'idle', session: '', autoStart: auto});
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(tracks.get('record-unseen').length, pts.length);
+  assert.equal(run('state.track.runs.length'), 7);
+  // A village stop without skiing leaves nothing behind.
+  fire('state', {status: 'recording', session: 'coffee', auto: true, autoStart: auto});
+  for (const p of pts.slice(0, 5)) fire('gps', p);
+  await run('saveRecord(false)');
+  assert.ok(tracks.has('record-coffee'));
+  fire('state', {status: 'idle', session: '', discarded: 'coffee', autoStart: auto});
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(run('mode'), 'idle');
+  assert.equal(tracks.has('record-coffee'), false);
+  assert.equal(run("read('days',[]).some(d=>d.id==='record-coffee')"), false);
+  run('setAuto(false)');
+  assert.deepEqual({...requests.at(-1)}, {action: 'setAutoStart', enabled: false});
   console.log('Bridge checks passed. 7 descents, 7 waits, GPX export, paused recovery and reopening saved days.');
 })().catch(error => { console.error(error); process.exitCode = 1 });

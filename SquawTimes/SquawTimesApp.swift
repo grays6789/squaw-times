@@ -5,7 +5,7 @@ import UniformTypeIdentifiers
 @main
 struct SquawTimesApp: App {
     @UIApplicationDelegateAdaptor(LiftNotificationDelegate.self) private var notificationDelegate
-    @StateObject private var recorder = Recorder()
+    @StateObject private var recorder = Recorder.shared
     @Environment(\.scenePhase) private var phase
 
     var body: some Scene {

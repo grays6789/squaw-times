@@ -16,6 +16,8 @@ struct ExportedTrack: Identifiable {
 
 /// Core Location delivers on the run loop where this object was created (the main run loop).
 final class Recorder: NSObject, ObservableObject, CLLocationManagerDelegate {
+    /// Created at launch, including when iOS wakes the app at the mountain with no window.
+    static let shared = Recorder()
     @Published private(set) var today: SkiDay?
     @Published private(set) var previous: [SkiDay] = []
     @Published private(set) var status = "idle"
@@ -39,12 +41,30 @@ final class Recorder: NSObject, ObservableObject, CLLocationManagerDelegate {
     }
 
     private var wantsStart = false
+    private var startsAutomatically = false
+    private var asksForAlways = false
+    /// GPS is on, but only to see whether the skier has reached the lifts. Nothing is saved.
+    private var lookingSince: Date?
+    private var autoDay = AutoDay()
+    private var heldFixes: [CLLocation] = []
+    private var savedArea: MountainArea?
+    /// The page drops its copy of this day too.
+    private(set) var discarded: UUID?
+    private let defaults = UserDefaults.standard
+    private let autoPreference = "KTTimes.autoStart"
+    private let endedPreference = "KTTimes.endedDay"
     private var elevationAnchor: Double?
     private var filteredElevation: Double?
     private var minFixDate = Date.distantPast
     private var startedWithoutFixAt: Date?
 
     var running: Bool { status == "recording" }
+    var autoStart: Bool { defaults.bool(forKey: autoPreference) }
+    var locationAccess: String {
+        if manager.authorizationStatus == .notDetermined { return "ask" }
+        if hasPermissionIssue { return "off" }
+        return manager.authorizationStatus == .authorizedAlways ? "always" : "open"
+    }
     var hasPermissionIssue: Bool {
         manager.authorizationStatus == .denied || manager.authorizationStatus == .restricted ||
             (manager.authorizationStatus != .notDetermined && manager.accuracyAuthorization != .fullAccuracy)
@@ -85,6 +105,7 @@ final class Recorder: NSObject, ObservableObject, CLLocationManagerDelegate {
                 note = "Recovered a paused recording. Resume or finish your day."
             }
         } catch { self.alertMessage = "The local archive could not be opened. " + error.localizedDescription }
+        watchZones()
     }
 
     /// The navigation setting also uses the motion sensors, which helps in trees and
@@ -110,9 +131,180 @@ final class Recorder: NSObject, ObservableObject, CLLocationManagerDelegate {
         beginWhenAllowed()
     }
 
+    // MARK: Automatic start
+
+    func setAutoStart(_ enabled: Bool) {
+        defaults.set(enabled, forKey: autoPreference)
+        watchZones()
+        if enabled {
+            // iOS asks for While Using first, then offers Always.
+            asksForAlways = true
+            if manager.authorizationStatus == .notDetermined { manager.requestWhenInUseAuthorization() }
+            else { askForAlways() }
+            lookForLifts()
+        } else {
+            asksForAlways = false
+            stopLooking()
+        }
+        sink?.stateChanged()
+    }
+
+    private func askForAlways() {
+        guard asksForAlways, manager.authorizationStatus != .notDetermined else { return }
+        asksForAlways = false
+        if manager.authorizationStatus == .authorizedWhenInUse { manager.requestAlwaysAuthorization() }
+    }
+
+    private func watchZones() {
+        guard CLLocationManager.isMonitoringAvailable(for: CLCircularRegion.self) else { return }
+        guard autoStart else {
+            for region in manager.monitoredRegions { manager.stopMonitoring(for: region) }
+            return
+        }
+        for zone in Arrival.zones {
+            let region = CLCircularRegion(center: .init(latitude: zone.lat, longitude: zone.lng),
+                                          radius: zone.radius, identifier: zone.name)
+            region.notifyOnEntry = true
+            region.notifyOnExit = true
+            manager.startMonitoring(for: region)
+        }
+    }
+
+    private func area() -> MountainArea? {
+        if savedArea == nil,
+           let url = Bundle.main.url(forResource: "mountain", withExtension: "json", subdirectory: "Web"),
+           let json = try? Data(contentsOf: url) { savedArea = MountainArea(json: json) }
+        return savedArea
+    }
+
+    private var mayUseLocationNow: Bool {
+        UIApplication.shared.applicationState == .active || manager.authorizationStatus == .authorizedAlways
+    }
+
+    private func lookForLifts() {
+        let now = Date()
+        guard autoStart, !running, !wantsStart, lookingSince == nil, mayUseLocationNow,
+              manager.authorizationStatus != .notDetermined, !hasPermissionIssue,
+              Arrival.canStart(now), defaults.string(forKey: endedPreference) != Arrival.dayKey(now),
+              area() != nil else { return }
+        if let day = today {
+            // A paused day from today is the skier's choice. One left over from
+            // an earlier day would block this one, so save it.
+            guard Arrival.dayKey(day.start) != Arrival.dayKey(now) else { return }
+            today?.handed = false
+            finish(at: day.lastFix ?? day.start)
+            guard today == nil else { return }
+        }
+        lookingSince = now
+        minFixDate = now
+        manager.allowsBackgroundLocationUpdates = true
+        manager.startUpdatingLocation()
+    }
+
+    private func stopLooking() {
+        guard lookingSince != nil else { return }
+        lookingSince = nil
+        guard !running else { return }
+        manager.stopUpdatingLocation()
+        manager.allowsBackgroundLocationUpdates = false
+    }
+
+    private func look(at fixes: [CLLocation]) {
+        guard let since = lookingSince, let area = area() else { return }
+        let now = Date()
+        guard Arrival.canStart(now), now.timeIntervalSince(since) < Arrival.longestLook else {
+            stopLooking()
+            return
+        }
+        for fix in fixes where fix.timestamp >= minFixDate && (0.0...65.0).contains(fix.horizontalAccuracy) {
+            let distance = area.toLift(lat: fix.coordinate.latitude, lng: fix.coordinate.longitude)
+            if distance > Arrival.elsewhere { stopLooking(); return }
+            if distance <= Arrival.nearLift {
+                wantsStart = true
+                startsAutomatically = true
+                beginWhenAllowed()
+                return
+            }
+        }
+    }
+
+    private func crossedZone() {
+        // iOS may have closed the app during a recording and just woken it again.
+        if wantsStart { beginWhenAllowed() } else { lookForLifts() }
+    }
+
+    func locationManager(_ manager: CLLocationManager, didEnterRegion region: CLRegion) { crossedZone() }
+    func locationManager(_ manager: CLLocationManager, didExitRegion region: CLRegion) { crossedZone() }
+
+    /// Leave out the drive away from an automatic day, and report when it is over.
+    private func keep(_ fixes: [CLLocation]) -> (fixes: [CLLocation], ended: Bool) {
+        guard let area = area() else { return (fixes, false) }
+        var kept: [CLLocation] = []
+        for fix in fixes {
+            guard (0.0...100.0).contains(fix.horizontalAccuracy) else {
+                // Indoors the position is too vague to judge, but the clock still counts.
+                if Arrival.closed(fix.timestamp) { return (kept, true) }
+                continue
+            }
+            let distance = area.toMountain(lat: fix.coordinate.latitude, lng: fix.coordinate.longitude)
+            switch autoDay.step(distance: distance, at: fix.timestamp) {
+            case .record: kept.append(fix)
+            case .hold: heldFixes.append(fix)
+            case .returned(let keepHeld):
+                if keepHeld { kept += heldFixes }
+                heldFixes.removeAll()
+                kept.append(fix)
+            case .end: return (kept, true)
+            }
+        }
+        return (kept, false)
+    }
+
+    private func finishAutomatically() {
+        guard let day = today else { return }
+        guard !AutoDay.worthKeeping(rides: day.liftNames.count, descent: day.descent) else {
+            finish(at: day.lastFix ?? Date())
+            return
+        }
+        queueSharing.clear()
+        closeSensor()
+        do { try store.remove(day) } catch { failSaving(error); return }
+        discarded = day.id
+        today = nil
+        points.removeAll()
+        sessionID = nil
+        status = "idle"
+        note = ""
+        sink?.stateChanged()
+    }
+
+    /// A day that ended while the page was closed still has to reach My day.
+    /// Load it so the page can replay it like a recovered recording.
+    func loadUnseenDay() -> SkiDay? {
+        guard today == nil, let day = previous.last(where: { $0.handed == false }) else { return nil }
+        if sessionID != day.id || points.isEmpty {
+            points = store.points(day)
+            sessionID = day.id
+        }
+        guard !points.isEmpty else { markSeen(day.id); return nil }
+        return day
+    }
+
+    func markSeen(_ id: UUID) {
+        guard let i = previous.firstIndex(where: { $0.id == id && $0.handed == false }) else { return }
+        previous[i].handed = true
+        try? store.save(previous[i])
+    }
+
+    // MARK: Recording
+
     private func beginWhenAllowed() {
         guard wantsStart else { return }
-        guard UIApplication.shared.applicationState == .active else { return }
+        // GPS that is already looking for the lifts may carry on in the background.
+        guard mayUseLocationNow || lookingSince != nil else { return }
+        let automatic = startsAutomatically
+        startsAutomatically = false
+        lookingSince = nil
         wantsStart = false
         guard !hasPermissionIssue else {
             queueSharing.clear()
@@ -126,6 +318,7 @@ final class Recorder: NSObject, ObservableObject, CLLocationManagerDelegate {
         let resuming = today != nil
         var day = today ?? SkiDay(id: UUID(), start: date)
         if resuming { day.segment += 1 }
+        else if automatic { day.auto = true; day.handed = false }
         day.activeSince = date
         do { try store.prepare(); try store.save(day) }
         catch { failSaving(error); return }
@@ -139,6 +332,8 @@ final class Recorder: NSObject, ObservableObject, CLLocationManagerDelegate {
         note = "Looking for a GPS signal"
         minFixDate = date
         startedWithoutFixAt = date
+        autoDay = AutoDay()
+        heldFixes.removeAll()
         manager.allowsBackgroundLocationUpdates = true
         manager.startUpdatingLocation()
         sink?.stateChanged()
@@ -146,12 +341,16 @@ final class Recorder: NSObject, ObservableObject, CLLocationManagerDelegate {
 
     func activeAgain() {
         if wantsStart && manager.authorizationStatus != .notDetermined { beginWhenAllowed() }
+        else { lookForLifts() }
         sink?.stateChanged()
         sink?.fixesAvailable()
     }
 
     private func closeSensor() {
         wantsStart = false
+        startsAutomatically = false
+        lookingSince = nil
+        heldFixes.removeAll()
         manager.stopUpdatingLocation()
         manager.allowsBackgroundLocationUpdates = false
     }
@@ -172,10 +371,15 @@ final class Recorder: NSObject, ObservableObject, CLLocationManagerDelegate {
     }
 
     func stop() {
+        // The skier is done, so riding down past the lifts must not start another day.
+        if today != nil { defaults.set(Arrival.dayKey(Date()), forKey: endedPreference) }
+        finish(at: Date())
+    }
+
+    private func finish(at date: Date) {
         queueSharing.clear()
         closeSensor()
         if var day = today {
-            let date = Date()
             day.suspend(at: date)
             day.end = date
             do {
@@ -259,6 +463,12 @@ final class Recorder: NSObject, ObservableObject, CLLocationManagerDelegate {
     }
 
     func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
+        askForAlways()
+        if hasPermissionIssue { stopLooking() }
+        defer {
+            lookForLifts()
+            if !wantsStart && !running { sink?.stateChanged() }
+        }
         if running && hasPermissionIssue {
             pause()
             queueSharing.clear()
@@ -286,11 +496,14 @@ final class Recorder: NSObject, ObservableObject, CLLocationManagerDelegate {
     }
 
     func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
+        if lookingSince != nil { look(at: locations); return }
         guard running, var day = today else { return }
         var changed = false
-        for fix in locations where fix.timestamp >= minFixDate {
+        var fixes = locations.filter { $0.timestamp >= minFixDate }, ended = false
+        if day.auto == true { (fixes, ended) = keep(fixes) }
+        for fix in fixes {
             if fix.timestamp.timeIntervalSince(day.start) > 14 * 3600 {
-                stop()
+                finish(at: Date())
                 return
             }
             guard let point = TrackPoint(fix, after: points.last, segment: day.segment) else { continue }
@@ -335,5 +548,6 @@ final class Recorder: NSObject, ObservableObject, CLLocationManagerDelegate {
             catch { failSaving(error); return }
             sink?.fixesAvailable()
         }
+        if ended { finishAutomatically() }
     }
 }
