@@ -559,6 +559,21 @@ test('Combined replay follows the recorded order even with an unpaired descent o
  assert.match(run("dayInfo()"),/Ride 1, Siberia Express/);
 });
 
+test('Day stats show time on lifts apart from time in line, live and in review',()=>{
+ const run=reviewApp();
+ run("const q=new SkiEngine(mountain,samplePoints(mountain)).summary();state.track=q");
+ const lift=run("mins(q.liftSec)"),line=run("mins(q.waitSec)");
+ assert.ok(lift>0&&lift!==line);
+ const shown=html=>[...html.matchAll(/<b>([^<]*)<i>min<\/i><\/b><span>(In line|Lift time)</g)].map(m=>[m[2],+m[1]]);
+ const expected=[['In line',line],['Lift time',lift]];
+ assert.deepEqual(shown(run("dayInfo()")),expected);
+ run("mode='recording'");
+ assert.deepEqual(shown(run("dayInfo()")),expected);
+ // One descent has no lift time of its own.
+ run("mode='idle';state.focus=[q.runs[0].startIndex,q.runs[0].endIndex]");
+ assert.deepEqual(shown(run("dayInfo()")),[]);
+});
+
 test('Lifts keeps descents visible, maps ride taps to the filtered list and opens descents in Both',()=>{
  const run=reviewApp();
  run("const q=new SkiEngine(mountain,samplePoints(mountain)).summary();state.track=q;state.dayMode='lifts';function act(action){return action}");
