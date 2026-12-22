@@ -62,7 +62,7 @@ test('pause and signal gaps exclude missing time and movement',()=>{
   const e=new SkiEngine(f);
   const a=ride();
   for(const p of a.slice(0,6))e.add(p);
-  e.pause();e.add(a[25]);e.add(a[26]);e.add(a[125]);e.add(a[126]);
+  e.pause();e.add(a[25]);e.add(a[26]);e.pause();e.add(a[125]);e.add(a[126]);
   const out=e.summary();
   assert.equal(out.elapsedSec,14);
   assert.equal(out.points.filter(p=>p.break).length,2);
@@ -352,4 +352,88 @@ test('Easy Slider and Mountain Run only count together on a connected descent',(
    assert.equal(q.runs[0].primaryTrailId,expected.at(-1));
   }
  }
+});
+
+// Ski a mapped run while staying a fixed distance to one side of its line.
+function beside(path,offset){
+ const P=path.map(([a,b,c])=>[(a+120.4)*86200,(b-39.1)*111195,c]),out=[];
+ for(let j=1;j<P.length;j++){
+  const a=P[j-1],b=P[j],len=Math.hypot(b[0]-a[0],b[1]-a[1]);
+  for(let d=0;d<len;d+=8){
+   const [x,y,alt]=a.map((v,k)=>v+(b[k]-v)*d/len),ux=(b[0]-a[0])/len,uy=(b[1]-a[1])/len;
+   out.push({lng:(x-uy*offset)/86200-120.4,lat:(y+ux*offset)/111195+39.1,alt,speed:8,accuracy:6,t:start+out.length*1000});
+  }
+ }
+ return out;
+}
+test('skiing the side of a face counts for its run, far away does not',()=>{
+ const hits=(offset,alt=0)=>new SkiEngine(f,beside(f.trails[0].path,offset).map(p=>({...p,alt:p.alt+alt}))).summary().hits.filter(h=>h.trailId).length;
+ for(const offset of [0,35,-60,80])assert.equal(hits(offset),1,String(offset));
+ assert.equal(hits(120),0);
+ assert.equal(hits(70,90),0,'a run at another height is not the one being skied');
+ for(const offset of [0,60]){
+  let named=0,total=0;
+  for(const t of mountain.trails.filter(t=>t.lengthM>=200)){
+   total++;if(new SkiEngine(mountain,beside(t.path,offset)).summary().hits.some(h=>h.trailId))named++;
+  }
+  assert.ok(named>=.97*total,offset+' '+named+'/'+total);
+ }
+});
+function climb({x=0,speed=4,lost=null,rise=200/600}={}){
+ const pts=[];let t=0;
+ const add=(px,py,z,v)=>{const [lng,lat]=pos(px,py);pts.push({lng,lat,alt:z,speed:v,accuracy:8,t:start+t*1000});t++};
+ for(let d=0;d<600;d+=8)add(80,600-d,2400-d/3,8);
+ for(let i=0;i<30;i++)add(x,0,2200,0);
+ for(let y=0;y<=600;y+=speed)if(lost&&y>lost[0]&&y<lost[1])t++;else add(x,y,2200+y*rise,speed);
+ for(let d=0;d<600;d+=8)add(80,600-d,2400-d/3,8);
+ return pts;
+}
+test('a ride recorded off its cable, or lost by GPS part way, is still one lift between two runs',()=>{
+ for(const options of [{},{x:-45},{lost:[80,500]},{lost:[250,330]}]){
+  const pts=climb(options),q=new SkiEngine(f,pts).summary(),label=JSON.stringify(options);
+  assert.deepEqual(q.segments.filter(s=>s.type==='lift').map(s=>s.liftId),['lift'],label);
+  assert.ok(q.liftSec>110&&q.liftSec<165,label+' '+q.liftSec);
+  assert.equal(q.runs.length,2,label);
+  assert.equal(new Set(q.hits.filter(h=>h.trailId).map(h=>h.lap)).size,2,label);
+  const e=new SkiEngine(f);for(const p of pts){e.add(p);e.summary()}
+  assert.deepEqual(e.summary(),q,label);
+  assert.deepEqual({...q,rejected:0},new SkiEngine(f,q.points).summary(),label);
+ }
+});
+test('hiking up beside a lift and pausing during a ride are not rides',()=>{
+ assert.equal(new SkiEngine(f,climb({x:-45,speed:.7})).summary().liftSec,0);
+ const pts=climb({lost:[80,500]}),k=pts.findIndex((p,i)=>i&&p.t-pts[i-1].t>45000);
+ const paused=pts.map((p,i)=>i===k?{...p,break:true}:p);
+ assert.ok(new SkiEngine(f,paused).summary().liftSec<60);
+});
+test('a break near a lift is never its line',()=>{
+ const noon=Date.parse('2026-12-13T13:00:00-08:00');
+ for(const [y,minutes] of [[-45,20],[-80,3],[-110,8]])for(const speed of [true,false]){
+  const e=new SkiEngine(f);let t=0;
+  const add=(d,v)=>{const [lng,lat]=pos(1.5*Math.sin(t*1.3),d+1.5*Math.cos(t*.9));return e.add({lng,lat,alt:2200,accuracy:5,speed:speed?v:null,t:noon+(t+=2)*1000})};
+  for(let d=y-60;d<y;d+=10)add(d,5);
+  for(let i=0;i<minutes*30;i++)add(y,0);
+  if(minutes>5)assert.equal(e.summary().queue,null,y+' while stopped');
+  for(let d=y;d<0;d+=2.4)add(d,1.2);
+  for(let i=0;i<20;i++)add(0,0);
+  for(let d=0;d<=600;d+=8){const [lng,lat]=pos(0,d);e.add({lng,lat,alt:2200+d/3,accuracy:5,speed:speed?4:null,t:noon+(t+=2)*1000})}
+  const [w]=e.summary().waits;
+  assert.ok(w.seconds<=-y/1.2+60,y+' '+w.seconds);
+ }
+});
+test('a long line that creeps forward counts in full from its tail',()=>{
+ const e=new SkiEngine(f);let t=0;
+ const add=(d,v,z=2200)=>{const [lng,lat]=pos(1.5*Math.sin(t*1.3),d+1.5*Math.cos(t*.9));e.add({lng,lat,alt:z,accuracy:5,speed:v,t:start+(t+=2)*1000})};
+ for(let d=-180;d<-120;d+=10)add(d,5);
+ for(let s=0;s<1800;s+=2)add(-120+Math.floor(s/20)*20/15,s%20<2?.6:0);
+ for(let d=0;d<=600;d+=8)add(d,4,2200+d/3);
+ const [w]=e.summary().waits;
+ assert.ok(Math.abs(w.seconds-1800)<=40,String(w.seconds));
+});
+test('one reflected fix does not bend a run',()=>{
+ const pts=beside(f.trails[0].path,0),clean=new SkiEngine(f,pts).summary();
+ const [lng]=pos(80+38,0);
+ const q=new SkiEngine(f,pts.map((p,i)=>i===30?{...p,lng}:p)).summary();
+ assert.equal(q.rejected,1);
+ assert.ok(Math.abs(q.distanceM-clean.distanceM)<3);
 });

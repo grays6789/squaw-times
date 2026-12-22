@@ -66,6 +66,7 @@ function go(tab){
  if(tab==='day'&&!isTracking()){state.dayMode='all';state.focus=null;state.cursor=null}
  if(tab==='map'&&state.tab!=='map')state.mapMode='open';
  if(tab==='map'&&state.day!==today())source();
+ if(tab==='traffic'&&!webEdition)personalPasses=countsFromDevice().counts;
  state.fromList=false;state.tab=tab;if(tab==='lifts'&&state.day!==today())source();state.open=tab!=='map';state.expanded=tab==='lifts'||(tab==='day'&&!state.track);
  
  render(true);if(tab==='day'&&state.track?.points.length)atlas.fit(state.track.points.map(p=>[p.lng,p.lat]));else atlas.home()

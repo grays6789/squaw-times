@@ -139,6 +139,9 @@ struct MapWebView: UIViewRepresentable {
         private var sessionID: UUID?
         private var cursor = 0
         private var flushing = false
+        /// The recording the page knows is under way. It must get every fix before it hears the end.
+        private var openSession: UUID?
+        private var endPending = false
         private var forecastTask: Task<Void, Never>?
         private static let liftSession: URLSession = {
             let config = URLSessionConfiguration.ephemeral
@@ -278,6 +281,8 @@ struct MapWebView: UIViewRepresentable {
             ready = true
             cursor = 0
             sessionID = nil
+            openSession = nil
+            endPending = false
             flushing = false
             stateChanged()
             fixesAvailable()
@@ -319,6 +324,19 @@ struct MapWebView: UIViewRepresentable {
 
         func stateChanged() {
             guard ready, hasListeners, UIApplication.shared.applicationState == .active else { return }
+            if recorder.today != nil {
+                openSession = recorder.sessionID
+                endPending = false
+            } else if openSession != nil {
+                if openSession == recorder.sessionID,
+                   sessionID != openSession || cursor < recorder.points.count, !recorder.points.isEmpty {
+                    endPending = true
+                    fixesAvailable()
+                    return
+                }
+                openSession = nil
+                endPending = false
+            }
             let state: [String: Any] = [
                 "status": recorder.status, "message": recorder.note, "samples": recorder.points.count,
                 "start": (recorder.today?.start.timeIntervalSince1970 ?? 0) * 1000,
@@ -340,8 +358,9 @@ struct MapWebView: UIViewRepresentable {
         /// Only feed JS while foregrounded. A suspended WebKit process can catch up from the native log.
         func fixesAvailable() {
             guard ready, hasListeners, !flushing, let web, UIApplication.shared.applicationState == .active,
-                  let day = recorder.today, !recorder.points.isEmpty else { return }
-            if sessionID != day.id { cursor = 0; sessionID = day.id }
+                  let current = recorder.sessionID, recorder.today != nil || endPending,
+                  !recorder.points.isEmpty else { return }
+            if sessionID != current { cursor = 0; sessionID = current }
             guard cursor < recorder.points.count else { return }
             let limit = min(cursor + 120, recorder.points.count)
             let recovering = !recorder.running
@@ -364,8 +383,9 @@ struct MapWebView: UIViewRepresentable {
                 guard let self else { return }
                 self.flushing = false
                 guard case .success = result else { return }
-                if self.sessionID == day.id { self.cursor = limit }
-                self.fixesAvailable()
+                if self.sessionID == current { self.cursor = limit }
+                if self.endPending && self.cursor >= self.recorder.points.count { self.stateChanged() }
+                else { self.fixesAvailable() }
             }
         }
 

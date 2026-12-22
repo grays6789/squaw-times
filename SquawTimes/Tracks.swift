@@ -20,13 +20,20 @@ struct TrackPoint: Codable {
 
     init?(_ fix: CLLocation, after last: TrackPoint?, segment: Int) {
         guard CLLocationCoordinate2DIsValid(fix.coordinate),
-              fix.horizontalAccuracy >= 0, fix.horizontalAccuracy <= 35,
-              (-90.0 ... 5.0).contains(fix.timestamp.timeIntervalSinceNow) else { return nil }
+              fix.horizontalAccuracy >= 0, fix.horizontalAccuracy <= 65,
+              (-3600.0 ... 5.0).contains(fix.timestamp.timeIntervalSinceNow) else { return nil }
+        // A rough fix beats losing a ride in a cabin or deep trees, but only
+        // when nothing better has arrived for a while.
+        if fix.horizontalAccuracy > 35 {
+            guard let last, last.segment == segment,
+                  fix.timestamp.timeIntervalSince(last.date) >= 10 else { return nil }
+        }
         lat = fix.coordinate.latitude
         lng = fix.coordinate.longitude
         accuracy = fix.horizontalAccuracy
         alt = (0.0 ... 25.0).contains(fix.verticalAccuracy) && fix.altitude.isFinite ? fix.altitude : nil
-        speed = (0.0 ... 60.0).contains(fix.speed) ? fix.speed : nil
+        // Without a trustworthy speed reading, movement is worked out from the positions.
+        speed = (0.0 ... 60.0).contains(fix.speed) && fix.speedAccuracy <= 4 ? fix.speed : nil
         heading = (0.0 ..< 360.0).contains(fix.course) ? fix.course : nil
         t = Int64((fix.timestamp.timeIntervalSince1970 * 1000).rounded())
         self.segment = segment

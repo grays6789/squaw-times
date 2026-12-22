@@ -696,6 +696,36 @@ test('Lifts waiting to open are labeled for the map',()=>{
  assert.equal(run("waitingToOpen(reportFor('l-red-dog-express'))"),false);
  assert.equal(run("waitingToOpen(reportFor('l-big-blue-express'))"),false);
 });
+test('Traffic opens on your own passes and lists every run you skied',()=>{
+ const run=reviewApp();
+ run("const q=new SkiEngine(mountain,samplePoints(mountain)).summary();state.day=SkiEngine.clock(q.start).date;state.tab='traffic';offline=false");
+ assert.equal(run('privateTraffic()'),false,'no passes yet, so the community shows');
+ run("state.track=q;sessionKey='import-test';personalPasses=countsFromDevice().counts");
+ assert.equal(run('privateTraffic()'),true);
+ const html=run('trafficInfo()');
+ assert.match(html,/Runs you skied/);
+ const skied=run("[...new Set(q.hits.filter(h=>h.trailId).map(h=>feat[canonical(h.trailId)].name))]");
+ assert.ok(skied.length>8);
+ for(const name of skied)assert.ok(html.includes('<strong>'+run('esc')(name)+'</strong>'),name);
+ run('state.myPasses=false');
+ assert.doesNotMatch(run('trafficInfo()'),/Runs you skied/);
+ // A descent on no named run is still visible, and never uploaded.
+ run("state.myPasses=null;state.track={start:1,points:[1],hits:[{lap:q.start,cellId:'1_1',date:state.day,hour:9}]};personalPasses=countsFromDevice().counts");
+ assert.match(run('trafficInfo()'),/Off the named runs/);
+ assert.ok(run('passBuckets(state.track).every(h=>!h.unnamed)'));
+});
+test('saved days are counted again after detection improves or a partial save grows',async()=>{
+ const run=reviewApp();
+ run("const pts=samplePoints(mountain),day=SkiEngine.clock(pts[0].t).date;state.track=null;dbEntry=async()=>pts;write('days',[{id:'record-a',t:pts[0].t,runs:7,vert:'1',complete:true}]);write('passLog',{[pts[0].t]:[]})");
+ await run('rebuildPassLog(day)');
+ assert.ok(run("read('passLog',{})[pts[0].t].length")>20);
+ run("let reads=0;dbEntry=async()=>{reads++;return pts}");
+ await run('rebuildPassLog(day)');
+ assert.equal(run('reads'),0);
+ run("write('days',[{id:'record-a',t:pts[0].t,runs:3,vert:'1',complete:false}])");
+ await run('rebuildPassLog(day)');
+ assert.equal(run('reads'),1);
+});
 
 test('The resort feed leads, Icecoast fills gaps, and each is credited',()=>{
  const run=app(),resort=(name,status,extra={})=>({side:'Palisades',name,status,observedAt:winterNoon-60000,...extra});
