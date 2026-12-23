@@ -34,7 +34,7 @@ enum BoardCredentials {
         let key = item(host)
         let fields: [String: Any] = [
             kSecValueData as String: Data(token.utf8),
-            kSecAttrAccessible as String: kSecAttrAccessibleWhenUnlockedThisDeviceOnly
+            kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
         ]
         var status = SecItemUpdate(key as CFDictionary, fields as CFDictionary)
         if status == errSecItemNotFound {
@@ -52,6 +52,11 @@ enum BoardCredentials {
         var value: CFTypeRef?
         guard SecItemCopyMatching(key as CFDictionary, &value) == errSecSuccess,
               let bytes = value as? Data else { return "" }
+        // Tokens saved by earlier versions could only be read while unlocked. An
+        // automatic day can start in a pocket.
+        SecItemUpdate(item(host) as CFDictionary, [
+            kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+        ] as CFDictionary)
         return String(data: bytes, encoding: .utf8) ?? ""
     }
 

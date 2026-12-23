@@ -127,7 +127,6 @@ struct MapWebView: UIViewRepresentable {
         view.navigationDelegate = nil
         view.uiDelegate = nil
         coordinator.recorder.sink = nil
-        coordinator.recorder.setQueueSharing("", enabled: false)
         coordinator.cancelLifts()
     }
 
@@ -169,13 +168,15 @@ struct MapWebView: UIViewRepresentable {
             openBoardToken: host => send('openBoardToken', {host}),
             removeBoardToken: host => send('removeBoardToken', {host}),
             joinCommunity: host => send('joinCommunity', {host}),
-            setQueueSharing: (host, enabled) => send('setQueueSharing', {host, enabled}),
+            setQueueSharing: (host, waits, passes) => send('setQueueSharing', {host, waits, passes}),
             getLiftAlerts: host => send('getLiftAlerts', {host}),
             setLiftAlerts: (host, enabled) => send('setLiftAlerts', {host, enabled}),
             start: () => send('start'),
             pause: () => send('pause'),
             resume: () => send('resume'),
             stop: () => send('stop'),
+            setAutoStart: (enabled, host, waits, passes) => send('setAutoStart', {enabled, host, waits, passes}),
+            openSettings: () => send('openSettings'),
             latest: () => send('latest'),
             exportGPX: () => send('exportGPX'),
             openRecorder: () => send('openRecorder'),
@@ -202,11 +203,11 @@ struct MapWebView: UIViewRepresentable {
             switch action {
             case "lifts": requestLifts()
             case "setQueueSharing":
-                recorder.setQueueSharing(body["host"] as? String ?? "", enabled: body["enabled"] as? Bool == true)
+                recorder.setSharing(sharing(body))
             case "getLiftAlerts", "setLiftAlerts", "removeBoardToken":
                 guard let host = body["host"] as? String, BoardCredentials.accepts(host) else { return }
                 if action == "removeBoardToken" {
-                    recorder.setQueueSharing("", enabled: false)
+                    recorder.forgetSharing()
                     LiftAlerts.shared.disconnect(host)
                 }
                 else if action == "getLiftAlerts" { LiftAlerts.shared.status(host) }
@@ -228,6 +229,10 @@ struct MapWebView: UIViewRepresentable {
             case "start", "resume": hasListeners = true; recorder.start()
             case "pause": recorder.pause()
             case "stop": recorder.stop()
+            case "setAutoStart":
+                if let enabled = body["enabled"] as? Bool { hasListeners = true; recorder.setAutoStart(enabled, sharing: sharing(body)) }
+            case "openSettings":
+                if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
             case "latest": hasListeners = true; stateChanged(); fixesAvailable()
             case "exportGPX": recorder.export(nil)
             case "openRecorder": recorder.showRecorder = true
@@ -240,6 +245,11 @@ struct MapWebView: UIViewRepresentable {
             case "importGPX": recorder.showImport = true
             default: break
             }
+        }
+
+        private func sharing(_ body: [String: Any]) -> Sharing? {
+            Sharing(host: body["host"] as? String ?? "", waits: body["waits"] as? Bool == true,
+                    passes: body["passes"] as? Bool == true)
         }
 
         func alertResult(_ host: String, enabled: Bool, ok: Bool, message: String) {
@@ -288,7 +298,8 @@ struct MapWebView: UIViewRepresentable {
             fixesAvailable()
         }
         func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
-            recorder.setQueueSharing("", enabled: false)
+            // The day keeps the skier's choice. iOS often ends this process in a
+            // pocket, and sharing carries on natively.
             cancelLifts()
             ready = false
             hasListeners = false
@@ -334,13 +345,33 @@ struct MapWebView: UIViewRepresentable {
                     fixesAvailable()
                     return
                 }
+                if let id = openSession { recorder.markSeen(id) }
                 openSession = nil
                 endPending = false
+            } else if let day = recorder.loadUnseenDay() {
+                // Replay it as a paused recording. The page saves it once every fix has arrived.
+                openSession = day.id
+                sessionID = nil
+                endPending = true
+                emitState(status: "paused", day: day)
+                fixesAvailable()
+                return
             }
+            emitState(status: recorder.status, day: recorder.today)
+        }
+
+        private func emitState(status: String, day: SkiDay?) {
             let state: [String: Any] = [
-                "status": recorder.status, "message": recorder.note, "samples": recorder.points.count,
-                "start": (recorder.today?.start.timeIntervalSince1970 ?? 0) * 1000,
-                "session": recorder.today?.id.uuidString ?? ""
+                "status": status, "message": recorder.note, "samples": recorder.points.count,
+                "start": (day?.start.timeIntervalSince1970 ?? 0) * 1000,
+                "session": day?.id.uuidString ?? "",
+                "auto": day?.auto == true,
+                "recording": day?.passKey ?? "",
+                "sharing": ["waits": day?.sharing?.waits == true, "passes": day?.sharing?.passes == true],
+                "discarded": recorder.discarded?.uuidString ?? "",
+                "autoStart": ["enabled": recorder.autoStart, "access": recorder.locationAccess,
+                              "waits": recorder.autoSharing?.waits == true,
+                              "passes": recorder.autoSharing?.passes == true] as [String: Any]
             ]
             emit("squaw-state", detail: state)
         }

@@ -10,7 +10,13 @@
 
 - **Record a day** opens setup for tracking your lifts, runs, speed, vertical drop and time in line. Tap **Start GPS** before you reach the first line. Allow **While Using the App** and **Precise Location** if prompted. Sharing waits and pass counts is checked by default. Uncheck either box to keep it on your phone.
 
-Once recording starts, you can lock your phone. Use **Pause** for a break. At the end of the day choose **End day → End and save**. If the app recovers a paused recording, resume it before skiing again.
+**Can it start on its own?** Yes. Choose **My day → Start automatically → Turn on**, then allow **Always** and **Precise Location**. Recording starts once you have been in one lift’s line at Palisades or Alpine for about 3 minutes, moving or not, or when you ride a lift. The time you already waited counts, from 9:00 AM. Walking past doesn’t start it. Your iPhone has to notice you moving to the lift, so if you were already next to it before 6 AM, or your iPhone restarted while you stood there, open KT Times once or it may start on the chair. With **While Using the App**, it starts only when you open KT Times at the lifts. It works from November through May between 6 AM and 4 PM. If you end a day yourself, it waits until tomorrow. The day appears in **My day** the next time you open the app.
+
+**When does recording begin?** At 9:00 AM Tahoe time at the earliest. If you tap **Start GPS** or join a line before that, recording begins by itself at 9:00. A line you were already in at 9:00 is marked partial in My day and isn’t added to the live times.
+
+**When does it stop?** Every recording is saved and stops at 4:30 PM Tahoe time. If you start or resume one after that, it keeps going until you end it.
+
+Once recording starts, you can lock your phone. If you chose to share, your waits and pass counts reach the board while the phone is locked or the app is closed. Use **Pause** for a break. At the end of the day tap **End tracking** once. Your day is saved right away. If the app recovers a paused recording, resume it before skiing again.
 
 Choose **My day → Try sample** to replay seven rides and descents. The preview stays out of saved days, lift reports and traffic. Tap **My day** to exit.
 
@@ -45,7 +51,7 @@ If one skier boarded after 15 minutes while two others have waited 5 and 10 minu
 
 The app looks for a slow approach near a lift and checks for a ride up the lift before counting a completed wait. On the Alpine side of Base to Base, it may need to follow the cable farther to confirm the climb. It keeps the original boarding time.
 
-Poor GPS reception, nearby lifts or starting a recording halfway through a queue can make the start unclear. Standing at a lift counts as waiting, even before it opens. Walking up to the line doesn’t. If you stand there for five minutes or more before the line moves, the wait stays in My day and isn’t added to the live times. Singles and regular lines share one result.
+Poor GPS reception, nearby lifts or starting a recording halfway through a queue can make the start unclear. Standing at a lift counts as waiting from 9:00 AM, even before it opens. Walking up to the line doesn’t. If you stand at the lift for five minutes or more before the line moves, the wait stays in My day and isn’t added to the live times. Singles and regular lines share one result.
 
 ## Replay and traffic
 

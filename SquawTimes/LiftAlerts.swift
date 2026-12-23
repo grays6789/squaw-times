@@ -6,6 +6,14 @@ import UserNotifications
 /// group. They are never passed through the web view or saved on the phone.
 @MainActor
 final class LiftNotificationDelegate: NSObject, UIApplicationDelegate {
+    func application(_ application: UIApplication,
+                     didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
+        // Arriving at the mountain can launch the app without a window. The
+        // recorder has to exist to hear why.
+        _ = Recorder.shared
+        return true
+    }
+
     func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken token: Data) {
         LiftAlerts.shared.registered(token)
     }

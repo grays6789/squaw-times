@@ -17,6 +17,7 @@
     AA000000000000000000000A = {isa = PBXBuildFile; fileRef = AB000000000000000000000C; };
     AA000000000000000000000B = {isa = PBXBuildFile; fileRef = AB000000000000000000000E; };
     AA000000000000000000000C = {isa = PBXBuildFile; fileRef = AB000000000000000000000F; };
+    AA000000000000000000000D = {isa = PBXBuildFile; fileRef = AB0000000000000000000010; };
     /* End PBXBuildFile section */
 
     /* Begin PBXFileReference section */
@@ -35,6 +36,7 @@
     AB000000000000000000000D = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = SquawTimes.entitlements; sourceTree = "<group>"; };
     AB000000000000000000000E = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QueueSharing.swift; sourceTree = "<group>"; };
     AB000000000000000000000F = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CommunityJoin.swift; sourceTree = "<group>"; };
+    AB0000000000000000000010 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Arrival.swift; sourceTree = "<group>"; };
     /* End PBXFileReference section */
 
     /* Begin PBXFrameworksBuildPhase section */
@@ -63,6 +65,7 @@
             AB000000000000000000000C,
             AB000000000000000000000E,
             AB000000000000000000000F,
+            AB0000000000000000000010,
             AB000000000000000000000D,
             AB0000000000000000000006,
             AB0000000000000000000007,
@@ -123,7 +126,7 @@
     AC0000000000000000000002 = {
         isa = PBXSourcesBuildPhase;
         buildActionMask = 2147483647;
-        files = (AA0000000000000000000001, AA0000000000000000000002, AA0000000000000000000003, AA0000000000000000000004, AA0000000000000000000005, AA0000000000000000000009, AA000000000000000000000A, AA000000000000000000000B, AA000000000000000000000C,);
+        files = (AA0000000000000000000001, AA0000000000000000000002, AA0000000000000000000003, AA0000000000000000000004, AA0000000000000000000005, AA0000000000000000000009, AA000000000000000000000A, AA000000000000000000000B, AA000000000000000000000C, AA000000000000000000000D,);
         runOnlyForDeploymentPostprocessing = 0;
     };
     /* End PBXSourcesBuildPhase section */

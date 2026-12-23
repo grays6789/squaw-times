@@ -31,6 +31,7 @@ fi
 require_file SquawTimes.xcodeproj/xcshareddata/xcschemes/SquawTimes.xcscheme
 require_file SquawTimes/Assets.xcassets/AppIcon.appiconset/AppIcon.png
 require_file SquawTimes/Info.plist
+require_file SquawTimes/Arrival.swift
 require_file SquawTimes/PrivacyInfo.xcprivacy
 
 if [[ "$(uname -s)" == "Darwin" ]]; then

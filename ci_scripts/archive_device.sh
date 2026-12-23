@@ -13,6 +13,7 @@ app="$archive/Products/Applications/SquawTimes.app"
 xcrun lipo "$app/SquawTimes" -verify_arch arm64
 [[ "$(/usr/libexec/PlistBuddy -c 'Print :DTPlatformName' "$app/Info.plist")" == iphoneos ]]
 [[ "$(/usr/libexec/PlistBuddy -c 'Print :UIBackgroundModes:0' "$app/Info.plist")" == location ]]
+[[ -n "$(/usr/libexec/PlistBuddy -c 'Print :NSLocationAlwaysAndWhenInUseUsageDescription' "$app/Info.plist")" ]]
 [[ -s "$app/Assets.car" && -s "$app/PrivacyInfo.xcprivacy" && -s "$archive/Info.plist" ]]
 for resource in Web/*; do
   [[ -f "$resource" ]] && cmp "$resource" "$app/$resource"

@@ -1093,6 +1093,30 @@
       return body.join('\n');
     }
   }
+  // Cumulative passes per place and hour, counted once per descent. The page and
+  // the iPhone's background upload both use this, so their counts always agree.
+  SkiEngine.passes = (q, canonical, local = false) => {
+    const seen = new Set(), totals = new Map();
+    const named = new Set(q.hits.filter(h => h.trailId).map(h => h.lap));
+    const add = (lap, spot, date, hour) => {
+      const key = lap + '/' + spot;
+      if (seen.has(key)) return;
+      seen.add(key);
+      const bucket = date + '/' + spot + '/' + hour;
+      if (!totals.has(bucket)) totals.set(bucket, { date, hour, passes: 0,
+        ...(spot === 'all' ? { whole: true } : spot === 'unnamed' ? { unnamed: true } :
+          spot.startsWith('t-') ? { trailId: spot } : { cellId: spot }) });
+      totals.get(bucket).passes++;
+    };
+    for (const hit of q.hits) {
+      if (!Number.isFinite(hit.lap)) continue;
+      const { date, hour } = clock(hit.lap);
+      add(hit.lap, 'all', date, hour);
+      if (local && !named.has(hit.lap)) add(hit.lap, 'unnamed', date, hour);
+      add(hit.lap, canonical(hit.trailId || hit.cellId), hit.date, hit.hour);
+    }
+    return [...totals.values()];
+  };
   SkiEngine.cell = cell;
   SkiEngine.center = center;
   SkiEngine.clock = clock;

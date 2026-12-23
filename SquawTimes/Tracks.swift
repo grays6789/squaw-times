@@ -59,6 +59,20 @@ struct TrackPoint: Codable {
     }
 }
 
+/// What the skier agreed to share, and with which server.
+struct Sharing: Codable, Equatable {
+    var host: String
+    var waits: Bool
+    var passes: Bool
+
+    init?(host: String, waits: Bool, passes: Bool) {
+        guard waits || passes, BoardCredentials.accepts(host) else { return nil }
+        self.host = host
+        self.waits = waits
+        self.passes = passes
+    }
+}
+
 struct SkiDay: Codable, Identifiable {
     let id: UUID
     let start: Date
@@ -72,6 +86,15 @@ struct SkiDay: Codable, Identifiable {
     var peakSpeed = 0.0
     var descent = 0.0
     var liftNames: [String] = []
+    /// Started on its own at the mountain. Optional so older recordings still open.
+    var auto: Bool? = nil
+    /// False until the page has a copy for My day.
+    var handed: Bool? = nil
+    /// Kept with the day so sharing carries on if iOS restarts the app mid-day.
+    var sharing: Sharing? = nil
+    /// Random. The page and the background upload use the same one, so the
+    /// server never counts a pass twice.
+    var passKey: String? = nil
 
     mutating func suspend(at date: Date) {
         if let from = activeSince { elapsed += max(0, date.timeIntervalSince(from)) }
