@@ -437,3 +437,23 @@ test('one reflected fix does not bend a run',()=>{
  assert.equal(q.rejected,1);
  assert.ok(Math.abs(q.distanceM-clean.distanceM)<3);
 });
+// Neighbouring runs merge, cross and sit side by side. Ski one with ordinary
+// turns and GPS drift, and no other run may gain a pass.
+test('a descent is not credited to the runs beside it',()=>{
+ let seed=9;const drift=()=>((seed=seed*48271%2147483647)/2147483647-.5)*5;
+ const ski=(path,offset)=>{
+  let a=0,b=0;
+  const pts=beside(path,offset).map((p,i)=>{a=a*.9+drift();b=b*.9+drift();return {...p,lng:p.lng+(a+8*Math.sin(i*.9))/86200,lat:p.lat+(b+8*Math.cos(i*.7))/111195}});
+  return new Set(new SkiEngine(mountain,pts).summary().hits.filter(h=>h.trailId).map(h=>h.trailId));
+ };
+ const path=id=>mountain.trails.find(t=>t.id===id).path;
+ for(const id of ['t-mountain-run','t-sunnyside-palisades'])for(const from of [0,10,20])for(const offset of [-25,0,25])
+  assert.deepEqual([...ski(path(id).slice(from),offset)],[id],id+' '+from+' '+offset);
+ let others=0,missed=0;
+ for(const t of mountain.trails.filter(t=>t.lengthM>=150))for(const offset of [0,15]){
+  const ids=ski(t.path,offset);
+  if(!ids.has(t.id)){missed++;continue}
+  others+=ids.size-1;
+ }
+ assert.ok(others<=2&&missed<=2,others+' '+missed);
+});

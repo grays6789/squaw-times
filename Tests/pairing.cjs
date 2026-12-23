@@ -44,7 +44,7 @@ const run=s=>vm.runInContext(s,ctx);
  await ctx.betaRequest(server,token,'POST',{waits:[{...gps,lane:'single'}]});
  assert.deepEqual(JSON.parse(fetched.at(-1)[1].body).waits,[gps]);
  assert.equal(JSON.stringify(board).includes('<'),false);
- assert.deepEqual(Object.keys(board.counts['t-1'].hours),['7']);
+ assert.deepEqual(Object.keys(board.counts['t-1'].hours),['7','8']);
  await ctx.betaRequest(server,token,'POST',{hits:[{date:ctx.today(),hour:9,trailId:'t-1',lat:0,lon:0}],waits:[{method:'manual',seconds:6,end:Date.now(),liftId:'l-kt22',points:[]}]});
  const input=fetched.at(-1)[1].body;
  assert.deepEqual(JSON.parse(input).waits,[])

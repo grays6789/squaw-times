@@ -696,6 +696,11 @@ test('Lifts waiting to open are labeled for the map',()=>{
  assert.equal(run("waitingToOpen(reportFor('l-red-dog-express'))"),false);
  assert.equal(run("waitingToOpen(reportFor('l-big-blue-express'))"),false);
 });
+test('one skier is enough for a community count',()=>{
+ const run=app();
+ run("globalThis.b=betaCleanBoard({date:today(),unlocked:true,counts:{},lifts:{},passes:{'t-arete':{total:1,hours:{10:1}},all:{total:2,hours:{10:1,11:1}},'t-nose':{total:0,hours:{}}}},today())");
+ assert.equal(run("JSON.stringify(b.passes)"),'{"t-arete":{"total":1,"hours":{"10":1}},"all":{"total":2,"hours":{"10":1,"11":1}}}');
+});
 test('Traffic opens on your own passes and lists every run you skied',()=>{
  const run=reviewApp();
  run("const q=new SkiEngine(mountain,samplePoints(mountain)).summary();state.day=SkiEngine.clock(q.start).date;state.tab='traffic';offline=false");
@@ -761,4 +766,45 @@ test('Reaching the posted hour or switching provider never announces an opening'
  assert.equal(step({resort:[row('scheduled',winterNoon,{planned:true})]},{resort:[row('open',next)]}),0);
  assert.equal(step({icecoast:[row('scheduled',winterNoon)]},{resort:[row('open',next)]}),0);
  assert.equal(step({resort:[row('hold',winterNoon)]},{resort:[row('open',next)]}),1);
+});
+test('After closing, Lifts shows the resort’s plan for the next day',()=>{
+ const evening=Date.parse('2027-01-13T01:30:00Z');// Tue Jan 12, 5:30 PM PT
+ const posted=Date.parse('2027-01-13T00:23:00Z');
+ const plan={date:'2027-01-13',posted,lifts:[
+  {name:'KT-22 Express',side:'Palisades',status:'scheduled',opens:540,closes:960},
+  {name:'Siberia Express',side:'Palisades',status:'closed'},
+  {name:'Base to Base Gondola to Alpine',side:'Palisades',status:'scheduled',opens:525,closes:960},
+  {name:'Fake',side:'Palisades',status:'scheduled'},
+  {name:'Summit Six',side:'Alpine',status:'scheduled',opens:540,closes:960}]};
+ const bag={},run=app(bag,evening);
+ run('globalThis.document={querySelector:()=>null}; globalThis.refreshInfo=()=>{}');
+ assert.equal(run('planMode()'),true);
+ assert.match(run('liftList()'),/Tomorrow’s lifts not posted yet/);
+ run('savePlan('+JSON.stringify(plan)+')');
+ assert.equal(run("reportFor('l-kt-22').status"),'scheduled');
+ assert.equal(run("reportFor('l-kt-22').opens"),540);
+ assert.equal(run("reportFor('l-siberia-express').status"),'closed');
+ assert.equal(run("reportFor('l-headwall-express')"),null);
+ assert.equal(run("waitingToOpen(reportFor('l-kt-22'))"),true);
+ assert.equal(run("isUnavailable(reportFor('l-kt-22'))"),true);
+ const html=run('liftList()');
+ assert.match(html,/Tomorrow · Wed, Jan 13/);
+ assert.match(html,/2 lifts on this side scheduled, posted at 4:23 PM PT/);
+ assert.match(html,/Tomorrow · Posted 4:23 PM PT/);
+ assert.match(html,/of \d+ scheduled/);
+ assert.doesNotMatch(html,/class="bigwait"/);
+ // A plan for another day is never shown, and the saved copy survives a relaunch.
+ run("savePlan({...JSON.parse('"+JSON.stringify(plan).replace(/'/g,"\\'")+"'),date:'2027-01-14'})");
+ assert.equal(run("nextPlan.date"),'2027-01-13');
+ const night=app(bag,Date.parse('2027-01-13T11:00:00Z'));// 3 AM PT Wed
+ night('globalThis.document={querySelector:()=>null}; globalThis.refreshInfo=()=>{}');
+ night('restorePlan()');
+ assert.equal(night("reportFor('l-kt-22').status"),'scheduled');
+ assert.match(night('liftList()'),/Today · Wed, Jan 13/);
+ assert.match(night('liftList()'),/Today · Posted/);
+ // Once the morning checks begin, live reports take over.
+ const morning=app(bag,Date.parse('2027-01-13T14:30:00Z'));// 6:30 AM PT
+ morning('restorePlan()');
+ assert.equal(morning('planMode()'),false);
+ assert.equal(morning("reportFor('l-kt-22')"),null);
 });

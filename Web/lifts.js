@@ -14,6 +14,16 @@ const sourceName=v=>v?.predicted?'Joining now':v?.forecast?estimateLabel:measure
 const freshReport=rows=>rows.map(x=>x.r).filter(Boolean).sort((a,b)=>b.time-a.time)[0];
 // A reported opening time wins over the typical hours guide.
 const reportedHours=r=>r?.opens==null?'':TahoeHours.time(r.opens,false)+(r.closes!=null?'–'+TahoeHours.time(r.closes,false):'');
+const planWord=r=>r?.plan===today()?'Today':'Tomorrow';
+const dayName=d=>new Date(d+'T12:00:00Z').toLocaleDateString('en-US',{timeZone:'UTC',weekday:'short',month:'short',day:'numeric'});
+// After closing: what the resort has posted for the next lift day, or that it hasn't yet.
+function planNote(rows){
+ if(!planMode())return '';
+ const day=planDay(),n=rows.filter(x=>x.r?.status==='scheduled').length;
+ const when=day===today()?'Today':'Tomorrow';
+ return nextPlan?`<div class="planNote"><strong>${when} · ${esc(dayName(day))}</strong><small>The resort has ${n} ${n===1?'lift':'lifts'} on this side scheduled, posted at ${esc(timeStr(nextPlan.posted))} PT. Plans can change before opening.</small></div>`:
+  `<div class="planNote"><strong>${when} · ${esc(dayName(day))}</strong><small>The resort hasn’t posted ${when==='Today'?'today’s':'tomorrow’s'} lifts yet. It usually does soon after closing. We check every 15 minutes.</small></div>`
+}
 const liftOrder={open:0,partial:0,wind:1,hold:1,delayed:2,scheduled:3,closed:4,unknown:5};
 function liftList(){
  const clock=TahoeHours.windowAt(),archived=state.day!==today();
@@ -26,7 +36,7 @@ function liftList(){
  if(state.sort==='az')items.sort((a,b)=>liftName(a.f).localeCompare(liftName(b.f)));
  else if(state.sort==='short')items.sort((a,b)=>(a.value?.minutes??999)-(b.value?.minutes??999)||stateRank(a)-stateRank(b));
  else items.sort((a,b)=>stateRank(a)-stateRank(b));
- const stamp=archived?'Viewing a past ski day':known?
+ const stamp=archived?'Viewing a past ski day':planMode()?(known?`${planWord(currentReport)} · Posted ${timeStr(currentReport.time)} PT`:resortPending?'Checking the resort…':`${planDay()===today()?'Today':'Tomorrow'}’s lifts not posted yet`):known?
  `${currentReport.origin===resortOrigin?'Resort':currentReport.origin} · ${olderReport(currentReport)?'As of ':''}${timeStr(currentReport.time)} PT${resortFailed&&!Object.values(board.resort||{}).includes(currentReport)?' · Cached':''}`:
  !clock.active?'Typical hours · Pacific time':resortPending||!receivedAt?'Checking the mountain…':'No live report · Typical hours';
  const row=({f,r,value,saved})=>{
@@ -64,6 +74,7 @@ function liftList(){
     ${archived?btn('live','Today','calendar-days','stripBtn'):officialLink()}
     ${!archived?iconBtn('refresh','refresh-cw','Refresh lift status',resortPending?'loading':''):''}
   </div>
+  ${planNote(rows)}
   ${webEdition?`<div class="appBanner"><span><strong>Time your own waits and record your day</strong><small>Those are in the KT Times iPhone app.</small></span>${appStoreLink('dark appstore',appStoreURL?'App Store':'Coming soon')}</div>`:''}
   <div class="rows grouped">${subs||`<div class="empty">${ico(state.sort==='saved'?'star':'chair',28)}<strong>${noItems}</strong><p>${state.sort==='saved'?'Tap a star to add a favorite.':'Check the mountain report for current access.'}</p>${btn('sort:popular','All lifts')}</div>`}</div>
   <div class="feedFoot">${sources?'Lift status via '+sources:''}${forecast?`<div>Estimates by ${snowLink()} · ${weatherCredit()}</div>`:''}</div>
@@ -94,7 +105,7 @@ function liftInfo(r){
  const message=off&&!a?'Waits hidden for this status':a?`${a.own?'GPS':`${a.n} skiers`} · ${labelAgo(a.age)}`:offline&&!board.publicWaits?'No recent measurement':'Needs 3 recent reports';
  return `<div class="railhead">
   <div class="spread"><button class="back" data-act="${state.fromList?'back':'tab:lifts'}">${ico('chevron-left',18)}Lifts</button><div>${iconBtn('star:'+id,'star',fav?'Unsave lift':'Save lift',fav?'starred':'')}${!state.fromList?iconBtn('back','x','Close'):''}</div></div>
-  <h1>${esc(liftName(r))}</h1><div class="subline liftstate">${statusHtml(b)||'No live report'}${asOf(b)?' '+asOf(b):''} · ${r.side} · ${toFeet(r.verticalM)} ft rise</div>${reportedHours(b)?'<div class="subline">Today '+reportedHours(b)+' PT · '+esc(b.origin)+'</div>':TahoeHours.schedule(id,TahoeHours.windowAt())?'<div class="subline">Typical hours '+TahoeHours.schedule(id,TahoeHours.windowAt())+' PT</div>':''}
+  <h1>${esc(liftName(r))}</h1><div class="subline liftstate">${statusHtml(b)||'No live report'}${asOf(b)?' '+asOf(b):''} · ${r.side} · ${toFeet(r.verticalM)} ft rise</div>${reportedHours(b)?'<div class="subline">'+(b.plan?planWord(b):'Today')+' '+reportedHours(b)+' PT · '+esc(b.origin)+'</div>':TahoeHours.schedule(id,TahoeHours.windowAt())?'<div class="subline">Typical hours '+TahoeHours.schedule(id,TahoeHours.windowAt())+' PT</div>':''}
  </div>
  <div class="pad liftDetail">
  ${main?.predicted?`<div class="signalBox"><strong>Joining now · ${esc(waitText(main))}</strong><p>KT Times prediction from recent lift activity. See how long recent riders waited below.</p></div>`:''}
@@ -117,6 +128,7 @@ function dataSources(){
  <p>While Today is active, we check every five minutes from ${TahoeHours.time(clock.open-180)} to ${TahoeHours.time(clock.close)} PT during winter, starting three hours before the first scheduled public lift. The app checks again when you return.</p>
  <p>${last?'Last check at '+last+'. ':''}Lift status and hours come from the public lift feed for ${resortLink()}. ${iceLink()} covers lifts the feed leaves out and any time it is down. Icecoast can go hours between checks, so we show the time of any report older than 15 minutes. Lifts may have opened or closed since. A missing report means the status is unknown.</p>
  <p>Before the lifts open, the ones the resort has running today say “Scheduled”. Tap a lift for its posted hours. A schedule is a plan, not a confirmed opening. The resort can leave a lift marked open overnight, so we show it as scheduled until its posted opening time and closed after its posted closing time.</p>
+ <p>After the lifts close, the resort marks the ones it plans to run the next day as scheduled. We check for that every 15 minutes until midnight and show it as tomorrow’s plan on the list and the map. If it hasn’t been posted yet, we say so rather than guess.</p>
  ${btn('alerts','Lift alerts','bell','secondary wide')}
  <h3>${estimateLabel}</h3><p>${snowLink()} models these waits for Palisades Tahoe, including Alpine. The resort doesn’t supply these times. We show them for lifts last reported open, or scheduled in an older report once the day is underway, and round them to the nearest five minutes. Estimates that round to zero appear as &lt;5 min. Live waits keep their one-minute precision. ${weatherCredit()}.</p>
  <h3>Joining now</h3><p>KT Times predicts your full wait from the time you enter the line. It compares when recent riders joined and how long each waited. A surge or drop in arrivals can change the prediction before those skiers board. When the evidence is thin, we show the available measurements or an outside estimate instead.</p>
@@ -149,8 +161,8 @@ function toggleSection(z){
 function liftSection(z,items,row){
  if(!items.length)return '';
  const isUp=z==='upper',open=!foldedSections[sectionKey(z)],title=isUp?'Upper Mountain':'Lower Mountain';
- const n=items.length,confirmed=items.filter(x=>canRide(x.r)).length;
- const count=items.some(x=>x.r)&&!['open','hold'].includes(state.sort)?`${confirmed} of ${n} open`:`${n} ${n===1?'lift':'lifts'}`;
+ const n=items.length,plan=planMode(),confirmed=items.filter(x=>plan?x.r?.status==='scheduled':canRide(x.r)).length;
+ const count=items.some(x=>x.r)&&!['open','hold'].includes(state.sort)?`${confirmed} of ${n} ${plan?'scheduled':'open'}`:`${n} ${n===1?'lift':'lifts'}`;
  return `<section class="liftZone">
  <h2><button type="button" class="zoneToggle" aria-expanded="${open}" aria-controls="zone-${z}" data-act="section:${z}">
  <svg class="ridge" aria-hidden="true" viewBox="0 0 34 22"><path d="M1 19 11 6l4 5 6-9 12 17Z" fill="#9eacb7"/><path fill="#223d50" d="${isUp?'M5.7 13 11 6l4 5 6-9 8 11-6-3-2 3-3-3-4 6-3-4-4 3Z':'M1 19l6-7 5-1 5 5 3-2 3 1 4-4 6 8Z'}"/></svg><span>${title}</span><small>${count}</small>${ico('chevron-down',19)}</button></h2>

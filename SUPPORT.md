@@ -8,7 +8,7 @@
 
 **Which button should I use?** For a normal ski day, choose **My day → Record a day**. The welcome tour’s **Start tracking** button opens the same setup. Neither button starts GPS by itself.
 
-- **Record a day** opens setup for tracking your lifts, runs, speed, vertical drop and time in line. Tap **Start GPS** before you reach the first line. Allow **While Using the App** and **Precise Location** if prompted. Sharing anonymous waits and pass counts is checked by default. Uncheck either box to keep it on your phone.
+- **Record a day** opens setup for tracking your lifts, runs, speed, vertical drop and time in line. Tap **Start GPS** before you reach the first line. Allow **While Using the App** and **Precise Location** if prompted. Sharing waits and pass counts is checked by default. Uncheck either box to keep it on your phone.
 
 Once recording starts, you can lock your phone. Use **Pause** for a break. At the end of the day choose **End day → End and save**. If the app recovers a paused recording, resume it before skiing again.
 
@@ -53,9 +53,9 @@ Open a saved day in **My day**. **Both** shows rides and descents in order. Dash
 
 Tap a run number or recorded line to focus on one descent. Small blue dots mark nearby lift bases and tops for orientation. They don’t indicate whether a lift is open. Use **Map layers → Mountain trails** to hide or show the gray background trails. Tap **Full day** for the overview or **My day** for the log.
 
-**Why does one run have several names?** A descent can cross several trails. The map labels the trail with the most matched distance. Open the descent for the full sequence. Passing a junction alone isn’t enough to count a trail.
+**Why does one run have several names?** A descent can cross several trails. The map labels the trail with the most matched distance. Open the descent for the full sequence. Passing a junction or sharing a stretch with a neighboring trail isn’t enough to count it.
 
-In **Traffic**, use **Find run** or tap a trail. Choose **Areas** to select a 150 m square. Use the chart or arrows to change hours and **All day** to reset. On a day you skied, Traffic opens on **My passes** and lists every run you skied. Tap it to switch to **Community**, which needs three different skiers per run. **Review my passes** counts repeated descents. Ski a trail twice and it counts twice.
+In **Traffic**, use **Find run** or tap a trail. Choose **Areas** to select a 150 m square. Use the chart or arrows to change hours and **All day** to reset. On a day you skied, Traffic opens on **My passes** and lists every run you skied. Tap it to switch to **Community**, which shows every shared pass, even from one skier. **Review my passes** counts repeated descents. Ski a trail twice and it counts twice.
 
 ## Sharing and alerts
 

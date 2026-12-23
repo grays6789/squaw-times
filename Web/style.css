@@ -612,3 +612,5 @@ header .brand img{border-radius:23%;outline:1px solid #ffffff3b}header .brand i{
 .shareCase{margin:0 0 14px;padding:14px 15px;border-radius:12px;background:linear-gradient(135deg,#fff3ea,#ffe6d5);border:1px solid #ffd2b5}
 .shareCase strong{display:block;font-size:17px;letter-spacing:-.3px;color:#9a3412}
 .shareCase p{margin:6px 0 0;font-size:14.5px;line-height:1.45;color:#4a2a17}
+.planNote{margin:14px var(--g) 2px;padding:12px 15px;background:#edf4f8;border-radius:11px;color:#294457}
+.planNote strong{display:block;font-size:15px;letter-spacing:-.2px}.planNote small{color:#4c6475;font-size:13px}

@@ -1,7 +1,7 @@
 // One deployment diagnostic, independent of the scheduled cache. Only counts,
 // HTTP codes and names matched against our own map enter the Actions log.
 import {icecoastSources,mountainLifts,parseIcecoast,clockMinutes} from './ice.mjs';
-import {parseResort,resortFeed,resortState} from './resort.mjs';
+import {parseResort,parseResortPlan,resortFeed,resortState} from './resort.mjs';
 import {readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
 const endpoint="https://kt-times-status.graysonflynn114.workers.dev/api/status";
@@ -21,6 +21,8 @@ else{
   const known=all.filter(l=>globalThis.IceLifts.find(l.Name,"Palisades")||globalThis.IceLifts.find(l.Name,"Alpine"));
   const unread=[...new Set(all.map(l=>l.StatusEnglish).filter(s=>!resortState(s)))].slice(0,5);
   const usable=parseResort(raw,Date.now()).length;
+  const plan=parseResortPlan(raw,Date.now());
+  console.log("Next-day plan",plan?`for ${plan.date}: ${plan.lifts.filter(l=>l.status==="scheduled").length} scheduled, ${plan.lifts.filter(l=>l.status==="closed").length} closed`:"none now");
   console.log("Resort lifts",all.length,"mapped",known.length,"usable now",usable,"unreadable statuses",unread,"updated",raw.LastUpdate);
   if(!known.length || globalThis.TahoeHours.windowAt(Date.now()).active && !usable)process.exitCode=1;
 }

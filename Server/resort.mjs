@@ -52,6 +52,45 @@ export function parseResort(raw,now) {
   return [...rows.values()];
 }
 
+// After closing, the board shows the next day's plan: lifts the resort has
+// marked "scheduled" and lifts it has marked closed. A board last touched
+// before late afternoon can still describe today, so it is not a plan.
+export function parseResortPlan(raw,now) {
+  const clock=globalThis.TahoeHours.windowAt(now), updated=Date.parse(raw?.LastUpdate);
+  if (!clock.evening || !Number.isFinite(updated) || updated>now+300000 || !Array.isArray(raw.MountainAreas)) return null;
+  const posted=globalThis.TahoeHours.windowAt(updated);
+  if (posted.date!==clock.date || posted.minute<clock.close-30) return null;
+  const day=weekday.format(Date.parse(clock.next+"T12:00:00Z")), lifts=new Map();
+  for (const lift of raw.MountainAreas.flatMap(area=>Array.isArray(area?.Lifts)?area.Lifts:[]).slice(0,100)) {
+    const name=typeof lift?.Name==="string" ? lift.Name.trim() : "", side=sideOf(name);
+    const status=resortState(lift?.StatusEnglish) ?? resortState(lift?.Status);
+    if (!side || !["scheduled","closed"].includes(status)) continue;
+    const row={name,side,status};
+    const opens=clockMinutes(lift.Hours?.[day]?.Open), closes=clockMinutes(lift.Hours?.[day]?.Close);
+    if (status==="scheduled" && opens!=null && closes>opens) Object.assign(row,{opens,closes});
+    lifts.set(name,row);
+  }
+  const rows=[...lifts.values()];
+  return rows.some(r=>r.status==="scheduled") ? {date:clock.next,posted:updated,lifts:rows} : null;
+}
+
+// A stored plan is served only for the day it describes.
+export function cleanPlan(plan,now) {
+  const clock=globalThis.TahoeHours.windowAt(now);
+  const day=clock.evening?clock.next:clock.overnight?clock.date:null;
+  if (!day || plan?.date!==day || !Number.isSafeInteger(plan.posted) || plan.posted>now+30000 || !Array.isArray(plan.lifts)) return null;
+  const lifts=plan.lifts.filter(r=>typeof r?.name==="string" && ["Palisades","Alpine"].includes(r.side) &&
+    globalThis.IceLifts.find(r.name,r.side) && ["scheduled","closed"].includes(r.status)).slice(0,100).map(r=>{
+    const row={name:r.name,side:r.side,status:r.status};
+    if (r.status==="scheduled" && Number.isSafeInteger(r.opens) && Number.isSafeInteger(r.closes) && r.opens>=0 && r.closes<1440 && r.closes>r.opens)
+      Object.assign(row,{opens:r.opens,closes:r.closes});
+    return row;
+  });
+  return lifts.some(r=>r.status==="scheduled") ? {date:plan.date,posted:plan.posted,lifts} : null;
+}
+
+export const resortPlan=async now=>parseResortPlan(await fetchJSON(resortFeed),now);
+
 // Cached rows expire with the Tahoe day.
 export function cleanResort(rows,now) {
   const {date}=globalThis.TahoeHours.windowAt(now);
