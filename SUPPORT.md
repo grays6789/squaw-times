@@ -51,12 +51,13 @@ If one skier boarded after 15 minutes while two others have waited 5 and 10 minu
 
 The app looks for a slow approach near a lift and checks for a ride up the lift before counting a completed wait. On the Alpine side of Base to Base, it may need to follow the cable farther to confirm the climb. It keeps the original boarding time.
 
-Poor GPS reception, nearby lifts or starting a recording halfway through a queue can make the start unclear. Standing at a lift counts as waiting from 9:00 AM, even before it opens. If you stand there for five minutes or more before the line moves, the wait stays in My day and isn’t added to the live times. Singles and regular lines share one result.
+Poor GPS reception, nearby lifts or starting a recording halfway through a queue can make the start unclear. Standing at a lift counts as waiting from 9:00 AM, even before it opens. Walking up to the line doesn’t. If you stand at the lift for five minutes or more before the line moves, the wait stays in My day and isn’t added to the live times. Singles and regular lines share one result.
 
 ## Replay and traffic
 
-Open a saved day in **My day**. **Both** shows rides and descents in order. Dashed blue lines mark lifts and solid orange lines mark descents. **Lifts** shortens the list to rides while keeping your descents on the map. **Trails** lists downhill runs.
+Open a saved day in **My day**. **Both** shows rides and descents in order. Dashed blue lines mark lifts and solid orange lines mark descents. **Lifts** shortens the list to rides while keeping your descents on the map. **Runs** lists your descents.
 
+**How are runs counted?** One lift ride makes one run, however many named trails you cross on the way down. Stopping for lunch or waiting in line doesn’t start a new one. The two totals can still differ by one or so, for example if you ride a gondola down or start recording at the top.
 Tap a run number or recorded line to focus on one descent. Small blue dots mark nearby lift bases and tops for orientation. They don’t indicate whether a lift is open. Use **Map layers → Mountain trails** to hide or show the gray background trails. Tap **Full day** for the overview or **My day** for the log.
 
 **Why does one run have several names?** A descent can cross several trails. The map labels the trail with the most matched distance. Open the descent for the full sequence. Passing a junction or sharing a stretch with a neighboring trail isn’t enough to count it.

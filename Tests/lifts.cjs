@@ -323,7 +323,7 @@ test('sample shows repeat laps in the same and separate hours, once per place an
  assert.doesNotMatch(run('dayInfo()'),/chooseLane|tagWait|Regular|Singles|Edit line|Which line/);
  assert.equal(run('daySegments(q).length'),7);
  assert.match(run('dayInfo()'),/1 · Gold Coast Funitel/);
- assert.doesNotMatch(run('dayInfo()'),/Trails skied/);
+ assert.doesNotMatch(run('dayInfo()'),/Runs skied/);
  run("state.dayMode='trails'");
  assert.match(run('dayInfo()'),/myTraffic:t-mountain-run/);
  assert.equal(run('Object.keys(read("passLog",{})).length'),0);
@@ -468,7 +468,7 @@ test('My day combines rides and descents by default, counts repeated rides and n
  run("state.dayMode='lifts'");
  assert.equal(run("daySegments(day).length"),8);
  assert.match(run("dayInfo()"),/8 · Gold Coast Funitel/);
- assert.doesNotMatch(run("dayInfo()"),/Trails skied|Walk-on/);
+ assert.doesNotMatch(run("dayInfo()"),/Runs skied|Walk-on/);
  run("state.focus=[first.startIndex,first.endIndex]");
  assert.match(run("dayInfo()"),/Play ride/);
  assert.match(run("dayInfo()"),/—<i><\/i><\/b><span>Line wait/);
@@ -477,7 +477,7 @@ test('My day combines rides and descents by default, counts repeated rides and n
  assert.doesNotMatch(run("dayInfo()"),/Play ride|Play day/);
  run("state.dayMode='trails'");
  assert.equal(run("daySegments(day).length"),7);
- assert.match(run("dayInfo()"),/Trails skied/);
+ assert.match(run("dayInfo()"),/Runs skied/);
 });
 
 test('The app checks exactly two public URLs without cookies, user data or API keys',async()=>{
@@ -572,6 +572,20 @@ test('Day stats show time on lifts apart from time in line, live and in review',
  // One descent has no lift time of its own.
  run("mode='idle';state.focus=[q.runs[0].startIndex,q.runs[0].endIndex]");
  assert.deepEqual(shown(run("dayInfo()")),[]);
+});
+
+test('Lifts and Runs show matching totals, and one ride split by a stop is listed once',()=>{
+ const run=reviewApp();
+ run("const q=new SkiEngine(mountain,samplePoints(mountain)).summary();state.track=q");
+ assert.match(run("dayInfo()"),/Lifts <span>7<\/span>[\s\S]*Runs <span>7<\/span>/);
+ run("const s=q.segments.find(s=>s.type==='lift'),i=q.segments.indexOf(s),mid=(s.start+s.end)/2;q.segments=[...q.segments.slice(0,i),{...s,end:mid-60000,verticalM:50},{type:'rest',start:mid-60000,end:mid},{...s,start:mid,verticalM:60},{...s,liftId:null},...q.segments.slice(i+1)]");
+ assert.equal(run("riddenLifts(q).length"),7);
+ assert.equal(run("riddenLifts(q)[0].verticalM"),110);
+ assert.equal(run("riddenLifts(q)[0].end===s.end&&riddenLifts(q)[0]===riddenLifts(q)[0]"),true);
+ // A climb that matched no cable is still a ride.
+ run("q.segments=[{...s,liftId:null,name:'Lift ride'},...q.segments.slice(i+4)]");
+ assert.equal(run("riddenLifts(q).map(r=>r.name)[0]"),'Lift ride');
+ assert.equal(run("riddenLifts(q).length"),7);
 });
 
 test('Lifts keeps descents visible, maps ride taps to the filtered list and opens descents in Both',()=>{
