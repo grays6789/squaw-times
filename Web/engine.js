@@ -84,7 +84,7 @@
   }
   function buildIndex(mountain) {
     if (indexed.has(mountain)) return indexed.get(mountain);
-    const tiles = new Map(), area = new Set(), names = new Map(), stations = [];
+    const tiles = new Map(), area = new Set(), names = new Map(), lengths = new Map(), stations = [];
     for (const kind of ['lifts', 'trails']) {
       for (const f of mountain[kind] || []) {
         if (f.id == null || !Array.isArray(f.path) || f.path.length < 2) continue;
@@ -116,6 +116,7 @@
             if (reach <= 175) area.add(key);
           }
         }
+        lengths.set(f.id, route.length);
         if (kind === 'lifts' && route.length) stations.push(route);
         if (kind === 'lifts' && cabin) {
           // A gondola download is neither a downhill run nor a new uphill wait.
@@ -126,7 +127,7 @@
     }
     const allowed = Array.isArray(mountain.cells) && mountain.cells.length ? new Set(mountain.cells) : null;
     if (!allowed) for (const ring of Object.values(mountain.boundaries || {})) addInterior(area, ring);
-    const idx = { names, tiles, area: allowed || area, stations };
+    const idx = { names, lengths, tiles, area: allowed || area, stations };
     indexed.set(mountain, idx);
     return idx;
   }
@@ -145,29 +146,28 @@
     }
     return best;
   }
-  function matchTrails(lines, p, history, lastId) {
+  // Every mapped run this fix could be on, not only the closest. Neighbours
+  // often merge or run side by side, so one fix cannot tell them apart. The
+  // whole descent decides which of them was skied, in _creditTrails.
+  function matchTrails(lines, p, history) {
     const dx = p.x - history.x, dy = p.y - history.y, d = Math.hypot(dx, dy);
-    let bestScore = Infinity, bestId = null;
+    const found = new Map();
     for (const l of lines) {
       const q = project(l, p);
-      if (q.cross > NEAR || q.cross > bestScore + 8) continue;
+      if (q.cross > WIDE) continue;
       const bearing = d > 4 ? Math.abs((dx * l.dx + dy * l.dy) / d) : 1;
-      const score = q.cross + (1 - bearing) * 31 - (lastId === l.route.id ? 7 : 0);
-      if (score < bestScore && score <= 44) { bestScore = score; bestId = l.route.id; p.trailAlong = q.s; }
+      const wide = q.cross > NEAR;
+      if (wide ? bearing < .5 || q.s <= 0 || q.s >= l.route.length ||
+          (p.z != null && q.z != null && Math.abs(p.z - q.z) > 40)
+        : q.cross + (1 - bearing) * 31 > 44) continue;
+      const prev = found.get(l.route.id);
+      if (!prev || q.cross < prev.cross) found.set(l.route.id, { s: q.s, cross: q.cross, wide });
     }
-    if (bestId !== null || d <= 4) return bestId;
-    // Off to the side of every mapped line. Take the closest one running the
-    // same way at the same height, and keep to it rather than alternate.
-    for (const l of lines) {
-      const q = project(l, p);
-      if (q.cross > WIDE || (q.s <= 0 || q.s >= l.route.length) ||
-          (p.z != null && q.z != null && Math.abs(p.z - q.z) > 40)) continue;
-      const bearing = Math.abs((dx * l.dx + dy * l.dy) / d);
-      if (bearing < .5) continue;
-      const score = q.cross + (1 - bearing) * 31 - (lastId === l.route.id ? 15 : 0);
-      if (score < bestScore) { bestScore = score; bestId = l.route.id; p.trailAlong = q.s; p.wide = true; }
-    }
-    return bestId;
+    let closest = Infinity;
+    for (const q of found.values()) closest = Math.min(closest, q.cross);
+    const reach = closest > NEAR ? closest + 10 : Math.min(NEAR, Math.max(20, closest + Math.max(15, Math.min(p.acc, 25))));
+    for (const q of found.values()) q.likely = q.cross <= reach;
+    return found;
   }
   const standReach = t => clock(t).hour < OPENING_HOUR ? AT_LOADER : AT_LOADER_LATER;
   function matchLifts(lines, p) {
@@ -211,6 +211,7 @@
       this._ride = null;
       this._grounded = 0;
       this._climb = null;
+      this._credited = new Map();
       this._snapshot = null;
       this.rejected = 0;
       for (const p of points || []) this.add(p);
@@ -222,7 +223,7 @@
       if (raw && (raw.break || raw.breakBefore)) this.pause();
       if (!p || (prev && p.t <= prev.t)) { this.rejected++; this._snapshot = null; return null; }
       const m = { x: X(p.lng), y: Y(p.lat), t: p.t, z: p.alt, acc: p.accuracy ?? 6,
-        speed: p.speed, motion: 0, dt: 0, horiz: 0, type: 'rest', liftId: null, trailId: null };
+        speed: p.speed, motion: 0, dt: 0, horiz: 0, type: 'rest', liftId: null };
       const dt = prev ? (m.t - prev.t) / 1000 : 0;
       const gap = this._cut || !i || dt > MAX_GAP;
       // Reflections off rock and trees move a fix sideways while the speed
@@ -273,9 +274,9 @@
         && (step > .85 || (device != null && device > 2));
       if (moving) {
         m.type = 'ski';
-        if (m.acc <= 40) m.trailId = matchTrails(chunk.trails, m, a, prev.trailId);
+        if (m.acc <= 40) m.trails = matchTrails(chunk.trails, m, a);
       }
-      m.ground = { type: m.type, trailId: m.trailId };
+      m.ground = { type: m.type };
       if (this._ride && this._advanceRide(i)) return p;
       if (this._ride && this._grounded !== i) this._lastRide = { ...this._ride, end: i - 1 };
       this._ride = null;
@@ -379,7 +380,7 @@
           (m.t - ride.lastMove > 10000 && ride.best >= ride.length - 10))) return false;
       if (q.s > ride.best + 1.5) { ride.lastMove = m.t; ride.best = q.s; }
       if (this._neverLeftGround(m, q)) { this._withdrawRide(i); return false; }
-      m.type = 'lift'; m.liftId = ride.id; m.trailId = null;
+      m.type = 'lift'; m.liftId = ride.id;
       this._checkAscent(i);
       return true;
     }
@@ -404,7 +405,7 @@
       while (k > this._first && (k === i || (hist[k].liftId === ride.id &&
           (hist[k].type === 'lift' || (ride.wait && hist[k].type === 'wait'))))) {
         const h = hist[k--];
-        h.type = h.ground.type; h.trailId = h.ground.trailId; h.liftId = null;
+        h.type = h.ground.type; h.liftId = null;
       }
       if (ride.wait && this.waits.at(-1) === ride.wait) this.waits.pop();
       this._dirty = Math.min(this._dirty, k + 1);
@@ -465,7 +466,7 @@
       if (m.t - hist[k].t < (route.length < 115 ? 14500 : 27000)) return;
       this._dirty = Math.min(k + 1, this._dirty);
       for (let j = k + 1; j <= i; j++) {
-        hist[j].type = 'lift'; hist[j].liftId = route.id; hist[j].trailId = null;
+        hist[j].type = 'lift'; hist[j].liftId = route.id;
       }
       this._ride = { id: route.id, key: route.key, length: route.length, best: best.pos.s, lastMove: m.t,
         from: k, descending: !!route.descending };
@@ -756,7 +757,7 @@
       this.waits.push(observation);
       this._dirty = Math.min(this._dirty, j + 1);
       for (let z = j + 1; z <= k; z++) {
-        hist[z].type = 'wait'; hist[z].liftId = route.id; hist[z].trailId = null;
+        hist[z].type = 'wait'; hist[z].liftId = route.id;
       }
       return observation;
     }
@@ -766,26 +767,13 @@
         durationSec: (end.t - first.t) / 1000, distanceM: 0, verticalM: 0,
         avgMph: 0, maxMph: 0, liftId: this._liftAt(endIndex), trailIds: [], name: '' };
       let high = first.z, low = first.z, climb = first.z;
-      const support = new Map(), events = new Map();
+      const events = new Map();
       for (let i = startIndex + 1; i <= endIndex; i++) {
         const h = hist[i], prev = hist[i - 1];
         if (type === 'lift') seg.distanceM += dist(h, prev);
         if (type === 'ski') {
           seg.distanceM += h.horiz;
           seg.maxMph = Math.max(seg.maxMph, h.mph);
-          // A single fix at a junction can be a whole GPS interval away
-          // from the last fix. Only count progress along the same trail.
-          if (h.trailId != null && h.trailId === prev.trailId) {
-            const progress = Math.min(h.horiz, Math.abs(h.trailAlong - prev.trailAlong));
-            const match = support.get(h.trailId) || { meters: 0, near: 0, intervals: 0, spans: [] };
-            const last = match.spans[match.spans.length - 1];
-            if (last && last[1] === i - 1) last[1] = i;
-            else match.spans.push([i - 1, i]);
-            match.meters += progress;
-            if (!h.wide) match.near += progress;
-            if (progress > 0) match.intervals++;
-            support.set(h.trailId, match);
-          }
           if (h.z != null) {
             if (high == null) high = low = h.z;
             if (h.z > high || h.z > low + 11) {
@@ -799,9 +787,6 @@
       if (type === 'lift' && climb != null && end.z != null) seg.verticalM = Math.max(0, end.z - climb);
       if (type === 'ski') {
         if (high != null && low != null && high - low >= 3) seg.verticalM += high - low;
-        for (const [id, match] of support) {
-          if (match.intervals >= 2 && (match.near >= 26 || match.meters >= 80)) seg.trailIds.push(id);
-        }
         if ((seg.distanceM >= 25 && seg.durationSec >= 4) || seg.distanceM >= 55) {
           for (let i = startIndex + 1; i <= endIndex; i++) {
             const a = hist[i - 1], b = hist[i];
@@ -812,23 +797,102 @@
               const at = Math.floor(t / 3600000), id = key + '/' + at;
               if (this.index.area.has(key) && !events.has(id))
                 events.set(id, { cellId: key, ...clock(t) });
-              if (b.trailId != null && seg.trailIds.includes(b.trailId)) {
-                const k = 't:' + b.trailId + '/' + at;
-                if (!events.has(k)) events.set(k, { trailId: b.trailId, ...clock(t) });
-              }
             }
           }
         } else if (endIndex < this.points.length - 1) {
-          seg.type = 'rest'; seg.trailIds = [];
+          seg.type = 'rest';
           seg.distanceM = seg.verticalM = seg.maxMph = 0;
         }
       }
       seg.avgMph = seg.durationSec ? seg.distanceM / seg.durationSec * MPH : 0;
-      const names = seg.trailIds.map(id => this.index.names.get(id)).filter(Boolean);
-      seg.name = this.index.names.get(seg.liftId) || names.join(' / ') ||
+      seg.name = this.index.names.get(seg.liftId) ||
         (seg.type === 'ski' ? 'Unnamed run' : seg.type === 'wait' ? 'Lift line' :
           seg.type === 'lift' ? 'Lift ride' : 'Break');
-      return { seg, events, support };
+      return { seg, events };
+    }
+    // Decide which mapped runs one descent followed. The run explaining most
+    // of the distance is credited first. Any other run needs a real stretch of
+    // its own, where the first one was not just as good an explanation, so a
+    // shared section or a neighbour a few metres away never adds a pass.
+    _creditTrails(parts) {
+      const hist = this._meta, steps = [], stretch = new Map(), lengths = this.index.lengths;
+      for (const part of parts) for (let i = part.seg.startIndex + 1; i <= part.seg.endIndex; i++) {
+        const h = hist[i], before = hist[i - 1].trails, at = new Map();
+        if (!h.trails || !before) continue;
+        for (const [id, q] of h.trails) {
+          const p = before.get(id);
+          // Only count progress along the run, not a crossing of it.
+          const metres = p ? Math.min(h.horiz, Math.abs(q.s - p.s)) : 0;
+          if (metres > 0) at.set(id, { metres, cross: q.cross, wide: q.wide, likely: q.likely, weight: metres * (1 - q.cross / 150) });
+        }
+        if (at.size) steps.push({ i, part, at });
+      }
+      const result = new Map(parts.map(part => [part, new Map()])), rejected = new Set();
+      let open = steps;
+      while (open.length) {
+        const total = new Map();
+        for (const { at } of open) for (const [id, v] of at) {
+          if (!v.likely || rejected.has(id)) continue;
+          const t = total.get(id) || { weight: 0, near: 0, metres: 0, n: 0 };
+          t.weight += v.weight; t.metres += v.metres; t.n++;
+          if (!v.wide) t.near += v.metres;
+          total.set(id, t);
+        }
+        let id = null, best = null;
+        for (const [key, t] of total) if (!best || t.weight > best.weight) { id = key; best = t; }
+        if (id === null) break;
+        const length = lengths.get(id), first = !stretch.size;
+        const need = first ? Math.min(60, .4 * length) : Math.min(.5 * length, clamp(.2 * length, 60, 150));
+        const wide = Math.max(100, Math.min(300, .3 * length));
+        if (best.n < 2 || (best.near < Math.max(26, need) && best.metres < wide)) { rejected.add(id); continue; }
+        stretch.set(id, true);
+        open = open.filter(step => {
+          const v = step.at.get(id);
+          if (!v) return true;
+          // Leave it for another run only if that one is clearly closer.
+          let closest = v.cross;
+          for (const q of step.at.values()) closest = Math.min(closest, q.cross);
+          if (!v.likely && v.cross > closest + 25) return true;
+          const mine = result.get(step.part), match = mine.get(id) || { meters: 0, spans: [] };
+          const last = match.spans.at(-1);
+          if (last && last[1] === step.i - 1) last[1] = step.i; else match.spans.push([step.i - 1, step.i]);
+          match.meters += v.metres;
+          mine.set(id, match);
+          return false;
+        });
+        rejected.add(id);
+      }
+      // Keep the itinerary in the order it was skied.
+      for (const [part, trails] of result)
+        result.set(part, new Map([...trails].sort((a, b) => a[1].spans[0][0] - b[1].spans[0][0])));
+      return result;
+    }
+    // Finished descents never change, so each is only decided once.
+    _descents() {
+      const laps = [];
+      let lap = null, lastSki = null;
+      for (const part of this._pieces) {
+        const s = part.seg;
+        if (s.type === 'lift') lap = null;
+        if (s.type !== 'ski' || !part.events.size) continue;
+        // A break can split a run in the log without a second trip
+        // through the same terrain. A lift or an uphill reset starts a lap.
+        const from = this._meta[s.startIndex];
+        const reset = lastSki && s.start - lastSki.t >= 45000 &&
+          (from.z != null && lastSki.z != null ? from.z - lastSki.z >= 30 : dist(from, lastSki) > 300);
+        if (!lap || reset) laps.push(lap = { start: s.start, parts: [] });
+        lap.parts.push(part);
+        lastSki = this._meta[s.endIndex];
+      }
+      const cache = new Map();
+      for (const l of laps) {
+        const old = this._credited.get(l.start);
+        const same = old && old.parts.length === l.parts.length && old.parts.every((p, k) => p === l.parts[k]);
+        l.trails = same ? old.trails : this._creditTrails(l.parts);
+        cache.set(l.start, l);
+      }
+      this._credited = cache;
+      return laps;
     }
     // Only rebuild the live tail. A confirmed boarding retroactively changes
     // a short portion of that tail from idle fixes to a measured queue.
@@ -862,11 +926,21 @@
         start: pts.length ? pts[0].t : null, end: pts.length ? pts[pts.length - 1].t : null };
       // One pass per named trail or grid cell per downhill lap. Match
       // the first hour of entry, even if a lap crosses a clock boundary.
-      const unique = new Map();
-      let lap = null, lastSki = null;
+      const unique = new Map(), credit = new Map(), hist = this._meta;
+      const hit = (lap, h) => {
+        const key = lap + '/' + (h.trailId || h.cellId);
+        if (!unique.has(key)) unique.set(key, { ...h, lap });
+      };
+      for (const lap of this._descents()) for (const part of lap.parts) {
+        const trails = lap.trails.get(part);
+        credit.set(part, trails);
+        for (const event of part.events.values()) hit(lap.start, event);
+        for (const [trailId, match] of trails) hit(lap.start, { trailId, ...clock(hist[match.spans[0][0]].t) });
+      }
       let current = null, lastIndex = -1, runMeters;
       for (const part of this._pieces) {
-        const s = part.seg;
+        const trails = credit.get(part), s = trails?.size ? { ...part.seg, trailIds: [...trails.keys()] } : part.seg;
+        if (trails?.size) s.name = s.trailIds.map(id => this.index.names.get(id)).join(' / ');
         out.segments.push(s);
         out[s.type + 'Sec'] += s.durationSec;
         out.elapsedSec += s.durationSec;
@@ -876,19 +950,6 @@
           out.distanceM += s.distanceM;
           out.verticalM += s.verticalM;
           out.maxMph = Math.max(out.maxMph, s.maxMph);
-          if (part.events.size) {
-            // A break can split a run in the log without a second trip
-            // through the same terrain. A lift or an uphill reset starts a lap.
-            const from=this._meta[s.startIndex];
-            const reset=lastSki && s.start-lastSki.t>=45000 &&
-              (from.z!=null && lastSki.z!=null ? from.z-lastSki.z>=30 : dist(from,lastSki)>300);
-            if (lap==null || reset) lap=s.start;
-            for (const hit of part.events.values()) {
-              const key=lap+'/'+(hit.trailId||hit.cellId);
-              if(!unique.has(key))unique.set(key,{...hit,lap});
-            }
-            lastSki=this._meta[s.endIndex];
-          }
           if (current && s.start - current.end < 180000) {
             current.endIndex = s.endIndex;
             current.end = s.end;
@@ -907,7 +968,7 @@
           // Preserve the itinerary, but use the longest matched trail for
           // the single map label, including across short stops.
           for (const id of s.trailIds) {
-            const match = part.support.get(id);
+            const match = trails.get(id);
             const total = runMeters.get(id) || { meters: 0, spans: [] };
             total.meters += match.meters;
             total.spans.push(...match.spans);
@@ -919,7 +980,6 @@
           }
         } else if (s.type !== 'rest' || s.durationSec >= 180) {
           current = null;
-          if(s.type==='lift')lap=null;
         }
       }
       out.runs = out.runs.filter(r => (r.distanceM >= 25 && r.durationSec >= 4) || r.distanceM >= 55);

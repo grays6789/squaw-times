@@ -696,6 +696,11 @@ test('Lifts waiting to open are labeled for the map',()=>{
  assert.equal(run("waitingToOpen(reportFor('l-red-dog-express'))"),false);
  assert.equal(run("waitingToOpen(reportFor('l-big-blue-express'))"),false);
 });
+test('one skier is enough for a community count',()=>{
+ const run=app();
+ run("globalThis.b=betaCleanBoard({date:today(),unlocked:true,counts:{},lifts:{},passes:{'t-arete':{total:1,hours:{10:1}},all:{total:2,hours:{10:1,11:1}},'t-nose':{total:0,hours:{}}}},today())");
+ assert.equal(run("JSON.stringify(b.passes)"),'{"t-arete":{"total":1,"hours":{"10":1}},"all":{"total":2,"hours":{"10":1,"11":1}}}');
+});
 test('Traffic opens on your own passes and lists every run you skied',()=>{
  const run=reviewApp();
  run("const q=new SkiEngine(mountain,samplePoints(mountain)).summary();state.day=SkiEngine.clock(q.start).date;state.tab='traffic';offline=false");
