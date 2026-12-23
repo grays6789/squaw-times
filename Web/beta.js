@@ -244,7 +244,7 @@ function groupModal(){
 }
 function betaStopSharing(){
  shareHits=shareWaits=false;
- if(typeof setBackgroundSharing==='function'){setBackgroundSharing(false);queueShared=false;pushBusy=pushEnabled=false;pushMessage=''}
+ if(typeof setBackgroundSharing==='function'){setBackgroundSharing();queueShared=false;pushBusy=pushEnabled=false;pushMessage=''}
 }
 async function pairGroup(guest=false){
  if(!nativeApp||beta.busy||beta.token||dialogName!=='group')return;

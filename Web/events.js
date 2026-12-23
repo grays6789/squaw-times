@@ -74,15 +74,18 @@ async function act(action){
   case 'contribute':return contributionPreview();
   case 'shareReport':return shareSummary();
   case 'withdraw':return popup('remove','Withdraw reports?',`<p>Remove all your contributions for today and stop sharing. Your private recordings stay on this device.</p>${btn('yesWithdraw','Withdraw reports','trash-2','dark wide')}`);
-  case 'yesWithdraw':shareHits=shareWaits=false;setBackgroundSharing(false);queueShared=false;hideModal();try{if(pending)await pending;await sendApi('DELETE');await sync();toast('Today’s shared reports removed.')}catch(e){toast('Could not confirm deletion. '+e.message)}return;
+  case 'yesWithdraw':shareHits=shareWaits=false;setBackgroundSharing();queueShared=false;hideModal();try{if(pending)await pending;await sendApi('DELETE');await sync();toast('Today’s shared reports removed.')}catch(e){toast('Could not confirm deletion. '+e.message)}return;
   case 'record':stopHour();stopPlay();return launch();
   case 'start':return startGPS();
   case 'pause':return pauseGPS();
-  case 'end':return popup('end','End this day?',`<p>Stop location tracking and save this recording privately on this device.</p>${btn('finish','End and save','check','dark wide')}${btn('dismiss','Keep recording','','secondary wide')}`);
   case 'finish':return finishGPS();
   case 'tryDay':return tryDay();
   case 'sampleDay':hideModal();if(isTracking())return toast('Finish your active day first.');if(!state.track?.preview){stopPlay();state.track=null;state.cursor=null;state.focus=null;sessionKey=null;go('day');tryDay()}return;
   case 'closeLog':exitPreview();stopPlay();state.track=null;state.cursor=null;state.focus=null;sessionKey=null;return go('day');
+  case 'auto':return autoPanel();
+  case 'autoOn':return setAuto(true);
+  case 'autoOff':return setAuto(false);
+  case 'autoSettings':return nativeApp.openSettings();
   case 'history':state.expanded=false;await viewTrack(v);$('#info').scrollTop=0;return;
   case 'dayMode':
     state.dayMode=['trails','lifts'].includes(v)?v:'all';
@@ -110,14 +113,15 @@ $('#ski').addEventListener('change',async e=>{
  if(el.id.startsWith('layer-')){state.layers[el.id.slice(6)]=el.checked;write('layers',state.layers);refreshInfo()}
  if(el.id==='alertSwitch')write('activityAlerts',el.checked);
  if(el.id==='toggleWait'){
-  shareWaits=el.checked;setBackgroundSharing(shareWaits);
+  shareWaits=el.checked;setBackgroundSharing();
   if(!shareWaits&&queueShared&&!offline){
    queueShared=false;
    if(pending)await pending;
    if(!shareWaits&&!offline)try{await sendApi('POST',{queue:null})}catch{toast('Last queue report expires in 90 seconds.')}
   }
  }
- if(el.id==='toggleHits')shareHits=el.checked;
+ if(el.id==='toggleHits'){shareHits=el.checked;setBackgroundSharing()}
+ if(['autoWait','autoHits'].includes(el.id)&&autoStart?.enabled)saveAuto(true);
 });
 document.addEventListener('keydown',e=>{if(e.key==='/'&&!$('#pop').open){e.preventDefault();search()}if(e.key==='Enter'&&e.target.id==='query'&&$('#results').dataset.first)selectFeature($('#results').dataset.first);if(e.key==='Escape'&&!$('#pop').open&&state.tab!=='lifts')act('back')});
 let handle=$('.handle');handle.onpointerdown=e=>{dragY=e.clientY;handle.setPointerCapture(e.pointerId)};handle.onpointerup=e=>{const offset=e.clientY-dragY;if(Math.abs(offset)>18){handle.onclick=ev=>ev.stopPropagation();setTimeout(()=>handle.onclick=null,200);if(offset>0&&!state.expanded)return go('map');state.expanded=offset<0;render()}};
