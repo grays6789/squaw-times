@@ -28,7 +28,11 @@ globalThis.TahoeHours=(()=>{
    const change=exceptions[date],season=change?.season??(date.slice(5)>='11-21'||date.slice(5)<='05-31');
    const open=change?.open??(early?510:540),close=change?.close??960;
    const active=season&&minute>=open-180&&minute<=close;
-   return {date,minute,season,open,close,active,slot:Math.floor(ms/300000)}
+   // After closing the resort posts the next day's lifts. Overnight, that
+   // posting is today's plan until the morning checks begin.
+   const evening=season&&minute>close,overnight=season&&minute<open-180;
+   const next=new Date(Date.parse(date+'T12:00:00Z')+86400000).toISOString().slice(0,10);
+   return {date,minute,season,open,close,active,evening,overnight,next,slot:Math.floor(ms/300000)}
  }
  function zone(id){let key=id.slice(2);return upper.has(key)?'upper':lower.has(key)?'lower':null}
  function time(min,period=true){return `${Math.floor(min/60)%12||12}:${String(min%60).padStart(2,'0')}${period?(min<720?' AM':' PM'):''}`}

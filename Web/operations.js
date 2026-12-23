@@ -52,5 +52,5 @@ async function operationFeeds(){
    try{nativeApp.lifts()}catch{done()}
  }):isFile?null:readPersonal(queueUrl);
  const [report,snowlist]=await Promise.all([status,forecast]);
- return {icecoast:report?.icecoast,resort:report?.resort,snowlist}
+ return {icecoast:report?.icecoast,resort:report?.resort,plan:report?.plan,snowlist}
 }

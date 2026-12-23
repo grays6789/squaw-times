@@ -1,9 +1,9 @@
 // Standalone status service. No skier database, uploads, group tokens or Apple credentials.
 import {icecoast, icecoastSources, hasIcecoast, cleanIcecoast} from "./ice.mjs";
-import {resortStatus,cleanResort} from "./resort.mjs";
+import {resortStatus,cleanResort,resortPlan,cleanPlan} from "./resort.mjs";
 
 const headers = {"Access-Control-Allow-Origin":"*", "Cache-Control":"no-store"};
-const reply=(rows={},status=200)=>Response.json({icecoast:[],resort:[],...rows},{headers,status});
+const reply=(rows={},status=200)=>Response.json({icecoast:[],resort:[],plan:null,...rows},{headers,status});
 
 // Route every scheduled check to one durable cache. Reads can never trigger a
 // provider request, including when a key is missing or the provider is down.
@@ -14,6 +14,18 @@ export class MountainStatus {
   }
   async fetch(request) {
     const now=Date.now(), clock=globalThis.TahoeHours.windowAt(now);
+    if (clock.evening && request.method==="POST") {
+      // Look for the next day's posting every 15 minutes until midnight.
+      const claimed=await this.storage.transaction(async tx=>{
+        if ((await tx.get("planSlot"))>=clock.slot) return false;
+        await tx.put("planSlot",clock.slot);
+        return true;
+      });
+      const plan=claimed ? await resortPlan(now) : null;
+      if (plan) await this.storage.put("plan",plan);
+      return new Response(null,{status:204});
+    }
+    if (clock.evening || clock.overnight) return reply({plan:cleanPlan(await this.storage.get("plan"),now)});
     if (!clock.active) return reply();
     if (request.method==="POST") {
       const claimed=await this.storage.transaction(async tx=>{
@@ -47,13 +59,15 @@ function cache(env) {
 export default {
   async scheduled(event,env) {
     const clock=globalThis.TahoeHours.windowAt(Date.now());
-    if (clock.active && clock.slot===Math.floor(event.scheduledTime/300000))
+    const slot=Math.floor(event.scheduledTime/300000);
+    if ((clock.active || clock.evening && slot%3===0) && clock.slot===slot)
       await cache(env).fetch("https://internal/refresh",{method:"POST"});
   },
   async fetch(request,env) {
     const url=new URL(request.url);
     if (request.method!=="GET" || url.pathname!=="/api/status" || url.search) return reply({},404);
-    if (!globalThis.TahoeHours.windowAt(Date.now()).active) return reply();
+    const clock=globalThis.TahoeHours.windowAt(Date.now());
+    if (!clock.active && !clock.evening && !clock.overnight) return reply();
     return cache(env).fetch("https://internal/status");
   }
 };

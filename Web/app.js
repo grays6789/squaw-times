@@ -13,9 +13,9 @@ function refreshInfo(reset=false){
  const mapping=state.tab==='map', focusLift=mapping&&isLift(state.sel);
  const anyOpen=getVisible().some(x=>canRide(reportFor(x.id))),anyDue=getVisible().some(x=>waitingToOpen(reportFor(x.id)));
  const noOpen=state.mapMode==='open'&&!anyOpen&&!anyDue;
- const viewName={open:anyOpen?'Open lifts':'Scheduled today',lifts:'All lifts',runs:'Runs',all:'Lifts & runs'}[state.mapMode];
+ const viewName={open:anyOpen?'Open lifts':planMode()?(nextPlan?.date===today()?'Scheduled today':'Scheduled tomorrow'):'Scheduled today',lifts:'All lifts',runs:'Runs',all:'Lifts & runs'}[state.mapMode];
  $('.mapModes').innerHTML=mapping&&!state.open?
-   btn('layers',noOpen?'No open lifts reported':viewName,'layers','viewMode')+
+   btn('layers',noOpen?(planMode()?(planDay()===today()?'Today’s':'Tomorrow’s')+' lifts not posted yet':'No open lifts reported'):viewName,'layers','viewMode')+
    (noOpen?btn('mapMode:lifts','Show all','','dark'):btn('tab:lifts','List','list','dark')):'';
  $('.legend').innerHTML=mapping&&!state.open&&state.mapMode!=='runs'&&!noOpen?
    `<button data-act="sources" class="waitLegend" aria-label="Wait time colors and data sources"><b>MIN</b>${waitScale.map(([_,color,title])=>`<span><i style="background:${color}"></i>${title}</span>`).join('')}<span><i style="background:#607586"></i>—</span></button>`:

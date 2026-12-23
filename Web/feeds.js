@@ -35,7 +35,7 @@ const sameDayStamp=(time,now=Date.now())=>validStamp(time,now,1440);
 const olderReport=r=>!!r&&sameDayStamp(r.time)&&!validStamp(r.time);
 const asOf=r=>olderReport(r)?'as of '+timeStr(r.time):'';
 // An older schedule can't say whether the lift opened once the day is underway.
-const pastSchedule=(r,clock=TahoeHours.windowAt())=>r?.status==='scheduled'&&olderReport(r)&&clock.minute>=Math.max(540,r.opens??0);
+const pastSchedule=(r,clock=TahoeHours.windowAt())=>r?.status==='scheduled'&&!r.plan&&olderReport(r)&&clock.minute>=Math.max(540,r.opens??0);
 function parseStatus(data,now=Date.now()){
  const result={};
  const feeds=[['Icecoast',data?.icecoast],[resortOrigin,data?.resort]];
@@ -49,8 +49,31 @@ function parseStatus(data,now=Date.now()){
 }
 // Preserve original feed values in storage. Measurements bypass this rule.
 const estimateMinutes=minutes=>Math.round(minutes/5)*5;
+// After closing, the resort's posting for the next day stands in for live status.
+const planKey='plan-v1';
+let nextPlan=null;
+const planDay=(clock=TahoeHours.windowAt())=>clock.evening?clock.next:clock.overnight?clock.date:null;
+const planMode=()=>state.day===today()&&!!planDay();
+function parsePlan(raw,now=Date.now()){
+ const day=planDay(TahoeHours.windowAt(now)),posted=raw?.posted;
+ if(!day||raw?.date!==day||!Number.isSafeInteger(posted)||posted>now+30000||now-posted>36*3600000||!Array.isArray(raw.lifts))return null;
+ const lifts={};
+ for(const row of raw.lifts.slice(0,100)){
+   const id=typeof row?.name==='string'?IceLifts.find(row.name,row.side):null;
+   if(!isLiftKey(id)||feat[id].side!==row.side||!['scheduled','closed'].includes(row.status))continue;
+   lifts[id]=withHours({status:row.status,time:posted,origin:resortOrigin,minutes:null,plan:day},row.status==='scheduled'?row:{})
+ }
+ return Object.values(lifts).some(r=>r.status==='scheduled')?{date:day,posted,lifts}:null
+}
+function savePlan(raw,now=Date.now()){
+ const plan=parsePlan(raw,now);
+ if(plan){nextPlan=plan;write(planKey,{date:plan.date,posted:plan.posted,lifts:Object.entries(plan.lifts).map(([id,r])=>({name:feat[id].name,side:feat[id].side,status:r.status,opens:r.opens,closes:r.closes}))})}
+ else if(nextPlan?.date!==planDay(TahoeHours.windowAt(now)))nextPlan=null
+}
+function restorePlan(now=Date.now()){nextPlan=parsePlan(read(planKey,null),now)}
 function reportFor(id){
  if(state.day!==today())return null;
+ if(planMode())return nextPlan?.date===planDay()?nextPlan.lifts[id]??null:null;
  return bestReport([board.resort?.[id],remote[id]])
 }
 function isUnavailable(rec){return !!rec&&!canRide(rec)&&!pastSchedule(rec)}
@@ -105,6 +128,19 @@ function updateOperations(data,now=Date.now()){
  remote=saved;resortFailed=!Object.keys(fresh).length&&!Object.values(board.resort||{}).some(r=>knownReport(r,now));receivedAt=now;
  write(opsKey,{checked:resortStarted||now,items:remote,forecasts,failed:resortFailed})
 }
+async function syncPlan(force=false){
+ const now=Date.now(),clock=TahoeHours.windowAt(now);
+ if(!nextPlan)restorePlan(now);
+ // The resort posts once in the late afternoon. Check every 15 minutes.
+ if(!force&&resortStarted&&Math.floor(clock.slot/3)===Math.floor(Math.floor(resortStarted/300000)/3))return;
+ resortPending=true;resortStarted=now;refreshInfo();
+ let report=null;
+ try{report=await readPersonal(statusURL)}catch{}
+ resortPending=false;receivedAt=now;
+ savePlan(report?.plan,now);
+ refreshInfo();
+ if(force)toast(nextPlan?'Schedule for '+(nextPlan.date===clock.date?'today':'tomorrow')+' updated.':'The resort hasn’t posted the next day’s lifts yet.')
+}
 function rollDate(){
  const date=today();
  if(date===calendarDay)return;
@@ -128,6 +164,7 @@ async function syncResort(force=false){
  if(state.day!==clock.date||resortPending)return;
  if(!clock.active){
    if(Object.keys(forecasts).length||Object.keys(remote).length){remote={};forecasts={};write(opsKey,{})}
+   if(clock.evening||clock.overnight)return syncPlan(force);
    if(force)toast(clock.season?'Automatic checks run from '+TahoeHours.time(clock.open-180)+' to '+TahoeHours.time(clock.close)+' PT.':'Outside the winter checking season.');
    return
  }

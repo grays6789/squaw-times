@@ -607,3 +607,5 @@ header .brand img{border-radius:23%;outline:1px solid #ffffff3b}header .brand i{
  .tourCopy{padding-top:8px}
  #tourTitle{font-size:32px}
 }
+.planNote{margin:14px var(--g) 2px;padding:12px 15px;background:#edf4f8;border-radius:11px;color:#294457}
+.planNote strong{display:block;font-size:15px;letter-spacing:-.2px}.planNote small{color:#4c6475;font-size:13px}
