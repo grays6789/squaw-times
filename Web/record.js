@@ -47,7 +47,7 @@ function passPayload(q){
 }
 // Counts are derived from the saved points. The stamp makes a day count again
 // after detection improves, or when only part of it had been saved before.
-const PASS_VERSION=3;
+const PASS_VERSION=4;
 const passStamp=d=>PASS_VERSION+(d.complete===false?'/'+d.runs+'/'+d.vert:'');
 function localCount(q,day={}){
  if(q?.preview||!q?.points?.length)return;
@@ -67,7 +67,7 @@ async function rebuildPassLog(day){
 }
 // The log shows a run count saved with each day. Count older days again from
 // their saved points after the way runs are counted changes.
-const RUN_VERSION=1;
+const RUN_VERSION=2;
 async function recountRuns(){
  for(const {id} of read('days',[]).filter(d=>d.counted!==RUN_VERSION)){
    if(isTracking())return;

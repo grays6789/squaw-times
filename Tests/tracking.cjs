@@ -500,6 +500,61 @@ test('one reflected fix does not bend a run',()=>{
  assert.equal(q.rejected,1);
  assert.ok(Math.abs(q.distanceM-clean.distanceM)<3);
 });
+// The level ground between the village lifts lies along the last metres of
+// Mountain Run and Sunnyside, and under the Funitel cable.
+function village(){
+ const pts=[];let t=0,seed=5,ex=0,ey=0,at;
+ const lift=id=>mountain.lifts.find(l=>l.id===id).path,far=(a,b)=>Math.hypot((a[0]-b[0])*86200,(a[1]-b[1])*111195);
+ const rnd=()=>((seed=seed*48271%2147483647)/2147483647-.5)*3;
+ const add=(p,v)=>{at=p;ex=ex*.93+rnd();ey=ey*.93+rnd();pts.push({lng:p[0]+ex/86200,lat:p[1]+ey/111195,alt:p[2],speed:v,accuracy:6,t:start+t++*1000})};
+ const day={pts,at:p=>{add(p,0);return day},still:s=>{for(let i=0;i<s;i++)add(at,0);return day},
+  go(path,v){for(let i=1;i<path.length;i++){const a=path[i-1],b=path[i],n=Math.max(1,Math.ceil(far(a,b)/v));for(let j=1;j<=n;j++)add(a.map((q,k)=>q+(b[k]-q)*j/n),v)}return day},
+  skate(id,v=2.5,bow=0){const a=at,b=lift(id)[0],mid=a.map((q,j)=>(q+b[j])/2);mid[1]+=bow/111195;return day.go([a,mid,b],v)},
+  ride:id=>day.still(90).go(lift(id),4.5),
+  run(id){const p=mountain.trails.find(t=>t.id===id).path;return day.go([at,p[0]],8).go(p,9)},
+  read(){const e=new SkiEngine(mountain);for(const p of pts){e.add(p);e.summary()}
+   const q=e.summary();assert.deepEqual(q,new SkiEngine(mountain,e.points).summary());
+   return {q,rides:q.segments.filter(s=>s.type==='lift').map(s=>s.liftId),passes:q.hits.filter(h=>h.trailId)}}};
+ return day;
+}
+const funitel='l-gold-coast-funitel',shu='l-wa-she-shu',base=id=>mountain.lifts.find(l=>l.id===id).path;
+test('skating from the Funitel to Wa She Shu is never a run or a pass',()=>{
+ for(const bow of [-30,0,30])for(const speed of [2,2.5,3.5]){
+  const label=bow+' '+speed,walk=village().at(base(funitel)[0]).still(20).skate(shu,speed,bow).read();
+  assert.equal(walk.q.runs.length,0,label);
+  assert.equal(walk.q.hits.length,0,label);
+  const first=village().at(base(funitel)[0]).still(20).skate(shu,speed,bow).ride(shu).read();
+  assert.deepEqual(first.rides,[shu],label);
+  assert.equal(first.q.runs.length,0,label);
+  assert.equal(first.q.hits.length,0,label);
+ }
+ // After a real run, the way across belongs to it and adds no pass of its own.
+ const end=mountain.trails.find(t=>t.id==='t-mountain-run').path.at(-1);
+ for(const bow of [-30,0,30]){
+  const {q,rides,passes}=village().at(base('l-kt-22')[0]).ride('l-kt-22').run('t-mountain-run').go([end,base(funitel)[0]],4)
+   .still(300).skate(shu,2.5,bow).ride(shu).run('t-julias-gold').read();
+  assert.deepEqual(rides,['l-kt-22',shu]);
+  assert.equal(q.runs.length,2);
+  assert.equal(passes.filter(h=>h.trailId==='t-mountain-run'&&h.lap===passes[0].lap).length,1);
+  assert.ok(passes.every(h=>h.trailId!=='t-sunnyside-palisades'));
+ }
+});
+test('riding a gondola down and skating to the next lift is no run, and keeps the ride',()=>{
+ for(const id of [funitel,'l-aerial-tram','l-base-to-base-palisades']){
+  const {q,rides,passes}=village().at(base(id)[0]).ride(id).still(60).go(base(id).slice().reverse(),5).still(20).skate(shu).ride(shu).read();
+  assert.deepEqual(rides,[id,id,shu]);
+  assert.equal(q.runs.length,0,id);
+  assert.equal(passes.length,0,id);
+ }
+});
+test('short laps on beginner lifts still count',()=>{
+ for(const id of ['l-belmont','l-first-venture','l-subway','l-meadow','l-tucker','l-sun-daddy']){
+  const path=base(id),day=village().at(path[0]),slow=mountain.lifts.find(l=>l.id===id).type==='magic_carpet';
+  const mid=path[0].map((q,j)=>(q+path.at(-1)[j])/2);mid[0]+=35/86200;mid[1]+=35/111195;
+  for(let k=0;k<3;k++)day.still(90).go(path,slow?.8:2.3).still(15).go([path.at(-1),mid,path[0]],slow?3:6);
+  assert.equal(day.read().q.runs.length,3,id);
+ }
+});
 // Neighbouring runs merge, cross and sit side by side. Ski one with ordinary
 // turns and GPS drift, and no other run may gain a pass.
 test('a descent is not credited to the runs beside it',()=>{

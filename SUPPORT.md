@@ -57,7 +57,7 @@ Poor GPS reception, nearby lifts or starting a recording halfway through a queue
 
 Open a saved day in **My day**. **Both** shows rides and descents in order. Dashed blue lines mark lifts and solid orange lines mark descents. **Lifts** shortens the list to rides while keeping your descents on the map. **Runs** lists your descents.
 
-**How are runs counted?** One lift ride makes one run, however many named trails you cross on the way down. Stopping for lunch or waiting in line doesn’t start a new one. The two totals can still differ by one or so, for example if you ride a gondola down or start recording at the top.
+**How are runs counted?** One lift ride makes one run, however many named trails you cross on the way down. Stopping for lunch or waiting in line doesn’t start a new one. Skating between lifts, such as from the Funitel to Wa She Shu, isn’t a run or a pass. The two totals can still differ by one or so, for example if you ride a gondola down or start recording at the top.
 Tap a run number or recorded line to focus on one descent. Small blue dots mark nearby lift bases and tops for orientation. They don’t indicate whether a lift is open. Use **Map layers → Mountain trails** to hide or show the gray background trails. Tap **Full day** for the overview or **My day** for the log.
 
 **Why does one run have several names?** A descent can cross several trails. The map labels the trail with the most matched distance. Open the descent for the full sequence. Passing a junction or sharing a stretch with a neighboring trail isn’t enough to count it.
