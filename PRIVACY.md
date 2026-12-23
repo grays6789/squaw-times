@@ -2,7 +2,7 @@
 
 Effective December 22, 2026 · [Contact support](mailto:Grayson@tigertail.design) · [Support](SUPPORT.md)
 
-KT Times is an independent ski tracker for Palisades Tahoe and Alpine. **You can view available lift waits without giving the app your location or sharing a recording.** Recording and enabling notifications are separate choices. When you record, sharing anonymous lift waits and pass counts is on by default, and you can turn either off before you start or at any time.
+KT Times is an independent ski tracker for Palisades Tahoe and Alpine. **You can view available lift waits without giving the app your location or sharing a recording.** Recording and enabling notifications are separate choices. When you record, sharing lift waits and pass counts is on by default. No name or account is attached, but when few people have shared, a pass count may still show others where and when you skied. You can turn either off before you start or at any time.
 
 ## Location and recording
 

@@ -8,7 +8,7 @@
 
 **Which button should I use?** For a normal ski day, choose **My day → Record a day**. The welcome tour’s **Start tracking** button opens the same setup. Neither button starts GPS by itself.
 
-- **Record a day** opens setup for tracking your lifts, runs, speed, vertical drop and time in line. Tap **Start GPS** before you reach the first line. Allow **While Using the App** and **Precise Location** if prompted. Sharing anonymous waits and pass counts is checked by default. Uncheck either box to keep it on your phone.
+- **Record a day** opens setup for tracking your lifts, runs, speed, vertical drop and time in line. Tap **Start GPS** before you reach the first line. Allow **While Using the App** and **Precise Location** if prompted. Sharing waits and pass counts is checked by default. Uncheck either box to keep it on your phone.
 
 Once recording starts, you can lock your phone. Use **Pause** for a break. At the end of the day choose **End day → End and save**. If the app recovers a paused recording, resume it before skiing again.
 
