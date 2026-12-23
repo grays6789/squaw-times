@@ -116,13 +116,13 @@ function autoStatus(){
 }
 function autoPanel(){
  const on=!!autoStart?.enabled,share=on?autoStart:{waits:true,passes:true},access=autoStart?.access;
- popup('auto','Start automatically',`<p>KT Times can start recording when you reach the lifts at Palisades or Alpine, and save your day when you leave or at 4:30 PM. You don’t need to open the app.</p>
+ popup('auto','Start automatically',`<p>KT Times can start recording when you get in line at a lift at Palisades or Alpine, even if you’re standing still. It can save your day when you leave or at 4:30 PM. You don’t need to open the app.</p>
  ${!on?`<div class="notice">iPhone will ask for your location. Choose <b>Allow While Using App</b>, then <b>Change to Always Allow</b>.</div>`
   :access==='always'?'<div class="notice"><b>On.</b> Your next ski day starts by itself.</div>'
   :access==='open'?'<div class="notice"><b>Almost there.</b> Without Always access, a day only starts when you open KT Times at the lifts. In iPhone Settings, set Location to <b>Always</b>.</div>'
   :'<div class="notice"><b>Location is off.</b> In iPhone Settings, set Location to <b>Always</b> and turn on Precise Location.</div>'}
  ${!offline?`<h3>Sharing</h3>${check('autoWait','Share GPS waits and lift activity',share.waits)}${check('autoHits','Share hourly pass counts for runs and 150 m areas',share.passes)}<p>${on?'':'<b>Turning this on shares these with the KT Times community board on every automatic day.</b> No name or account is attached. Uncheck either box to keep it on this iPhone. '}A lift wait only appears once three skiers report it. <b>Pass counts show for any run, area and hour, even if you’re the only one who shared, so others may be able to tell it was you.</b> Sharing works even when the app is closed. Your route stays private. ${btn('privacy','Data and privacy','','link')}</p>`:''}
- <p>It looks for you from November through May, between 7 AM and 4 PM. The blue location arrow shows when GPS is on. If you end a day yourself, it won’t start again until tomorrow.</p>
+ <p>It looks for you from November through May, between 6 AM and 4 PM, and starts once you’ve been in one lift’s line for about 3 minutes or you’re riding. The time you already waited counts. Walking past a lift doesn’t start it. The blue location arrow shows when GPS is on. If you end a day yourself, it won’t start again until tomorrow.</p>
  ${on?(access!=='always'?btn('autoSettings','Open iPhone Settings','info','dark wide'):'')+btn('autoOff','Turn off','','secondary wide'):btn('autoOn','Turn on','circle-dot','rec wide')}`)
 }
 function saveAuto(on){

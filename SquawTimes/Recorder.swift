@@ -69,6 +69,10 @@ final class Recorder: NSObject, ObservableObject, CLLocationManagerDelegate {
     private var asksForAlways = false
     /// GPS is on, but only to see whether the skier has reached the lifts. Nothing is saved.
     private var lookingSince: Date?
+    private var arrival = ArrivalCheck()
+    /// Held in memory while looking, so a day can count from when the skier joined the line.
+    private var arrivalFixes: [CLLocation] = []
+    private var arrivedAt: Date?
     private var autoDay = AutoDay()
     private var heldFixes: [CLLocation] = []
     private var savedArea: MountainArea?
@@ -233,6 +237,8 @@ final class Recorder: NSObject, ObservableObject, CLLocationManagerDelegate {
             guard today == nil else { return }
         }
         lookingSince = now
+        arrival = ArrivalCheck()
+        arrivalFixes.removeAll()
         minFixDate = now
         manager.allowsBackgroundLocationUpdates = true
         manager.startUpdatingLocation()
@@ -241,6 +247,7 @@ final class Recorder: NSObject, ObservableObject, CLLocationManagerDelegate {
     private func stopLooking() {
         guard lookingSince != nil else { return }
         lookingSince = nil
+        arrivalFixes.removeAll()
         guard !running else { return }
         manager.stopUpdatingLocation()
         manager.allowsBackgroundLocationUpdates = false
@@ -253,13 +260,20 @@ final class Recorder: NSObject, ObservableObject, CLLocationManagerDelegate {
             stopLooking()
             return
         }
-        for fix in fixes where fix.timestamp >= minFixDate && (0.0...65.0).contains(fix.horizontalAccuracy) {
-            let distance = area.toLift(lat: fix.coordinate.latitude, lng: fix.coordinate.longitude)
-            if distance > Arrival.elsewhere { stopLooking(); return }
-            if distance <= Arrival.nearLift {
+        let usable = fixes.filter { $0.timestamp >= minFixDate && (0.0...50.0).contains($0.horizontalAccuracy) }
+        for (i, fix) in usable.enumerated() {
+            arrivalFixes.append(fix)
+            switch arrival.receive(area, lat: fix.coordinate.latitude, lng: fix.coordinate.longitude, at: fix.timestamp) {
+            case .looking: continue
+            case .elsewhere: stopLooking(); return
+            case .start(let since):
+                let earlier = (arrivalFixes + usable[(i + 1)...]).filter { $0.timestamp >= since }
+                arrivedAt = since
                 wantsStart = true
                 startsAutomatically = true
                 beginWhenAllowed()
+                // The time already spent in line belongs to the day.
+                if running { locationManager(manager, didUpdateLocations: earlier) }
                 return
             }
         }
@@ -283,7 +297,10 @@ final class Recorder: NSObject, ObservableObject, CLLocationManagerDelegate {
             // Indoors the position is too vague to judge.
             guard (0.0...100.0).contains(fix.horizontalAccuracy) else { continue }
             let distance = area.toMountain(lat: fix.coordinate.latitude, lng: fix.coordinate.longitude)
-            switch autoDay.step(distance: distance, at: fix.timestamp) {
+            let atLift = area.places(lat: fix.coordinate.latitude, lng: fix.coordinate.longitude)
+                .contains { $0.loader <= ArrivalCheck.left || $0.side <= ArrivalCheck.cable }
+            let skied = today.map { AutoDay.worthKeeping(rides: $0.liftNames.count, descent: $0.descent) } ?? false
+            switch autoDay.step(distance: distance, atLift: atLift, skied: skied, at: fix.timestamp) {
             case .record: kept.append(fix)
             case .hold: heldFixes.append(fix)
             case .returned(let keepHeld):
@@ -302,7 +319,7 @@ final class Recorder: NSObject, ObservableObject, CLLocationManagerDelegate {
         closesAt = Arrival.closing(for: date)
         closingTimer?.invalidate()
         closingTimer = closesAt.map { closing in
-            Timer.scheduledTimer(withTimeInterval: closing.timeIntervalSince(date), repeats: false) { [weak self] _ in
+            Timer.scheduledTimer(withTimeInterval: max(1, closing.timeIntervalSinceNow), repeats: false) { [weak self] _ in
                 guard let self, self.running else { return }
                 self.finishAutomatically()
             }
@@ -351,9 +368,11 @@ final class Recorder: NSObject, ObservableObject, CLLocationManagerDelegate {
         guard wantsStart else { return }
         // GPS that is already looking for the lifts may carry on in the background.
         guard mayUseLocationNow || lookingSince != nil else { return }
-        let automatic = startsAutomatically
+        let automatic = startsAutomatically, arrived = arrivedAt
         startsAutomatically = false
+        arrivedAt = nil
         lookingSince = nil
+        arrivalFixes.removeAll()
         wantsStart = false
         guard !hasPermissionIssue else {
             queueSharing.clear()
@@ -363,7 +382,7 @@ final class Recorder: NSObject, ObservableObject, CLLocationManagerDelegate {
             sink?.stateChanged()
             return
         }
-        let date = Date()
+        let date = automatic ? arrived ?? Date() : Date()
         let resuming = today != nil
         var day = today ?? SkiDay(id: UUID(), start: date)
         if resuming { day.segment += 1 }
@@ -407,6 +426,7 @@ final class Recorder: NSObject, ObservableObject, CLLocationManagerDelegate {
         wantsStart = false
         startsAutomatically = false
         lookingSince = nil
+        arrivalFixes.removeAll()
         heldFixes.removeAll()
         nextSharing = nil
         closesAt = nil
