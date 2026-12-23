@@ -121,7 +121,7 @@ $('#ski').addEventListener('change',async e=>{
 });
 document.addEventListener('keydown',e=>{if(e.key==='/'&&!$('#pop').open){e.preventDefault();search()}if(e.key==='Enter'&&e.target.id==='query'&&$('#results').dataset.first)selectFeature($('#results').dataset.first);if(e.key==='Escape'&&!$('#pop').open&&state.tab!=='lifts')act('back')});
 let handle=$('.handle');handle.onpointerdown=e=>{dragY=e.clientY;handle.setPointerCapture(e.pointerId)};handle.onpointerup=e=>{const offset=e.clientY-dragY;if(Math.abs(offset)>18){handle.onclick=ev=>ev.stopPropagation();setTimeout(()=>handle.onclick=null,200);if(offset>0&&!state.expanded)return go('map');state.expanded=offset<0;render()}};
-restoreOperations();
+restoreOperations();restorePlan();
 render(true);atlas.start();initNative();initAlerts();initGroup();sync();scheduleOperations();
 setInterval(()=>{if(!document.hidden){rollDate();if(state.day===today())sync()}},30000);
 document.addEventListener('visibilitychange',()=>{

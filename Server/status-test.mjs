@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import worker,{MountainStatus} from "./status.mjs";
 import {clockMinutes,icecoastSources,mountainLifts,parseIcecoast} from "./ice.mjs";
-import {parseResort,resortState,cleanResort} from "./resort.mjs";
+import {parseResort,resortState,cleanResort,parseResortPlan,cleanPlan} from "./resort.mjs";
 import {readFileSync} from "node:fs";
 import {randomBytes} from "node:crypto";
 const savedFetch=globalThis.fetch, savedNow=Date.now;
@@ -110,5 +110,49 @@ try {
   resortDown=true;now+=300000;await tick();
   assert.deepEqual((await read()).resort,live.resort);
   console.log("Resort feed mapping, posted hours, expiry and outages passed.");
+  // After closing the resort flips the lifts it plans to run to "scheduled".
+  // Friday Jan 8 2027 evening: the plan is for Saturday Jan 9.
+  const evening=JSON.parse(JSON.stringify(snapshot));
+  for (const lift of evening.MountainAreas.flatMap(a=>a.Lifts)) if (lift.StatusEnglish==="open") {lift.StatusEnglish="scheduled";lift.Status="Scheduled"}
+  const statusOf=s=>evening.MountainAreas.flatMap(a=>a.Lifts).filter(l=>l.StatusEnglish===s).length;
+  const planned=statusOf("scheduled"),shut=statusOf("closed");
+  const snapshotAt=t=>({...snapshot,LastUpdate:new Date(t).toISOString()});
+  const posting=t=>({...evening,LastUpdate:new Date(t).toISOString()});
+  const t1623=Date.parse("2027-01-08T16:23:00-08:00");
+  assert.equal(parseResortPlan(posting(t1623),Date.parse("2027-01-08T15:50:00-08:00")),null,"not while lifts run");
+  assert.equal(parseResortPlan(posting(Date.parse("2027-01-08T12:30:00-08:00")),Date.parse("2027-01-08T17:00:00-08:00")),null,"a midday board is not a plan");
+  assert.equal(parseResortPlan(snapshot,Date.parse("2027-01-08T17:00:00-08:00")),null,"a board with no scheduled lifts is not a plan");
+  const plan=parseResortPlan(posting(t1623),Date.parse("2027-01-08T17:00:00-08:00"));
+  assert.equal(plan.date,"2027-01-09");
+  assert.equal(plan.posted,t1623);
+  assert.equal(plan.lifts.filter(l=>l.status==="scheduled").length,planned);assert.ok(planned>20);
+  assert.equal(plan.lifts.filter(l=>l.status==="closed").length,shut);
+  const b2b=plan.lifts.find(l=>l.name==="Base to Base Gondola to Alpine");
+  assert.deepEqual([b2b.opens,b2b.closes],[525,960]);
+  assert.ok(plan.lifts.filter(l=>l.status==="closed").every(l=>l.opens==null));
+  // Served for Saturday from Friday evening through the early hours, then not at all.
+  assert.equal(cleanPlan(plan,Date.parse("2027-01-08T21:00:00-08:00")).lifts.length,planned+shut);
+  assert.equal(cleanPlan(plan,Date.parse("2027-01-09T04:00:00-08:00")).date,"2027-01-09");
+  assert.equal(cleanPlan(plan,Date.parse("2027-01-09T06:00:00-08:00")),null);
+  assert.equal(cleanPlan(plan,Date.parse("2027-01-09T17:00:00-08:00")),null);
+  assert.equal(cleanPlan({...plan,lifts:[{name:"Fake",side:"Palisades",status:"scheduled"}]},Date.parse("2027-01-08T21:00:00-08:00")),null);
+  // The Worker checks every 15 minutes after closing and serves the plan with no live rows.
+  let feedNow=snapshotAt(Date.parse("2027-01-08T12:38:00-08:00"));
+  globalThis.fetch=async url=>{assert.equal(new URL(url).hostname,"mtnpowder.com");resortCalls++;return Response.json(feedNow)};
+  storage.delete("plan");
+  now=Date.parse("2027-01-08T16:05:00-08:00");resortCalls=0;
+  await tick(now);assert.equal(resortCalls,0,"16:05 is not a 15 minute slot");
+  now=Date.parse("2027-01-08T16:15:00-08:00");await tick(now);await tick(now);
+  assert.equal(resortCalls,1);
+  assert.equal((await read()).plan,null,"the 16:15 check found no posting");
+  feedNow=posting(t1623);
+  now=Date.parse("2027-01-08T16:30:00-08:00");await tick(now);
+  const evening1=await read();
+  assert.deepEqual([evening1.icecoast,evening1.resort],[[],[]]);
+  assert.equal(evening1.plan.date,"2027-01-09");
+  assert.equal(evening1.plan.lifts.filter(l=>l.status==="scheduled").length,planned);
+  now=Date.parse("2027-01-09T03:00:00-08:00");assert.equal((await read()).plan.date,"2027-01-09");
+  now=Date.parse("2027-01-09T09:00:00-08:00");assert.equal((await read()).plan,null);
+  console.log("Next-day plan after closing passed.");
   console.log("Status cache, call limits, public fields, failures, expiry and opening times passed.");
 } finally {globalThis.fetch=savedFetch; Date.now=savedNow}
