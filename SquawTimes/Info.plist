@@ -18,7 +18,7 @@
     <key>UISupportedInterfaceOrientations</key>
     <array><string>UIInterfaceOrientationPortrait</string></array>
     <key>NSLocationWhenInUseUsageDescription</key>
-    <string>Record runs, speed, elevation and lift waits on this iPhone while the screen is locked. Unless you turn it off before starting, KT Times anonymously shares lift waits, queue and lift activity, and hourly trail visits with the community board. Pause or finish to stop GPS.</string>
+    <string>Record runs, speed, elevation and lift waits on this iPhone while the screen is locked. Unless you turn it off before starting, KT Times shares lift waits, queue and lift activity, and hourly trail visits with the community board, without your name. Pause or finish to stop GPS.</string>
     <key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
     <string>Start recording your ski day on its own when you reach the lifts at Palisades Tahoe or Alpine, even if KT Times is closed. It stops after you leave. Your route stays on this iPhone.</string>
     <key>UIBackgroundModes</key>
