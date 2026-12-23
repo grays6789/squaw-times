@@ -1,7 +1,32 @@
 'use strict';
 // Ride history comes from matched lift segments. A missing or ambiguous
 // line measurement must neither hide a ride nor create a fictitious wait.
-const riddenLifts=q=>(q.segments||[]).filter(s=>s.type==='lift'&&s.liftId);
+// Pieces of one trip on the same lift, split by a long stop on the way up, are
+// one ride. A climb no cable explains counts as a ride unless a named one covers
+// it. The list is kept per summary so that a ride keeps its identity.
+const rideLists=new WeakMap();
+function riddenLifts(q){
+ const segments=q.segments||[],known=rideLists.get(segments);
+ if(known)return known;
+ const trips=[[]];
+ for(const s of segments){
+  if(s.type==='lift')trips.at(-1).push(s);
+  else if((s.type==='wait'||s.type==='ski'&&s.distanceM>=25)&&trips.at(-1).length)trips.push([]);
+ }
+ const rides=trips.flatMap(trip=>{
+  const named=trip.some(s=>s.liftId),out=[];
+  for(const s of trip){
+   const last=out.at(-1);
+   if(named&&!s.liftId)continue;
+   if(last&&last.liftId===s.liftId)out[out.length-1]={...last,end:s.end,endIndex:s.endIndex,
+     distanceM:last.distanceM+s.distanceM,verticalM:last.verticalM+s.verticalM,durationSec:(s.end-last.start)/1000};
+   else out.push(s)
+  }
+  return out
+ });
+ rideLists.set(segments,rides);
+ return rides
+}
 // The recording stores one point stream. Keep the original ranges for
 // focus, playback and hit testing, including separate laps on the same route.
 function daySegments(q,mode=state.dayMode){
@@ -23,7 +48,7 @@ function selectDaySegment(index){
 }
 function dayLegend(){
  return (state.dayMode!=='trails'?'<span><i class="dayKey up"></i>Lifts</span>':'')+
-        '<span><i class="dayKey down"></i>Trails</span>'
+        '<span><i class="dayKey down"></i>Runs</span>'
 }
 function dayPlayback(q){
  if(state.focus||state.dayMode==='trails'||state.cursor==null)return '';
@@ -80,7 +105,7 @@ function dayInfo(){
    modes=`<div class="dayModes" role="group" aria-label="Review timeline">
     <button data-act="dayMode:all" aria-pressed="${both}">Both</button>
     <button data-act="dayMode:lifts" aria-pressed="${lifts}"><i class="dayKey up"></i>Lifts <span>${rides.length}</span></button>
-    <button data-act="dayMode:trails" aria-pressed="${trails}"><i class="dayKey down"></i>Trails <span>${q.runs.length}</span></button>
+    <button data-act="dayMode:trails" aria-pressed="${trails}"><i class="dayKey down"></i>Runs <span>${q.runs.length}</span></button>
    </div>`;
   let up=0,down=0;
   const steps=live?'':items.map((s,i)=>{
@@ -94,7 +119,7 @@ function dayInfo(){
     <div class="spread"><h1>${esc(name)}</h1>${btn('closeLog','My day','chevron-left','homeDay')}</div>
     <div class="subline">${esc(subtitle)}</div>
     ${modes}
-    ${items.length?`<nav class="runsNav" aria-label="Review ${both?'lifts and trails':kind}">
+    ${items.length?`<nav class="runsNav" aria-label="Review ${both?'lifts and runs':kind}">
       ${btn('run:-1','Full day','','dayAll'+(!run?' current':''))}
       <div class="lapRail">${steps}</div>
     </nav>`:`<p class="note">No ${kind} detected.</p>`}</div>`;
@@ -121,7 +146,7 @@ function dayInfo(){
     `<div class="stats trip four">${pace.join('')}${stat(mins(q.waitSec),'In line','min')}${stat(mins(q.liftSec),'Lift time','min')}</div>`;
   }
   if(items.length){
-   html+='<h3>'+(both?'Day timeline':lifts?'Lifts taken':'Trails skied')+'</h3>'+items.map((r,i)=>{
+   html+='<h3>'+(both?'Day timeline':lifts?'Lifts taken':'Runs skied')+'</h3>'+items.map((r,i)=>{
     const isRide=r.type==='lift',current=live&&!paused&&q.state==='lift'&&r.endIndex===points.length-1;
     const label=(both?'':(i+1)+'. ')+r.name,wait=isRide?waitTextFor(r):'—';
     const sub=timeStr(r.start)+' · '+(isRide?(current?'On lift':duration(r.durationSec)+' ride')+(wait==='—'?'':' · '+(wait==='Walk-on'?wait:wait+' wait')):toFeet(r.verticalM)+' ft · '+miles(r.distanceM)+' mi');

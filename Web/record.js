@@ -14,7 +14,7 @@ function dbEntry(method,key,value){
 }
 async function saveRecord(complete){
  const q=state.track;if(q?.preview||!q?.points.length||!sessionKey)return false;
- const rec={id:sessionKey,title:sessionName,t:q.start,vert:toFeet(q.verticalM),runs:q.runs.length,complete};
+ const rec={id:sessionKey,title:sessionName,t:q.start,vert:toFeet(q.verticalM),runs:q.runs.length,counted:RUN_VERSION,complete};
  try{
  await dbEntry('put',rec.id,q.points);
  let days=read('days',[]).filter(d=>d.id!==rec.id);days.unshift(rec);if(!write('days',days))throw Error('Cannot save index');lastSaveAt=Date.now();return true;
@@ -77,6 +77,21 @@ async function rebuildPassLog(day){
    const points=await dbEntry('get',d.id);
    if(points?.length&&read('days',[]).some(a=>a.id===d.id))localCount(new SkiEngine(mountain,points).summary(),d);
  }
+}
+// The log shows a run count saved with each day. Count older days again from
+// their saved points after the way runs are counted changes.
+const RUN_VERSION=1;
+async function recountRuns(){
+ for(const {id} of read('days',[]).filter(d=>d.counted!==RUN_VERSION)){
+   if(isTracking())return;
+   try{
+     const points=await dbEntry('get',id);
+     const runs=points?.length?new SkiEngine(mountain,points).summary().runs.length:null;
+     write('days',read('days',[]).map(d=>d.id===id?{...d,runs:runs??d.runs,counted:RUN_VERSION}:d))
+   }catch{}
+   await new Promise(done=>setTimeout(done,50))
+ }
+ if(state.tab==='day'&&!state.track)render()
 }
 // A replay has no recording key. Leave the selected Tahoe date, traffic
 // and live board untouched while the user explores the example.

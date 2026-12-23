@@ -47,8 +47,9 @@ test('queue duration excludes midride stop and actual skiing',()=>{
     assert.equal(out.waits[0].accepted,true);
     assert.equal(out.waitSec,120);
     assert.ok(Math.abs(out.liftSec-240)<=step*2);
-    assert.equal(out.runs.length,2);
-    assert.deepEqual(out.runs[1].trailIds,['trail']);
+    // The glide into the line is not a run. The descent after the ride is.
+    assert.equal(out.runs.length,1);
+    assert.deepEqual(out.runs[0].trailIds,['trail']);
   }
 });
 test('walk-on zero counts and abandoned line does not',()=>{
@@ -388,6 +389,34 @@ function climb({x=0,speed=4,lost=null,rise=200/600}={}){
  for(let d=0;d<600;d+=8)add(80,600-d,2400-d/3,8);
  return pts;
 }
+// Lunch, a photo stop, a long line and a glide from the car, all in one day.
+test('one lift ride makes one run, whatever happens on the way down',()=>{
+ for(const noise of [0,4]){
+  const pts=[];let t=0,seed=7;
+  const rnd=()=>noise*((seed=seed*48271%2147483647)/2147483647-.5);
+  const add=(x,y,z,v)=>{const [lng,lat]=pos(x+rnd(),y+rnd());pts.push({lng,lat,alt:z,speed:v,accuracy:6,t:start+t++*1000})};
+  const still=(x,y,z,s)=>{for(let i=0;i<s;i++)add(x,y,z,0)};
+  const up=()=>{for(let y=0;y<=600;y+=4)add(0,y,2200+y/3,4);for(let x=0;x<80;x+=8)add(x,600,2400,8)};
+  const down=(from,to)=>{for(let y=from;y>to;y-=8)add(80,y,2200+y/3,8)};
+  for(let y=-200;y<0;y+=4)add(0,y,2203+y/70,4);
+  still(0,0,2200,60);up();
+  down(600,400);still(80,400,2333,1500);down(400,200);still(80,200,2267,240);down(200,0);
+  for(let x=80;x>0;x-=4)add(x,0,2200,4);
+  still(0,0,2200,300);up();down(600,0);
+  for(let x=80;x>0;x-=4)add(x,0,2200,4);
+  still(0,0,2200,60);up();down(600,300);
+  const q=new SkiEngine(f,pts).summary();
+  assert.equal(q.segments.filter(s=>s.type==='lift').length,3);
+  assert.equal(q.runs.length,3);
+  assert.ok(q.runs[0].distanceM>550&&q.runs[0].durationSec<300,'time stopped is not time skiing');
+  const e=new SkiEngine(f);for(const p of pts){e.add(p);e.summary()}
+  assert.deepEqual(e.summary(),q);
+ }
+ // Two descents with the ride between them never recorded are still two runs.
+ const pts=[],leg=(t0)=>{for(let y=600,i=0;y>0;y-=8,i++){const [lng,lat]=pos(80,y);pts.push({lng,lat,alt:2200+y/3,speed:8,accuracy:6,t:start+(t0+i)*1000})}};
+ leg(0);leg(6000);
+ assert.equal(new SkiEngine(f,pts).summary().runs.length,2);
+});
 test('a ride recorded off its cable, or lost by GPS part way, is still one lift between two runs',()=>{
  for(const options of [{},{x:-45},{lost:[80,500]},{lost:[250,330]}]){
   const pts=climb(options),q=new SkiEngine(f,pts).summary(),label=JSON.stringify(options);
