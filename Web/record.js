@@ -23,25 +23,12 @@ async function saveRecord(complete){
 // Keep precise lap start times local. Only cumulative counts per hour
 // and a random, date-scoped recording ID are eligible for upload.
 // Descents that crossed no mapped run stay on this device as 'unnamed'.
-function passBuckets(q,local=false){
- if(q?.preview)return [];
- const seen=new Set(), totals=new Map(), named=new Set(q.hits.filter(h=>h.trailId).map(h=>h.lap));
- function add(lap,spot,date,hour){
-   const key=lap+'/'+spot;
-   if(seen.has(key))return;
-   seen.add(key);
-   const bucket=date+'/'+spot+'/'+hour;
-   if(!totals.has(bucket))totals.set(bucket,{date,hour,passes:0,...(spot==='all'?{whole:true}:spot==='unnamed'?{unnamed:true}:spot.startsWith('t-')?{trailId:spot}:{cellId:spot})});
-   totals.get(bucket).passes++;
- }
- for(const hit of q.hits){
-   if(!Number.isFinite(hit.lap))continue;
-   const {date,hour}=SkiEngine.clock(hit.lap);
-   add(hit.lap,'all',date,hour);
-   if(local&&!named.has(hit.lap))add(hit.lap,'unnamed',date,hour);
-   add(hit.lap,canonical(hit.trailId||hit.cellId),hit.date,hit.hour);
- }
- return [...totals.values()]
+const passBuckets=(q,local=false)=>q?.preview?[]:SkiEngine.passes(q,canonical,local);
+// The background upload counts passes under the same code as this page.
+function adoptPassKey(recording){
+ if(!/^[a-f0-9]{32}$/.test(recording||''))return;
+ const keys=read('passKeys',{}),key=today()+'/'+sessionKey;
+ if(keys[key]!==recording)write('passKeys',{...keys,[key]:recording})
 }
 function passPayload(q){
  const hits=passBuckets(q).filter(h=>h.date===today());
@@ -124,28 +111,25 @@ function downloadGPX(){
 function inMap(p){return p[0]>=-120.321&&p[0]<-120.21&&p[1]>=39.126&&p[1]<39.225}
 // Automatic start lives in the iPhone app. The page only shows and changes it.
 let autoStart=null,nativeSession='';
-const autoShare=()=>({wait:false,hits:false,...read('autoShare',{})});
 function autoStatus(){
  return !autoStart?.enabled?'Off':autoStart.access==='always'?'On':autoStart.access==='open'?'Only when KT Times is open':'Needs location access'
 }
 function autoPanel(){
- const on=!!autoStart?.enabled,share=on?autoShare():{wait:true,hits:true},access=autoStart?.access;
- popup('auto','Start automatically',`<p>KT Times can start recording when you reach the lifts at Palisades or Alpine, and save your day after you leave. You don’t need to open the app.</p>
+ const on=!!autoStart?.enabled,share=on?autoStart:{waits:true,passes:true},access=autoStart?.access;
+ popup('auto','Start automatically',`<p>KT Times can start recording when you reach the lifts at Palisades or Alpine, and save your day when you leave or at 4:30 PM. You don’t need to open the app.</p>
  ${!on?`<div class="notice">iPhone will ask for your location. Choose <b>Allow While Using App</b>, then <b>Change to Always Allow</b>.</div>`
   :access==='always'?'<div class="notice"><b>On.</b> Your next ski day starts by itself.</div>'
   :access==='open'?'<div class="notice"><b>Almost there.</b> Without Always access, a day only starts when you open KT Times at the lifts. In iPhone Settings, set Location to <b>Always</b>.</div>'
   :'<div class="notice"><b>Location is off.</b> In iPhone Settings, set Location to <b>Always</b> and turn on Precise Location.</div>'}
- ${!offline?`<h3>Sharing</h3>${check('autoWait','Share GPS waits and lift activity',share.wait)}${check('autoHits','Share hourly pass counts for runs and 150 m areas',share.hits)}<p>${on?'':'<b>Turning this on shares these with the KT Times community board on every automatic day.</b> No name or account is attached. Uncheck either box to keep it on this iPhone. '}A lift wait only appears once three skiers report it. <b>Pass counts show for any run, area and hour, even if you’re the only one who shared, so others may be able to tell it was you.</b> Sharing begins once you open the app that day. Your route stays private. ${btn('privacy','Data and privacy','','link')}</p>`:''}
+ ${!offline?`<h3>Sharing</h3>${check('autoWait','Share GPS waits and lift activity',share.waits)}${check('autoHits','Share hourly pass counts for runs and 150 m areas',share.passes)}<p>${on?'':'<b>Turning this on shares these with the KT Times community board on every automatic day.</b> No name or account is attached. Uncheck either box to keep it on this iPhone. '}A lift wait only appears once three skiers report it. <b>Pass counts show for any run, area and hour, even if you’re the only one who shared, so others may be able to tell it was you.</b> Sharing works even when the app is closed. Your route stays private. ${btn('privacy','Data and privacy','','link')}</p>`:''}
  <p>It looks for you from November through May, between 7 AM and 4 PM. The blue location arrow shows when GPS is on. If you end a day yourself, it won’t start again until tomorrow.</p>
  ${on?(access!=='always'?btn('autoSettings','Open iPhone Settings','info','dark wide'):'')+btn('autoOff','Turn off','','secondary wide'):btn('autoOn','Turn on','circle-dot','rec wide')}`)
 }
-function saveAutoShare(){
- if($('#autoWait'))write('autoShare',{wait:$('#autoWait').checked,hits:$('#autoHits').checked})
+function saveAuto(on){
+ const ready=!offline&&!!beta.token;
+ nativeApp.setAutoStart(on,beta.host||'',ready&&!!$('#autoWait')?.checked,ready&&!!$('#autoHits')?.checked)
 }
-function setAuto(on){
- if(on)saveAutoShare();
- nativeApp.setAutoStart(on);hideModal()
-}
+function setAuto(on){saveAuto(on);hideModal()}
 function autoChanged(next){
  const before=JSON.stringify(autoStart);autoStart=next;
  if(JSON.stringify(next)===before)return;
@@ -155,7 +139,7 @@ function autoChanged(next){
 // The iPhone decided this was not a ski day, such as a stop in the village.
 async function dropGPS(){
  const key=sessionKey;clearTimeout(gpsTimer);clearInterval(finishTimer);
- mode='idle';engine=null;state.track=null;state.fix=null;sessionKey=null;shareWaits=shareHits=false;setBackgroundSharing(false);
+ mode='idle';engine=null;state.track=null;state.fix=null;sessionKey=null;shareWaits=shareHits=false;
  write('days',read('days',[]).filter(d=>d.id!==key));render(true);
  await dbEntry('delete',key)
 }
@@ -165,8 +149,8 @@ function readySession(){
 }
 function startGPS(){
  // An automatic start can win the race with this button. Keep its recording.
- if(nativeApp&&isTracking()){shareWaits=!!$('#agreeWait')?.checked;shareHits=!!$('#agreeVisits')?.checked;setBackgroundSharing(shareWaits);hideModal();return go('day')}
- shareWaits=!!$('#agreeWait')?.checked;shareHits=!!$('#agreeVisits')?.checked;hideModal();readySession();render(true);if(nativeApp){nativeApp.start();setBackgroundSharing(shareWaits)}else beginWatch()
+ if(nativeApp&&isTracking()){shareWaits=!!$('#agreeWait')?.checked;shareHits=!!$('#agreeVisits')?.checked;setBackgroundSharing();hideModal();return go('day')}
+ shareWaits=!!$('#agreeWait')?.checked;shareHits=!!$('#agreeVisits')?.checked;hideModal();readySession();render(true);if(nativeApp){nativeApp.start();setBackgroundSharing()}else beginWatch()
 }
 function beginWatch(){
  if(!navigator.geolocation)return trouble('This browser does not support GPS.');
@@ -208,7 +192,7 @@ let finishTimer,finishCount;
 function finishGPS(){
  if(!engine||mode==='finishing')return;
  if(!nativeApp)return endGPS();
- hideModal();mode='finishing';setBackgroundSharing(false);nativeApp.stop();render();toast('Saving the rest of your day…');
+ hideModal();mode='finishing';nativeApp.stop();render();toast('Saving the rest of your day…');
  finishCount=-1;clearInterval(finishTimer);
  finishTimer=setInterval(()=>{
   if(mode!=='finishing')return clearInterval(finishTimer);
@@ -222,7 +206,6 @@ async function endGPS(stopNative=true){
  if(!engine)return;hideModal();clearTimeout(gpsTimer);
  if(watchId!==null)navigator.geolocation.clearWatch(watchId);watchId=null;mode='idle';
  const q=engine.summary(),finishedKey=sessionKey;if(typeof ownMeasurement==='function')ownMeasurement(q);engine=null;state.dayMode='all';state.focus=null;state.cursor=null;state.expanded=false;state.track=q.points.length?q:null;state.tab='day';state.open=true;state.sel=null;state.fix=null;
- if(nativeApp)setBackgroundSharing(false);
  if(stopNative&&nativeApp)nativeApp.stop();
  render(true);if(q.points.length){const geo=q.points.filter(p=>inMap([p.lng,p.lat])).map(p=>[p.lng,p.lat]);if(geo.length)atlas.fit(geo);else atlas.home();localCount(q);state.myPasses=true;const saved=await saveRecord(true);if(saved)toast('Day saved on this device.');if(sessionKey===finishedKey)await submitTrack(q,true);sync()}else toast('No GPS fixes to save.');
  if(!engine)shareWaits=shareHits=false;
@@ -238,17 +221,16 @@ function initNative(){
   if(e.detail.autoStart)autoChanged(e.detail.autoStart);
   if(mode==='finishing'&&(status==='recording'||status==='paused'))return;
   if(status==='recording'||status==='paused'){
-   const {session,auto}=e.detail;
+   const {session,auto,recording,sharing}=e.detail;
    // A new day can begin while an earlier one is still loading. The app sends that one again.
    if(engine&&nativeSession&&session&&session!==nativeSession)engine=null;
    if(!engine){
     readySession();
-    if(auto){
-     const share=autoShare();shareWaits=share.wait;shareHits=share.hits;setBackgroundSharing(shareWaits);
-     if(status==='recording')toast('Your ski day started automatically.')
-    }
+    // The iPhone keeps the choice made for this day and may already be sharing.
+    shareWaits=!!sharing?.waits;shareHits=!!sharing?.passes;
+    if(auto&&status==='recording')toast('Your ski day started automatically.')
    }
-   if(session){nativeSession=session;sessionKey='record-'+session}
+   if(session){nativeSession=session;sessionKey='record-'+session;adoptPassKey(recording)}
    mode=status;render()
   }
   else if(status==='denied'||status==='error')trouble(message||'Location unavailable.');

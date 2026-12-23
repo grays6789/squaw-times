@@ -86,10 +86,12 @@ enum Arrival {
         return !(6...10).contains(p.month!) && (7..<16).contains(p.hour!)
     }
 
-    /// Lifts have stopped by 5:30 PM.
-    static func closed(_ date: Date) -> Bool {
-        let p = calendar.dateComponents([.hour, .minute], from: date)
-        return p.hour! * 60 + p.minute! >= 17 * 60 + 30
+    /// Every recording ends at 4:30 PM Tahoe time. One started or resumed by hand
+    /// after that was a deliberate choice, so it has no closing time.
+    static func closing(for start: Date) -> Date? {
+        guard let end = calendar.date(bySettingHour: 16, minute: 30, second: 0, of: start),
+              start < end else { return nil }
+        return end
     }
 }
 
@@ -110,7 +112,6 @@ struct AutoDay {
     private var wentFar = false
 
     mutating func step(distance: Double, at date: Date) -> Step {
-        if Arrival.closed(date) { return .end }
         guard distance > Self.away else {
             guard awaySince != nil else { return .record }
             let keep = !wentFar

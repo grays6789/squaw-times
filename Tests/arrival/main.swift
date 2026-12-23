@@ -43,8 +43,11 @@ check(!Arrival.canStart(at("2026-12-23T00:00:00Z")), "4 PM")
 check(Arrival.canStart(at("2027-04-10T14:30:00Z")), "7:30 AM in April")
 check(Arrival.canStart(at("2027-05-31T18:00:00Z")), "May")
 check(!Arrival.canStart(at("2027-07-10T18:00:00Z")), "July")
-check(!Arrival.closed(at("2026-12-23T01:29:00Z")), "5:29 PM")
-check(Arrival.closed(at("2026-12-23T01:30:00Z")), "5:30 PM")
+let closing = at("2026-12-23T00:30:00Z")
+check(Arrival.closing(for: at("2026-12-22T17:00:00Z")) == closing, "A morning start ends at 4:30 PM")
+check(Arrival.closing(for: at("2026-12-23T00:29:00Z")) == closing, "4:29 PM start")
+check(Arrival.closing(for: closing) == nil, "Started by hand after closing")
+check(Arrival.closing(for: at("2027-04-10T16:00:00Z")) == at("2027-04-10T23:30:00Z"), "Daylight time")
 check(Arrival.dayKey(at("2026-12-23T05:00:00Z")) == "2026-12-22", "The Tahoe day, not the UTC day")
 
 let noon = at("2026-12-22T20:00:00Z")
@@ -63,9 +66,6 @@ check(day.step(distance: 50, at: minutes(18)) == .returned(keepHeld: false), "Th
 check(day.step(distance: 600, at: minutes(19)) == .hold, "Leaving again starts a new countdown")
 check(day.step(distance: 9000, at: minutes(38)) == .hold, "19 minutes away")
 check(day.step(distance: 9000, at: minutes(39)) == .end, "20 minutes away ends the day")
-
-day = AutoDay()
-check(day.step(distance: 10, at: at("2026-12-23T01:31:00Z")) == .end, "Closing time ends the day")
 
 check(!AutoDay.worthKeeping(rides: 0, descent: 12), "Coffee in the village")
 check(AutoDay.worthKeeping(rides: 1, descent: 0), "One ride")

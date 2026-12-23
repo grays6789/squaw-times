@@ -202,8 +202,6 @@ async function initGroup(){
   const token=await betaKey(host);
   if(ticket!==beta.revision)return;
   beta.token=token;offline=false;nativeApp.getLiftAlerts?.(host);
-  // An automatic day may already be recording before the board connects.
-  if(shareWaits)setBackgroundSharing(true);
   source(state.day);
   render();
  }catch{if(ticket===beta.revision)toast('Group access paused. Reconnect from Privacy.')}
@@ -246,7 +244,7 @@ function groupModal(){
 }
 function betaStopSharing(){
  shareHits=shareWaits=false;
- if(typeof setBackgroundSharing==='function'){setBackgroundSharing(false);queueShared=false;pushBusy=pushEnabled=false;pushMessage=''}
+ if(typeof setBackgroundSharing==='function'){setBackgroundSharing();queueShared=false;pushBusy=pushEnabled=false;pushMessage=''}
 }
 async function pairGroup(guest=false){
  if(!nativeApp||beta.busy||beta.token||dialogName!=='group')return;

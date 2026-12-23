@@ -111,8 +111,9 @@ function initAlerts(){
   else if(pushMessage)toast(pushMessage)
  })
 }
-function setBackgroundSharing(enabled){
- if(nativeApp?.setQueueSharing&&beta.host)nativeApp.setQueueSharing(beta.host,!!enabled&&!offline&&!!beta.token)
+function setBackgroundSharing(){
+ const ready=!offline&&!!beta.token;
+ if(nativeApp?.setQueueSharing&&beta.host)nativeApp.setQueueSharing(beta.host,ready&&shareWaits,ready&&shareHits)
 }
 function motionPayload(q,now,ending){
  const payload={},x=q?.queue;

@@ -35,9 +35,33 @@ final class Recorder: NSObject, ObservableObject, CLLocationManagerDelegate {
     private var detector = LiftDetector()
     private let queueSharing = QueueSharing()
 
-    func setQueueSharing(_ host: String, enabled: Bool) {
-        if enabled && (wantsStart || running || (status == "paused" && today != nil)) { queueSharing.enable(host) }
+    /// Chosen on the setup screen before the day exists, while iOS asks for location.
+    private var nextSharing: Sharing?
+
+    func setSharing(_ sharing: Sharing?) {
+        guard var day = today else {
+            nextSharing = wantsStart ? sharing : nil
+            return
+        }
+        guard day.sharing != sharing else { return }
+        day.sharing = sharing
+        today = day
+        do { try store.save(day) } catch { failSaving(error); return }
+        if let sharing { queueSharing.enable(sharing, recording: day.passKey) }
         else { queueSharing.clear() }
+    }
+
+    /// The group was disconnected. Automatic days must not share with it either.
+    func forgetSharing() {
+        setSharing(nil)
+        defaults.removeObject(forKey: sharingPreference)
+    }
+
+    private(set) var autoSharing: Sharing? {
+        get {
+            defaults.data(forKey: sharingPreference).flatMap { try? JSONDecoder().decode(Sharing.self, from: $0) }
+        }
+        set { defaults.set(newValue.flatMap { try? JSONEncoder().encode($0) }, forKey: sharingPreference) }
     }
 
     private var wantsStart = false
@@ -53,6 +77,9 @@ final class Recorder: NSObject, ObservableObject, CLLocationManagerDelegate {
     private let defaults = UserDefaults.standard
     private let autoPreference = "KTTimes.autoStart"
     private let endedPreference = "KTTimes.endedDay"
+    private let sharingPreference = "KTTimes.autoSharing"
+    private var closesAt: Date?
+    private var closingTimer: Timer?
     private var elevationAnchor: Double?
     private var filteredElevation: Double?
     private var minFixDate = Date.distantPast
@@ -72,6 +99,7 @@ final class Recorder: NSObject, ObservableObject, CLLocationManagerDelegate {
 
     override init() {
         super.init()
+        var recoveredSince: Date?
         manager.delegate = self
         manager.activityType = .fitness
         UIDevice.current.isBatteryMonitoringEnabled = true
@@ -95,6 +123,7 @@ final class Recorder: NSObject, ObservableObject, CLLocationManagerDelegate {
                 open.lastFix = points.last?.date
                 // iOS can end the app in a pocket. That was not a pause, so carry on
                 // as soon as the app is open again instead of waiting for Resume.
+                recoveredSince = open.activeSince
                 if open.activeSince != nil, let last = open.lastFix, -last.timeIntervalSinceNow < 90 * 60 {
                     wantsStart = true
                 }
@@ -105,6 +134,11 @@ final class Recorder: NSObject, ObservableObject, CLLocationManagerDelegate {
                 note = "Recovered a paused recording. Resume or finish your day."
             }
         } catch { self.alertMessage = "The local archive could not be opened. " + error.localizedDescription }
+        // iOS closed the app during a recording that has since reached closing time.
+        if let day = today, let since = recoveredSince,
+           let closing = Arrival.closing(for: since), Date() >= closing {
+            finish(at: day.lastFix ?? day.start)
+        }
         watchZones()
     }
 
@@ -123,6 +157,7 @@ final class Recorder: NSObject, ObservableObject, CLLocationManagerDelegate {
 
     func start() {
         guard !running else { sink?.stateChanged(); return }
+        nextSharing = nil
         wantsStart = true
         if manager.authorizationStatus == .notDetermined {
             manager.requestWhenInUseAuthorization()
@@ -133,8 +168,11 @@ final class Recorder: NSObject, ObservableObject, CLLocationManagerDelegate {
 
     // MARK: Automatic start
 
-    func setAutoStart(_ enabled: Bool) {
+    func setAutoStart(_ enabled: Bool, sharing: Sharing?) {
+        let changed = enabled != autoStart
+        autoSharing = enabled ? sharing : nil
         defaults.set(enabled, forKey: autoPreference)
+        guard changed else { sink?.stateChanged(); return }
         watchZones()
         if enabled {
             // iOS asks for While Using first, then offers Always.
@@ -191,7 +229,6 @@ final class Recorder: NSObject, ObservableObject, CLLocationManagerDelegate {
             // A paused day from today is the skier's choice. One left over from
             // an earlier day would block this one, so save it.
             guard Arrival.dayKey(day.start) != Arrival.dayKey(now) else { return }
-            today?.handed = false
             finish(at: day.lastFix ?? day.start)
             guard today == nil else { return }
         }
@@ -238,14 +275,13 @@ final class Recorder: NSObject, ObservableObject, CLLocationManagerDelegate {
 
     /// Leave out the drive away from an automatic day, and report when it is over.
     private func keep(_ fixes: [CLLocation]) -> (fixes: [CLLocation], ended: Bool) {
-        guard let area = area() else { return (fixes, false) }
+        let closing = closesAt ?? .distantFuture
+        let onTime = fixes.filter { $0.timestamp < closing }, ended = onTime.count < fixes.count
+        guard today?.auto == true, let area = area() else { return (onTime, ended) }
         var kept: [CLLocation] = []
-        for fix in fixes {
-            guard (0.0...100.0).contains(fix.horizontalAccuracy) else {
-                // Indoors the position is too vague to judge, but the clock still counts.
-                if Arrival.closed(fix.timestamp) { return (kept, true) }
-                continue
-            }
+        for fix in onTime {
+            // Indoors the position is too vague to judge.
+            guard (0.0...100.0).contains(fix.horizontalAccuracy) else { continue }
             let distance = area.toMountain(lat: fix.coordinate.latitude, lng: fix.coordinate.longitude)
             switch autoDay.step(distance: distance, at: fix.timestamp) {
             case .record: kept.append(fix)
@@ -257,12 +293,25 @@ final class Recorder: NSObject, ObservableObject, CLLocationManagerDelegate {
             case .end: return (kept, true)
             }
         }
-        return (kept, false)
+        return (kept, ended)
+    }
+
+    /// Fixes normally arrive every second and end the day on time. The timer covers
+    /// a phone without a signal at closing time.
+    private func scheduleClosing(from date: Date) {
+        closesAt = Arrival.closing(for: date)
+        closingTimer?.invalidate()
+        closingTimer = closesAt.map { closing in
+            Timer.scheduledTimer(withTimeInterval: closing.timeIntervalSince(date), repeats: false) { [weak self] _ in
+                guard let self, self.running else { return }
+                self.finishAutomatically()
+            }
+        }
     }
 
     private func finishAutomatically() {
         guard let day = today else { return }
-        guard !AutoDay.worthKeeping(rides: day.liftNames.count, descent: day.descent) else {
+        guard day.auto != true || !AutoDay.worthKeeping(rides: day.liftNames.count, descent: day.descent) else {
             finish(at: day.lastFix ?? Date())
             return
         }
@@ -318,7 +367,12 @@ final class Recorder: NSObject, ObservableObject, CLLocationManagerDelegate {
         let resuming = today != nil
         var day = today ?? SkiDay(id: UUID(), start: date)
         if resuming { day.segment += 1 }
-        else if automatic { day.auto = true; day.handed = false }
+        else {
+            if automatic { day.auto = true }
+            day.sharing = automatic ? autoSharing : nextSharing
+            day.passKey = UUID().uuidString.replacingOccurrences(of: "-", with: "").lowercased()
+        }
+        nextSharing = nil
         day.activeSince = date
         do { try store.prepare(); try store.save(day) }
         catch { failSaving(error); return }
@@ -334,6 +388,9 @@ final class Recorder: NSObject, ObservableObject, CLLocationManagerDelegate {
         startedWithoutFixAt = date
         autoDay = AutoDay()
         heldFixes.removeAll()
+        scheduleClosing(from: date)
+        if let sharing = day.sharing { queueSharing.enable(sharing, recording: day.passKey) }
+        else { queueSharing.clear() }
         manager.allowsBackgroundLocationUpdates = true
         manager.startUpdatingLocation()
         sink?.stateChanged()
@@ -351,6 +408,10 @@ final class Recorder: NSObject, ObservableObject, CLLocationManagerDelegate {
         startsAutomatically = false
         lookingSince = nil
         heldFixes.removeAll()
+        nextSharing = nil
+        closesAt = nil
+        closingTimer?.invalidate()
+        closingTimer = nil
         manager.stopUpdatingLocation()
         manager.allowsBackgroundLocationUpdates = false
     }
@@ -377,11 +438,12 @@ final class Recorder: NSObject, ObservableObject, CLLocationManagerDelegate {
     }
 
     private func finish(at date: Date) {
-        queueSharing.clear()
+        queueSharing.finish(background: UIApplication.shared.applicationState == .background)
         closeSensor()
         if var day = today {
             day.suspend(at: date)
             day.end = date
+            day.handed = false
             do {
                 if day.count > 0 {
                     try store.save(day)
@@ -499,8 +561,7 @@ final class Recorder: NSObject, ObservableObject, CLLocationManagerDelegate {
         if lookingSince != nil { look(at: locations); return }
         guard running, var day = today else { return }
         var changed = false
-        var fixes = locations.filter { $0.timestamp >= minFixDate }, ended = false
-        if day.auto == true { (fixes, ended) = keep(fixes) }
+        let (fixes, ended) = keep(locations.filter { $0.timestamp >= minFixDate })
         for fix in fixes {
             if fix.timestamp.timeIntervalSince(day.start) > 14 * 3600 {
                 finish(at: Date())
@@ -534,7 +595,8 @@ final class Recorder: NSObject, ObservableObject, CLLocationManagerDelegate {
                     elevationAnchor = avg
                 } else { elevationAnchor = max(avg, anchor) }
             }
-            queueSharing.receive(point, background: UIApplication.shared.applicationState == .background)
+            queueSharing.receive(point, background: UIApplication.shared.applicationState == .background,
+                                 history: points)
             if let name = detector.receive(point) { day.liftNames.append(name) }
             points.append(point)
             day.count = points.count

@@ -12,7 +12,9 @@
 
 **Can it start on its own?** Yes. Choose **My day → Start automatically → Turn on**, then allow **Always** and **Precise Location**. Recording starts when you reach a lift at Palisades or Alpine and your day is saved after you leave. If you wake up in the village, it may start partway up your first lift instead. With **While Using the App**, it starts only when you open KT Times at the lifts. It works from November through May between 7 AM and 4 PM. If you end a day yourself, it waits until tomorrow. The day appears in **My day** the next time you open the app.
 
-Once recording starts, you can lock your phone. Use **Pause** for a break. At the end of the day choose **End day → End and save**. If the app recovers a paused recording, resume it before skiing again.
+**When does it stop?** Every recording is saved and stops at 4:30 PM Tahoe time. If you start or resume one after that, it keeps going until you end it.
+
+Once recording starts, you can lock your phone. If you chose to share, your waits and pass counts reach the board while the phone is locked or the app is closed. Use **Pause** for a break. At the end of the day choose **End day → End and save**. If the app recovers a paused recording, resume it before skiing again.
 
 Choose **My day → Try sample** to replay seven rides and descents. The preview stays out of saved days, lift reports and traffic. Tap **My day** to exit.
 
