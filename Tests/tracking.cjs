@@ -223,7 +223,41 @@ test('lunch away from the loader is not part of the line',()=>{
   for(let y=-110;y<-38;y+=2.4,t+=2){const [lng,lat]=pos(0,y);e.add({lng,lat,alt:2200,accuracy:5,speed:1.2,t:start+t*1000})}
   for(const fix of p.slice(16))e.add({...fix,t:fix.t-p[16].t+start+t*1000});
   const [w]=e.summary().waits;
-  assert.ok(w.accepted && w.seconds>=120 && w.seconds<240,String(w.seconds));
+  // The walk over from lunch is not waiting either, only the two minutes in line.
+  assert.ok(w.accepted && w.seconds>=115 && w.seconds<=125,String(w.seconds));
+});
+// Walk up at a steady pace, wait in a line that starts `corral` metres out and
+// moves in bursts, then ride.
+function arrival({from,speed,line,corral=30,noise=0,burst=5}){
+  const pts=[];let t=0,seed=9,ex=0,ey=0;
+  const rnd=()=>(seed=seed*48271%2147483647)/2147483647-.5;
+  const add=(y,z,v)=>{ex=ex*.9+rnd()*noise;ey=ey*.9+rnd()*noise;const [lng,lat]=pos(ex,y+ey);pts.push({lng,lat,alt:z,accuracy:6,speed:v,t:start+t++*1000})};
+  for(let y=-from;y<-corral;y+=speed)add(y,2200,speed);
+  let y=-corral;const step=corral/Math.ceil(line/20)/burst;
+  for(let i=0;i<line;i++){const moving=i%20<burst;if(moving)y=Math.min(0,y+step);add(y,2200,moving?step:0)}
+  for(y=0;y<=600;y+=4)add(y,2200+y/3,4);
+  return pts;
+}
+test('walking up slowly is not waiting, however far away it began',()=>{
+  for(const from of [80,130,250])for(const speed of [1,1.4,2,3.5])for(const noise of [0,2]){
+    const label=JSON.stringify({from,speed,noise}),pts=arrival({from,speed,line:420,noise});
+    // Arriving on skis first must not hide the walk that follows.
+    const glide=[];for(let y=-from-300,i=0;y<-from;y+=8,i++){const [lng,lat]=pos(0,y);glide.push({lng,lat,alt:2200,accuracy:6,speed:8,t:start-40000+i*1000})}
+    for(const track of [pts,[...glide,...pts]]){
+      const e=new SkiEngine(f);for(const p of track)e.add(p);
+      const [w]=e.summary().waits;
+      assert.ok(w.accepted&&!w.partial&&!w.personal,label);
+      assert.ok(Math.abs(w.seconds-420)<=15,label+' '+w.seconds);
+      assert.deepEqual(e.summary(),new SkiEngine(f,e.points).summary(),label);
+    }
+  }
+});
+test('walking straight onto a lift is a walk-on, and a long line keeps its full time',()=>{
+  const walkOn=new SkiEngine(f,arrival({from:250,speed:1.4,line:0,corral:1})).summary().waits;
+  assert.ok(walkOn.length===1&&walkOn[0].accepted&&walkOn[0].seconds<=10,JSON.stringify(walkOn));
+  // Moving up ten metres at a time from 120 m away is still a line.
+  const long=new SkiEngine(f,arrival({from:250,speed:3.5,line:240,corral:120,burst:8})).summary().waits;
+  assert.ok(Math.abs(long[0].seconds-240)<=15,JSON.stringify(long));
 });
 test('waiting for Big Blue to open is timed as its line',()=>{
   const [x,y,z]=mountain.lifts.find(l=>l.id==='l-big-blue-express').path[0],e=new SkiEngine(mountain);

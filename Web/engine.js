@@ -11,6 +11,7 @@
   // long, motionless stop this far from one is a break. Farther out, where a moving line
   // always creeps forward, standing completely still is a break much sooner.
   const AT_LOADER_LATER = 40, OPENING_HOUR = 10, STILL_STOP = 150000;
+  const WALK_IN = 40, WALK_PACE = .7;
   // Runs are mapped as one line, but faces and bowls are skied well to the
   // side of it. NEAR metres is a plain match. Up to WIDE metres is one only
   // when nothing is nearer and the skier follows that line for a while.
@@ -638,6 +639,32 @@
       }
       return { from, stood };
     }
+    // Walking up slowly is not waiting. Lines creep and stop, so moving on
+    // steadily for WALK_IN metres from beyond the loader area is still the
+    // approach. Returns where the last such walk ended, or j without one.
+    _walkEnd(j, k, route) {
+      const hist = this._meta;
+      const later = (n, m = n) => { while (m < k && hist[m].t - hist[n].t < 20000) m++; return m; };
+      const pace = (a, b) => b > a ? 1000 * dist(hist[a], hist[b]) / (hist[b].t - hist[a].t) : 0;
+      let from = j, start = -1, ahead = j;
+      for (let n = j; n < k; n++) {
+        ahead = later(n, ahead);
+        const now = pace(n, ahead);
+        // GPS noise makes a steady walk look slower for a moment.
+        if (ahead < k && now >= (start < 0 ? WALK_PACE : .7 * WALK_PACE)) { if (start < 0) start = n; continue; }
+        if (start < 0) continue;
+        // The last window is part walk and part line. Split it by their paces.
+        const walk = Math.max(WALK_PACE, pace(start, n)), line = Math.min(now, pace(ahead, later(ahead)));
+        const until = hist[n].t + (hist[ahead].t - hist[n].t) * Math.min(1, (now - line) / (walk - line || 1));
+        let stop = n;
+        while (stop < ahead && hist[stop + 1].t <= until) stop++;
+        if (ahead === k && now >= WALK_PACE) stop = k;
+        const began = dist(hist[start], route.base);
+        if (began > AT_LOADER && began - dist(hist[stop], route.base) >= WALK_IN) from = stop;
+        start = -1;
+      }
+      return from;
+    }
     _stoodStill(a, b, route) {
       const hist = this._meta, last = this._back(b, 20);
       const away = (from, to) => {
@@ -676,6 +703,8 @@
       // A quick glide at the very start is the approach, not an in-line
       // surge. Only bridge short bursts with slower fixes on both sides.
       if (lastFast !== null) j = lastFast;
+      const walked = this._walkEnd(j, k, route);
+      if (walked > j) { j = walked; clipped = false; }
       const opening = this._lineStart(j, k, route);
       if (opening.from > j) { j = opening.from; clipped = false; }
       const seconds = Math.max(0, Math.round((end - hist[j].t) / 1000));
