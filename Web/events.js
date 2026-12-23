@@ -78,7 +78,6 @@ async function act(action){
   case 'record':stopHour();stopPlay();return launch();
   case 'start':return startGPS();
   case 'pause':return pauseGPS();
-  case 'end':return popup('end','End this day?',`<p>Stop location tracking and save this recording privately on this device.</p>${btn('finish','End and save','check','dark wide')}${btn('dismiss','Keep recording','','secondary wide')}`);
   case 'finish':return finishGPS();
   case 'tryDay':return tryDay();
   case 'sampleDay':hideModal();if(isTracking())return toast('Finish your active day first.');if(!state.track?.preview){stopPlay();state.track=null;state.cursor=null;state.focus=null;sessionKey=null;go('day');tryDay()}return;

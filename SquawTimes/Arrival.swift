@@ -123,10 +123,16 @@ enum Arrival {
         return "\(p.year!)-\(p.month!)-\(p.day!)"
     }
 
-    /// 6 AM to 4 PM Tahoe time, November through May. Lines form well before opening.
+    /// When to look for the skier: 6 AM to 4 PM Tahoe time, November through May. Lines
+    /// form early, and someone standing still at 9 AM gives iOS nothing to notice.
     static func canStart(_ date: Date) -> Bool {
         let p = calendar.dateComponents([.month, .hour], from: date)
         return !(6...10).contains(p.month!) && (6..<16).contains(p.hour!)
+    }
+
+    /// Nothing is recorded before 9 AM Tahoe time, however early the skier starts.
+    static func opening(on date: Date) -> Date {
+        calendar.date(bySettingHour: 9, minute: 0, second: 0, of: date) ?? date
     }
 
     /// Every recording ends at 4:30 PM Tahoe time. One started or resumed by hand

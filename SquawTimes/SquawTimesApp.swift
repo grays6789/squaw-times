@@ -84,7 +84,6 @@ private struct RecorderPanel: View {
     let standalone: Bool
     @Environment(\.dismiss) private var dismiss
     @State private var deleteCandidate: SkiDay?
-    @State private var confirmingEnd = false
 
     private var primary: String {
         if recorder.running { return "Pause" }
@@ -136,10 +135,6 @@ private struct RecorderPanel: View {
                 }
             }
         }
-        .confirmationDialog("Finish this recording?", isPresented: $confirmingEnd, titleVisibility: .visible) {
-            Button("Finish day") { recorder.stop() }
-            Button("Cancel", role: .cancel) {}
-        } message: { Text("Days with GPS points will stay in your archive.") }
         .confirmationDialog("Delete this native recording permanently?", isPresented: Binding(
             get: { deleteCandidate != nil },
             set: { if !$0 { deleteCandidate = nil } }
@@ -192,8 +187,8 @@ private struct RecorderPanel: View {
                 .buttonStyle(.borderedProminent)
                 .tint(.black)
                 if recorder.today != nil {
-                    Button { confirmingEnd = true } label: {
-                        Text("Finish").frame(minHeight: 32)
+                    Button { recorder.stop() } label: {
+                        Text("End tracking").frame(minHeight: 32)
                     }
                     .buttonStyle(.bordered).tint(Color.primary)
                 }

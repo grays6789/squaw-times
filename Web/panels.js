@@ -37,7 +37,7 @@ function header(){
  for(const nav of ['#mobile','#desktop'])$(nav).innerHTML=[['lifts','chair','Lifts'],['map','map','Map'],['traffic','chart-column','Traffic'],['day','route','My day']].filter(([id])=>!webEdition||id==='lifts'||id==='map').map(([id,i,l])=>navButton(id,i,l,id===state.tab)).join('');
  $('#source').hidden=webEdition;
  $('#source').innerHTML=`${ico('calendar-days',16)} ${state.day===today()?'Today':labelDate(state.day).split(',')[0]} ${ico('chevron-down',13)}`;
- $('#record').innerHTML=webEdition?appStoreLink('rec appstore',small()?'Get the app':'Get the iPhone app'):isTracking()?btn('tab:day',mode==='paused'?'Paused':'Recording','circle-dot','rec ongoing'):btn('record','Record','circle-dot','rec');
+ $('#record').innerHTML=webEdition?appStoreLink('rec appstore',small()?'Get the app':'Get the iPhone app'):isTracking()?btn('tab:day',mode==='paused'?'Paused':startsAt>Date.now()?'Starts at 9':'Recording','circle-dot','rec ongoing'):btn('record','Record','circle-dot','rec');
 }
 function trailInfo(r){
  let pts=r.path,d=0,ys=pts.map(p=>p[2]),max=Math.max(...ys),min=Math.min(...ys);

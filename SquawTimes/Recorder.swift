@@ -84,6 +84,8 @@ final class Recorder: NSObject, ObservableObject, CLLocationManagerDelegate {
     private let sharingPreference = "KTTimes.autoSharing"
     private var closesAt: Date?
     private var closingTimer: Timer?
+    private var opensAt = Date.distantPast
+    private var openingTimer: Timer?
     private var elevationAnchor: Double?
     private var filteredElevation: Double?
     private var minFixDate = Date.distantPast
@@ -128,7 +130,7 @@ final class Recorder: NSObject, ObservableObject, CLLocationManagerDelegate {
                 // iOS can end the app in a pocket. That was not a pause, so carry on
                 // as soon as the app is open again instead of waiting for Resume.
                 recoveredSince = open.activeSince
-                if open.activeSince != nil, let last = open.lastFix, -last.timeIntervalSinceNow < 90 * 60 {
+                if let since = open.activeSince, case let last = open.lastFix ?? since, -last.timeIntervalSinceNow < 90 * 60 {
                     wantsStart = true
                 }
                 open.suspend(at: open.lastFix ?? open.start)
@@ -151,7 +153,9 @@ final class Recorder: NSObject, ObservableObject, CLLocationManagerDelegate {
     private func chooseAccuracy() {
         let device = UIDevice.current
         let low = device.batteryState == .unplugged && device.batteryLevel >= 0 && device.batteryLevel < 0.3
-        let wanted = low ? kCLLocationAccuracyBest : kCLLocationAccuracyBestForNavigation
+        // Until 9 AM the fixes are thrown away. GPS only has to keep the app awake.
+        let wanted = Date() < opensAt ? kCLLocationAccuracyNearestTenMeters
+            : low ? kCLLocationAccuracyBest : kCLLocationAccuracyBestForNavigation
         if manager.desiredAccuracy != wanted { manager.desiredAccuracy = wanted }
     }
 
@@ -267,8 +271,10 @@ final class Recorder: NSObject, ObservableObject, CLLocationManagerDelegate {
             case .looking: continue
             case .elsewhere: stopLooking(); return
             case .start(let since):
-                let earlier = (arrivalFixes + usable[(i + 1)...]).filter { $0.timestamp >= since }
-                arrivedAt = since
+                // Keep the walk up to the line, so it doesn't look like a recording that began in it.
+                let from = max(since.addingTimeInterval(-120), arrivalFixes[0].timestamp)
+                let earlier = (arrivalFixes + usable[(i + 1)...]).filter { $0.timestamp >= from }
+                arrivedAt = from
                 wantsStart = true
                 startsAutomatically = true
                 beginWhenAllowed()
@@ -382,7 +388,8 @@ final class Recorder: NSObject, ObservableObject, CLLocationManagerDelegate {
             sink?.stateChanged()
             return
         }
-        let date = automatic ? arrived ?? Date() : Date()
+        // Before 9 AM the phone waits with GPS on, and the day begins by itself at 9.
+        let now = Date(), date = max(automatic ? arrived ?? now : now, Arrival.opening(on: now))
         let resuming = today != nil
         var day = today ?? SkiDay(id: UUID(), start: date)
         if resuming { day.segment += 1 }
@@ -402,7 +409,16 @@ final class Recorder: NSObject, ObservableObject, CLLocationManagerDelegate {
         sessionID = day.id
         today = day
         status = "recording"
-        note = "Looking for a GPS signal"
+        note = date > now ? "Recording starts at 9:00 AM" : "Looking for a GPS signal"
+        opensAt = date
+        chooseAccuracy()
+        openingTimer?.invalidate()
+        openingTimer = date <= now ? nil : Timer.scheduledTimer(withTimeInterval: date.timeIntervalSince(now), repeats: false) { [weak self] _ in
+            guard let self, self.running else { return }
+            self.note = "Looking for a GPS signal"
+            self.chooseAccuracy()
+            self.sink?.stateChanged()
+        }
         minFixDate = date
         startedWithoutFixAt = date
         autoDay = AutoDay()
@@ -432,6 +448,9 @@ final class Recorder: NSObject, ObservableObject, CLLocationManagerDelegate {
         closesAt = nil
         closingTimer?.invalidate()
         closingTimer = nil
+        openingTimer?.invalidate()
+        openingTimer = nil
+        opensAt = .distantPast
         manager.stopUpdatingLocation()
         manager.allowsBackgroundLocationUpdates = false
     }

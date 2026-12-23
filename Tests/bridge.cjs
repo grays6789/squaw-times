@@ -131,6 +131,13 @@ assert.equal(requests[0].action,'latest');
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(tracks.get('record-unseen').length, pts.length);
   assert.equal(run('state.track.runs.length'), 7);
+  // Before 9 AM the day exists but holds nothing until the first fix.
+  fire('state', {status: 'recording', session: 'early', start: Date.now() + 3600000, autoStart: auto});
+  assert.ok(run('startsAt>Date.now()'));
+  fire('gps', pts[0]);
+  assert.equal(run('startsAt'), 0);
+  fire('state', {status: 'idle', session: '', autoStart: auto});
+  await new Promise(resolve => setImmediate(resolve));
   // A village stop without skiing leaves nothing behind.
   fire('state', {status: 'recording', session: 'coffee', auto: true, autoStart: auto});
   for (const p of pts.slice(0, 5)) fire('gps', p);
