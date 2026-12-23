@@ -60,7 +60,7 @@ function passPayload(q){
 }
 // Counts are derived from the saved points. The stamp makes a day count again
 // after detection improves, or when only part of it had been saved before.
-const PASS_VERSION=2;
+const PASS_VERSION=3;
 const passStamp=d=>PASS_VERSION+(d.complete===false?'/'+d.runs+'/'+d.vert:'');
 function localCount(q,day={}){
  if(q?.preview||!q?.points?.length)return;

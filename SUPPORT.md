@@ -53,9 +53,9 @@ Open a saved day in **My day**. **Both** shows rides and descents in order. Dash
 
 Tap a run number or recorded line to focus on one descent. Small blue dots mark nearby lift bases and tops for orientation. They don’t indicate whether a lift is open. Use **Map layers → Mountain trails** to hide or show the gray background trails. Tap **Full day** for the overview or **My day** for the log.
 
-**Why does one run have several names?** A descent can cross several trails. The map labels the trail with the most matched distance. Open the descent for the full sequence. Passing a junction alone isn’t enough to count a trail.
+**Why does one run have several names?** A descent can cross several trails. The map labels the trail with the most matched distance. Open the descent for the full sequence. Passing a junction or sharing a stretch with a neighboring trail isn’t enough to count it.
 
-In **Traffic**, use **Find run** or tap a trail. Choose **Areas** to select a 150 m square. Use the chart or arrows to change hours and **All day** to reset. On a day you skied, Traffic opens on **My passes** and lists every run you skied. Tap it to switch to **Community**, which needs three different skiers per run. **Review my passes** counts repeated descents. Ski a trail twice and it counts twice.
+In **Traffic**, use **Find run** or tap a trail. Choose **Areas** to select a 150 m square. Use the chart or arrows to change hours and **All day** to reset. On a day you skied, Traffic opens on **My passes** and lists every run you skied. Tap it to switch to **Community**, which shows every shared pass, even from one skier. **Review my passes** counts repeated descents. Ski a trail twice and it counts twice.
 
 ## Sharing and alerts
 

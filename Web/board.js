@@ -65,8 +65,7 @@ function countsFromDevice(){
  }
  return {date:state.day,counts,lifts:{},unlocked:false}
 }
-// Community counts need three skiers per run, so a day you skied opens on your
-// own passes until you choose otherwise.
+// A day you skied opens on your own passes until you choose the community.
 const privateTraffic=()=>offline||(state.myPasses??!!personalPasses.all?.total);
 // The map looks up every visible spot per frame. Check each board just once.
 let checkedBoard,uniqueOnly=false;

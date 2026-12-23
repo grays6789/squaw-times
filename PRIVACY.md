@@ -1,6 +1,6 @@
 # KT Times privacy policy
 
-Effective December 21, 2026 · [Contact support](mailto:Grayson@tigertail.design) · [Support](SUPPORT.md)
+Effective December 22, 2026 · [Contact support](mailto:Grayson@tigertail.design) · [Support](SUPPORT.md)
 
 KT Times is an independent ski tracker for Palisades Tahoe and Alpine. **You can view available lift waits without giving the app your location or sharing a recording.** Recording and enabling notifications are separate choices. When you record, sharing anonymous lift waits and pass counts is on by default, and you can turn either off before you start or at any time.
 
@@ -24,7 +24,7 @@ Nothing is shared unless you record. **When you tap Start GPS, sharing GPS waits
 
 A lift and boarding time can identify a precise location. Trail and area summaries can reveal where and when you skied. Even in a group result, someone may be able to infer that you participated.
 
-Group results require at least three qualifying participant codes. A community server can use these reports to compare arrival and boarding patterns and predict the wait for a new arrival. **Anyone can read aggregate lift waits, predictions and queue warnings** on servers that enable public access. The public waits endpoint excludes pass histories, individual reports and uphill events. Other skiers can’t see your live position or full route through the board.
+Lift waits, predictions and queue warnings require at least three qualifying participant codes. **Pass counts don’t.** Traffic shows a run, area and hour to anyone using the app’s community board as soon as one person shares a pass there, so when few people have shared, others may be able to tell where and when you skied. Counts never include your name, account or recording. Turn off hourly pass counts to keep yours on your iPhone. Days recorded before this change show only counts from at least three people. A community server can use these reports to compare arrival and boarding patterns and predict the wait for a new arrival. **Anyone can read aggregate lift waits, predictions and queue warnings** on servers that enable public access. The public waits endpoint excludes pass histories, individual reports and uphill events. Other skiers can’t see your live position or full route through the board.
 
 The iPhone group service uses HTTPS and is designed for Cloudflare Workers and D1. Only connect to a server you trust. Its operator manages invitations and can access the summaries it receives. Your invitation is saved in the iPhone Keychain. The server uses a daily code derived from that invitation to prevent duplicate votes. A group organizer may know which invitation belongs to you.
 
