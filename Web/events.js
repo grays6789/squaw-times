@@ -67,7 +67,7 @@ async function act(action){
     stopHour();const hours=trafficHours(),i=hours.indexOf(state.hour);
     state.hour=hours[i<0?(+v>0?0:hours.length-1):(i+Number(v)+hours.length)%hours.length];return refreshInfo()
   }
-  case 'trafficHelp':return popup('help','How passes work',`<p>Ski a run twice and it counts twice. Each descent counts once per named run and once per 150 m area it touches. Whole mountain counts the descent once.</p><p>We use the hour you first entered each place in Tahoe time. Stops and repeated GPS points on that descent add no passes.</p><p>This page opens on your own passes on a day you skied. Tap <b>My passes</b> to see the community. A run also counts when you ski the side of it, up to 90 m from its mapped line.</p><p>Community totals need three different skiers per place and period. Hidden hours can make the daily total higher than the visible bars. Older reports labeled “unique skiers” have no lap data.</p>${btn('source','Change day','calendar-days','dark wide')}`);
+  case 'trafficHelp':return popup('help','How passes work',`<p>Ski a run twice and it counts twice. Each descent counts once per named run and once per 150 m area it touches. Whole mountain counts the descent once.</p><p>We use the hour you first entered each place in Tahoe time. Stops and repeated GPS points on that descent add no passes.</p><p>This page opens on your own passes on a day you skied. Tap <b>My passes</b> to see the community. A run also counts when you ski the side of it, up to 90 m from its mapped line. Where runs merge or sit side by side, the descent counts for the one you followed, and a neighbor needs a real stretch of its own.</p><p>Community totals include every pass skiers have shared, even from one person. Older days needed three different skiers. Older reports labeled “unique skiers” have no lap data.</p>${btn('source','Change day','calendar-days','dark wide')}`);
   case 'about':return about();
   case 'privacy':return privacy();
   case 'replayIntro':if(typeof showWelcome==='function'){hideModal();showWelcome()}return;
@@ -126,7 +126,7 @@ $('#ski').addEventListener('change',async e=>{
 });
 document.addEventListener('keydown',e=>{if(e.key==='/'&&!$('#pop').open){e.preventDefault();search()}if(e.key==='Enter'&&e.target.id==='query'&&$('#results').dataset.first)selectFeature($('#results').dataset.first);if(e.key==='Escape'&&!$('#pop').open&&state.tab!=='lifts')act('back')});
 let handle=$('.handle');handle.onpointerdown=e=>{dragY=e.clientY;handle.setPointerCapture(e.pointerId)};handle.onpointerup=e=>{const offset=e.clientY-dragY;if(Math.abs(offset)>18){handle.onclick=ev=>ev.stopPropagation();setTimeout(()=>handle.onclick=null,200);if(offset>0&&!state.expanded)return go('map');state.expanded=offset<0;render()}};
-restoreOperations();
+restoreOperations();restorePlan();
 render(true);atlas.start();initNative();initAlerts();initGroup();sync();scheduleOperations();
 setInterval(()=>{if(!document.hidden){rollDate();if(state.day===today())sync()}},30000);
 document.addEventListener('visibilitychange',()=>{

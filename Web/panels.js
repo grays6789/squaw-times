@@ -71,7 +71,7 @@ function trafficInfo(){
  const unit=old?(n===1?'unique skier':'unique skiers'):id==='all'?(n===1?'descent':'descents'):(n===1?'pass':'passes');
  const scope=mine?'My passes':'Community',canSwitch=!offline;
  const hour=h=>fmtHr(h%24);
- const hint=loadError&&!mine?esc(loadError):!n?(mine?'No recorded passes here for this period.':'No published count. Community totals need three different skiers.'):old?'This earlier report only counted unique skiers.':'Repeat laps count separately. Times are local to Tahoe.';
+ const hint=loadError&&!mine?esc(loadError):!n?(mine?'No recorded passes here for this period.':'No skier has shared a pass here for this period.'):old?'This earlier report only counted unique skiers.':'Repeat laps count separately. Times are local to Tahoe.';
  return `<div class="railhead trafficHead">
  <div class="spread"><h1>Traffic</h1>${btn('source',labelDate(state.day),'calendar-days','datePick')}</div>
  <div class="trafficModes"><div class="chips wide">${btn('runsMode','Runs','route',!state.cellMode?'pick':'')}${btn('areaMode','Areas','square-dashed',state.cellMode?'pick':'')}</div>

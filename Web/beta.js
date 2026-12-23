@@ -32,9 +32,9 @@ function betaCleanBoard(raw,date){
  function cleanTraffic(rows,limit){
  const counts={};
  for(const [key,rec] of Object.entries(rows||{})){
-  if(!(key==='all'||betaRunIDs.has(key)||betaCell(key))||!betaInteger(rec?.total,3,limit)||!betaObject(rec.hours))continue;
+  if(!(key==='all'||betaRunIDs.has(key)||betaCell(key))||!betaInteger(rec?.total,1,limit)||!betaObject(rec.hours))continue;
   const hours={};
-  for(let h=0;h<24;h++)if(betaInteger(rec.hours[h],3,rec.total))hours[h]=rec.hours[h];
+  for(let h=0;h<24;h++)if(betaInteger(rec.hours[h],1,rec.total))hours[h]=rec.hours[h];
   counts[key]={total:rec.total,hours};
  }
  return counts

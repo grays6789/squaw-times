@@ -52,9 +52,9 @@ function tourLift(){
 function showWelcome(){
  if(document.getElementById('welcome'))return;
  const slides=[
-   ['Real lift waits, timed by skiers.','Every wait in KT Times is measured by GPS from skiers who just rode that lift. Nobody types it in. A time only appears once at least three skiers agree in the last 15 minutes, so you see the line as it is right now.'],
+   ['Real lift waits, timed by skiers.','Live waits in KT Times are measured by GPS from skiers who just rode that lift. Nobody types them in, and forecasts are clearly marked. A time only appears once at least three skiers agree in the last 15 minutes, so you see the line as it is right now.'],
    ['Know before you go.','See which lifts are open at Palisades and Alpine, with live waits on the map and forecasts when nobody is reporting. Then replay every lap in My day.'],
-   ['Ski it. The line times itself.','Start GPS before your first chair. Your waits join the board automatically and anonymously, and help everyone find shorter lines. Your route stays on this iPhone.']
+   ['Ski it. The line times itself.','Start GPS before your first chair. Your waits join the board automatically with no name attached, and help everyone find shorter lines. Your route stays on this iPhone.']
  ];
  const dialog=document.createElement('dialog');
  dialog.id='welcome';

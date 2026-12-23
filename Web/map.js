@@ -92,7 +92,14 @@ const atlas=(()=>{
    if(!force&&occupied.some(r=>L<r[1]&&R>r[0]&&T<r[3]&&B>r[2]))return false;
    occupied.push([L,R,T,B]);return true
  }
- function tint(id){let n=atTime(id);if(!n)return '#8a9cad';if(privateTraffic())return colors[Math.min(5,n)];let mul=state.hour<0?1:.28;return colors[[60,125,220,360,550,Infinity].findIndex(a=>a*mul>n)]}
+ // With only a few skiers sharing, use the same small scale as your own passes.
+ let quietCounts,quiet=true;
+ function quietDay(){
+   const counts=trafficCounts();
+   if(quietCounts!==counts){quietCounts=counts;quiet=mountain.trails.every(t=>(counts[canonical(t.id)]?.total||0)<60)}
+   return quiet
+ }
+ function tint(id){let n=atTime(id);if(!n)return '#8a9cad';if(privateTraffic()||quietDay())return colors[Math.min(5,n)];let mul=state.hour<0?1:.28;return colors[[60,125,220,360,550,Infinity].findIndex(a=>a*mul>n)]}
  const sPts=f=>f.path.map(pt=>xy(...pt));
  const onlyOpen=()=>state.tab==='map'&&state.mapMode==='open';
  // Before opening, the Open lifts view also shows the lifts scheduled to run today.

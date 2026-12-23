@@ -12,7 +12,8 @@ const clock = new Intl.DateTimeFormat("en-US", {
   day: "2-digit", hour: "2-digit", hourCycle: "h23",
 });
 const flags = Array.from({length:24}, (_, hour) => hour);
-const minCount = 3;
+// Lift waits need three skiers. Pass counts are shown from the first one.
+const minCount = 3, minTraffic = 1;
 const maximumPayload = 256 * 1024;
 const minute = 60000;
 
@@ -55,20 +56,20 @@ async function readBody(request) {
 
 const hourly = flags.map(h => {
   const count="SUM((mask >> "+h+") & 1)";
-  return "CASE WHEN "+count+">="+minCount+" THEN "+count+" ELSE 0 END";
+  return "CASE WHEN "+count+">="+minTraffic+" THEN "+count+" ELSE 0 END";
 }).join(",");
 function countsSQL(when) {
   return "SELECT day,spot,COUNT(*) AS total,json_array("+hourly+") AS hours "+
-      "FROM ski_visits WHERE day "+when+" ? GROUP BY day,spot HAVING COUNT(*) >= "+minCount;
+      "FROM ski_visits WHERE day "+when+" ? GROUP BY day,spot HAVING COUNT(*) >= "+minTraffic;
 }
 
-// Only distinct people satisfy the privacy threshold. Count every lap they
+// The threshold counts distinct people, not laps. Count every lap they
 // submitted, separately for the day and for each Tahoe hour.
 function passesSQL(when) {
-  const sums=flags.map(h=>"CASE WHEN COUNT(DISTINCT CASE WHEN hour="+h+" THEN person END)>="+minCount+
+  const sums=flags.map(h=>"CASE WHEN COUNT(DISTINCT CASE WHEN hour="+h+" THEN person END)>="+minTraffic+
     " THEN SUM(CASE WHEN hour="+h+" THEN passes ELSE 0 END) ELSE 0 END").join(",");
   return "SELECT day,spot,SUM(passes) AS total,json_array("+sums+") AS hours "+
-    "FROM ski_passes WHERE day "+when+" ? GROUP BY day,spot HAVING COUNT(DISTINCT person)>="+minCount;
+    "FROM ski_passes WHERE day "+when+" ? GROUP BY day,spot HAVING COUNT(DISTINCT person)>="+minTraffic;
 }
 
 // Roll over on first access after Tahoe midnight. Reads of older dates never
@@ -118,8 +119,8 @@ async function readDay(db,request,now,today,_key,waitsOnly=false) {
     const data={};
     for (const row of rows.results) {
       const values=JSON.parse(row.hours),hours={};
-      for (const i of flags) if(values[i]>=minCount) hours[i]=values[i];
-      if(row.total>=minCount) data[row.spot]={total:row.total,hours};
+      for (const i of flags) if(values[i]>=minTraffic) hours[i]=values[i];
+      if(row.total>=minTraffic) data[row.spot]={total:row.total,hours};
     }
     return data;
   }

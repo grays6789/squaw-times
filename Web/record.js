@@ -60,7 +60,7 @@ function passPayload(q){
 }
 // Counts are derived from the saved points. The stamp makes a day count again
 // after detection improves, or when only part of it had been saved before.
-const PASS_VERSION=2;
+const PASS_VERSION=3;
 const passStamp=d=>PASS_VERSION+(d.complete===false?'/'+d.runs+'/'+d.vert:'');
 function localCount(q,day={}){
  if(q?.preview||!q?.points?.length)return;
@@ -289,7 +289,7 @@ function summaryPayload(q){
 function contributionPreview(){
  let {hits,waits}=summaryPayload(state.track);
  if(!hits.length&&!waits.length)return toast('No current-day data to share.');
- popup('share','Contribute to Today',`<p>Only share your own actual skiing. The original GPS file stays on this device. Each descent counts once per place. Resending a recording does not add extra laps.</p>${waits.length?check('shareW',`${waits.length} lift waits with boarding times`):''}${hits.length?check('shareH',`Pass counts by trail, area and hour`):''}<p>Aggregate waits may be visible publicly. Withdraw today’s reports in Privacy. After rollover only anonymous counts remain.</p>${btn('shareReport','Share selected data','share-2','dark wide')}<p id="feedback" role="status"></p>`)
+ popup('share','Contribute to Today',`<p>Only share your own actual skiing. The original GPS file stays on this device. Each descent counts once per place. Resending a recording does not add extra laps.</p>${waits.length?check('shareW',`${waits.length} lift waits with boarding times`):''}${hits.length?check('shareH',`Pass counts by trail, area and hour`):''}<p>Aggregate waits may be visible publicly. Pass counts show in the app even if you’re the only one who shared, so others may be able to tell it was you. Withdraw today’s reports in Privacy. After the day ends only totals remain.</p>${btn('shareReport','Share selected data','share-2','dark wide')}<p id="feedback" role="status"></p>`)
 }
 async function shareSummary(){
  let {hits,recording,waits}=summaryPayload(state.track);

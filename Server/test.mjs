@@ -103,11 +103,12 @@ await call('GET','a',null,'?date=2026-02-30',400)
  await call('POST',1,upload(121),'',422);
  await post(1,upload(2));await post(1,upload(2));await post(1,upload(1));
  await post(1,upload(1,10,'b'.repeat(32)));await post(2,upload(1));
- assert.deepEqual((await get()).passes,{});
+ for(const spot of [trail,cell,'all'])assert.deepEqual((await get()).passes[spot],{total:4,hours:{10:4}});
  await post(3,upload(1));await post(1,upload(2,11));
- for(const spot of [trail,cell,'all'])assert.deepEqual((await get()).passes[spot],{total:7,hours:{10:5}});
+ for(const spot of [trail,cell,'all'])assert.deepEqual((await get()).passes[spot],{total:7,hours:{10:5,11:2}});
  assert.equal((await get()).counts[trail].total,3);
- await call('DELETE',3);assert.deepEqual((await get()).passes,{});
+ await call('DELETE',3);assert.deepEqual((await get()).passes[trail],{total:6,hours:{10:4,11:2}});
+ await call('DELETE',2);assert.deepEqual((await get()).passes[trail],{total:5,hours:{10:3,11:2}},'one skier is enough');await post(2,upload(1));
  await post(3,upload(1));await post(2,upload(1,11));await post(3,upload(1,11));
  now+=24*3600000;
  assert.deepEqual((await get()).passes,{});
@@ -154,7 +155,11 @@ for (let p=1;p<=3;p++) {
   }
   assert.equal(result.unlocked,true)
   await post(p,obs)
-  if(p<3) assert.deepEqual(await get(p),{date:day,counts:{},passes:{},lifts:{},unlocked:true})
+  if(p<3) {
+    const partial=await get(p)
+    assert.equal(partial.counts[trail].total,p,'counts have no minimum')
+    assert.deepEqual(partial.lifts,{},'waits still need three skiers')
+  }
 }
 let board=await get(1)
 const publicURL="https://app.example/api/waits";
@@ -164,8 +169,8 @@ for (const method of ["POST","DELETE"]) assert.equal((await view(method)).status
 assert.equal((await view("GET","?date="+day)).status,400);
 assert.equal((await view("GET","",auth)).status,400);
 assert.deepEqual(await (await view()).json(),{date:day,unlocked:true,counts:{},passes:{},lifts:board.lifts});
-assert.deepEqual(board.counts.all,{total:3,hours:{11:3,12:3}})
-assert.deepEqual(board.counts[trail],{total:3,hours:{11:3,12:3}})
+assert.deepEqual(board.counts.all,{total:3,hours:{10:2,11:3,12:3}})
+assert.deepEqual(board.counts[trail],{total:3,hours:{10:2,11:3,12:3}})
 assert.deepEqual(board.counts[cell],{total:3,hours:{12:3}})
 assert.equal(board.lifts[lift].n,3)
 assert.equal(board.lifts[lift].minutes,10)
@@ -182,7 +187,11 @@ await post(3,{waits:[wait(8,'gps',{lane:'single',end:now})]})
 assert.equal((await get(3)).lifts[lift].minutes,8)
 assert.equal((await get(1)).lifts[lift].lanes,undefined)
 await call('DELETE',3)
-assert.deepEqual(await get(3),{date:day,counts:{},passes:{},lifts:{},unlocked:true})
+{
+ const left=await get(3)
+ assert.equal(left.counts.all.total,2)
+ assert.deepEqual(left.lifts,{})
+}
 await post(3,{hits:[hit(12),tile(12)],waits:[wait(12,'manual')]})
 assert.equal((await get(2)).lifts[lift],undefined)
 assert.equal((await get(3)).unlocked,true)
@@ -191,8 +200,8 @@ assert.deepEqual((await get(1)).lifts,{})
 now+=24*3600000
 assert.deepEqual(await get(1),{date:'2026-12-21',counts:{},passes:{},lifts:{},unlocked:true})
 const previous=await call('GET',1,null,'?date='+day)
-assert.deepEqual(previous.counts.all,{total:3,hours:{12:3}})
-assert.deepEqual(previous.counts[trail],{total:3,hours:{12:3}})
+assert.deepEqual(previous.counts.all,{total:3,hours:{10:2,11:2,12:3}})
+assert.deepEqual(previous.counts[trail],{total:3,hours:{10:2,11:2,12:3}})
 assert.deepEqual(previous.lifts,{})
 for (const table of ['ski_visits','ski_waits']) assert.equal(sql.prepare('select count(*) as n from '+table).get().n,0)
 assert.equal(sql.prepare('select count(*) as n from ski_totals').get().n,3)
