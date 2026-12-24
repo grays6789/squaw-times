@@ -536,7 +536,7 @@ test('skating from the Funitel to Wa She Shu is never a run or a pass',()=>{
   assert.deepEqual(rides,['l-kt-22',shu]);
   assert.equal(q.runs.length,2);
   assert.equal(passes.filter(h=>h.trailId==='t-mountain-run'&&h.lap===passes[0].lap).length,1);
-  assert.ok(passes.every(h=>h.trailId!=='t-sunnyside-palisades'));
+  assert.ok(passes.every(h=>h.trailId!=='t-sunnyside'));
  }
 });
 test('riding a gondola down and skating to the next lift is no run, and keeps the ride',()=>{
@@ -565,8 +565,20 @@ test('a descent is not credited to the runs beside it',()=>{
   return new Set(new SkiEngine(mountain,pts).summary().hits.filter(h=>h.trailId).map(h=>h.trailId));
  };
  const path=id=>mountain.trails.find(t=>t.id===id).path;
- for(const id of ['t-mountain-run','t-sunnyside-palisades'])for(const from of [0,10,20])for(const offset of [-25,0,25])
+ for(const [id,starts] of [['t-mountain-run',[0,10,20]],['t-sunnyside',[0,4,8]]])for(const from of starts)for(const offset of [-25,0,25])
   assert.deepEqual([...ski(path(id).slice(from),offset)],[id],id+' '+from+' '+offset);
+ // Locals start Sunnyside where it leaves Mountain Run for the last time, not
+ // near the top of Wa She Shu as OpenStreetMap does. Joining Mountain Run from
+ // up there is no Sunnyside pass, and turning off lower down is.
+ const upper=[[-120.26021,39.185209,2401.8],[-120.25991,39.185109,2390.6],[-120.259655,39.185128,2382.1],[-120.259474,39.185049,2375.7],[-120.258548,39.184794,2339.1],[-120.257851,39.184941,2318.1],[-120.256884,39.185674,2284.2],[-120.256697,39.185749,2278.3]],
+  mr=path('t-mountain-run'),sun=path('t-sunnyside');
+ assert.ok(!mountain.trails.some(t=>t.name==='Sunnyside'&&t.path[0][2]>2100));
+ const near=p=>mr.reduce((best,q,i)=>Math.hypot(q[0]-p[0],(q[1]-p[1])*1.29)<Math.hypot(mr[best][0]-p[0],(mr[best][1]-p[1])*1.29)?i:best,0);
+ for(const offset of [-25,0,25]){
+  assert.ok(!ski([...upper,...mr.slice(near(upper.at(-1))+1)],offset).has('t-sunnyside'),'from the top '+offset);
+  const both=ski([...mr.slice(0,near(sun[0])),...sun],offset);
+  assert.ok(both.has('t-sunnyside')&&both.has('t-mountain-run'),'turning off '+offset);
+ }
  let others=0,missed=0;
  for(const t of mountain.trails.filter(t=>t.lengthM>=150))for(const offset of [0,15]){
   const ids=ski(t.path,offset);
