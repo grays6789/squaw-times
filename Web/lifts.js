@@ -46,7 +46,7 @@ function liftList(){
   const reading=value?`<span class="reading" style="--wait-ink:${waitHue(value.minutes)}"><b class="bigwait">${esc(waitNumber(value))}<i>min</i></b><small>${sourceName(value)}</small></span>`:'';
   return `<div class="liftItem ${r?.status||'unknown'} ${value?'hasTime':''}">
     <button type="button" data-act="pick:${f.id}" class="liftRow" data-lift="${f.id}">
-      <span class="rowtext"><strong>${esc(name)}</strong>${value?tag:''}${signal?`<small class="rideSignal">${esc(signal)}</small>`:''}</span>
+      <span class="rowtext"><strong>${esc(name)}</strong>${value?tag:''}${r?.note?`<small class="liftNote">${esc(r.note)}</small>`:''}${signal?`<small class="rideSignal">${esc(signal)}</small>`:''}</span>
       ${reading||tag||`<span class="hours">${reportedHours(r)||hours||'—'}</span>`}
     </button>
     ${iconBtn('star:'+f.id,'star',(saved?'Unsave ':'Save ')+esc(name),saved?'starred':'saveLift')}
@@ -105,7 +105,7 @@ function liftInfo(r){
  const message=off&&!a?'Waits hidden for this status':a?`${a.own?'GPS':`${a.n} skiers`} · ${labelAgo(a.age)}`:offline&&!board.publicWaits?'No recent measurement':'Needs 3 recent reports';
  return `<div class="railhead">
   <div class="spread"><button class="back" data-act="${state.fromList?'back':'tab:lifts'}">${ico('chevron-left',18)}Lifts</button><div>${iconBtn('star:'+id,'star',fav?'Unsave lift':'Save lift',fav?'starred':'')}${!state.fromList?iconBtn('back','x','Close'):''}</div></div>
-  <h1>${esc(liftName(r))}</h1><div class="subline liftstate">${statusHtml(b)||'No live report'}${asOf(b)?' '+asOf(b):''} · ${r.side} · ${toFeet(r.verticalM)} ft rise</div>${reportedHours(b)?'<div class="subline">'+(b.plan?planWord(b):'Today')+' '+reportedHours(b)+' PT · '+esc(b.origin)+'</div>':TahoeHours.schedule(id,TahoeHours.windowAt())?'<div class="subline">Typical hours '+TahoeHours.schedule(id,TahoeHours.windowAt())+' PT</div>':''}
+  <h1>${esc(liftName(r))}</h1><div class="subline liftstate">${statusHtml(b)||'No live report'}${b?.note?' · '+esc(b.note):''}${asOf(b)?' '+asOf(b):''} · ${r.side} · ${toFeet(r.verticalM)} ft rise</div>${reportedHours(b)?'<div class="subline">'+(b.plan?planWord(b):'Today')+' '+reportedHours(b)+' PT · '+esc(b.origin)+'</div>':TahoeHours.schedule(id,TahoeHours.windowAt())?'<div class="subline">Typical hours '+TahoeHours.schedule(id,TahoeHours.windowAt())+' PT</div>':''}
  </div>
  <div class="pad liftDetail">
  ${main?.predicted?`<div class="signalBox"><strong>Joining now · ${esc(waitText(main))}</strong><p>KT Times prediction from recent lift activity. See how long recent riders waited below.</p></div>`:''}
