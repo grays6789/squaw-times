@@ -18,7 +18,7 @@ const bestReport=(rows,now=Date.now())=>{
 const canRide=r=>r?.status==='open'||r?.status==='partial';
 // Scheduled, delayed, or closed with a reported opening time still ahead today.
 const waitingToOpen=(r,clock=TahoeHours.windowAt())=>!!r&&!canRide(r)&&!pastSchedule(r,clock)&&(r.status==='scheduled'||r.status==='delayed'||r.status==='closed'&&r.opens!=null&&r.opens>clock.minute);
-const opensLabel=r=>r.status==='delayed'?'Delayed':r.opens!=null?'Opens '+TahoeHours.time(r.opens):'Scheduled';
+const opensLabel=r=>r.status==='delayed'?(r.weather?'Weather impact':'Delayed'):r.opens!=null?'Opens '+TahoeHours.time(r.opens):'Scheduled';
 const stampMs=s=>{let v=Number(s)||Date.parse(s);return v<1e11?v*1000:v};
 // The reported day window, in minutes after midnight Pacific.
 const minuteOfDay=v=>Number.isSafeInteger(v)&&v>=0&&v<1440;
@@ -26,6 +26,7 @@ function withHours(out,x){
  if(minuteOfDay(x?.opens)&&(x.closes==null||minuteOfDay(x.closes)&&x.closes>x.opens)){out.opens=x.opens;if(x.closes!=null)out.closes=x.closes}
  // The status came from posted hours, so it can't show that a lift just opened.
  if(x?.planned===true&&out.status==='scheduled')out.planned=true;
+ if(x?.weather===true&&out.status==='delayed')out.weather=true;
  return out
 }
 const validStamp=(time,now=Date.now(),ttl=15)=>Number.isFinite(time)&&time<=now+30000&&now-time<ttl*60000&&SkiEngine.clock(time).date===SkiEngine.clock(now).date;
@@ -60,14 +61,14 @@ function parsePlan(raw,now=Date.now()){
  const lifts={};
  for(const row of raw.lifts.slice(0,100)){
    const id=typeof row?.name==='string'?IceLifts.find(row.name,row.side):null;
-   if(!isLiftKey(id)||feat[id].side!==row.side||!['scheduled','closed'].includes(row.status))continue;
-   lifts[id]=withHours({status:row.status,time:posted,origin:resortOrigin,minutes:null,plan:day},row.status==='scheduled'?row:{})
+   if(!isLiftKey(id)||feat[id].side!==row.side||!['scheduled','delayed','hold','closed'].includes(row.status))continue;
+   lifts[id]=withHours({status:row.status,time:posted,origin:resortOrigin,minutes:null,plan:day},row.status==='closed'?{}:row)
  }
  return Object.values(lifts).some(r=>r.status==='scheduled')?{date:day,posted,lifts}:null
 }
 function savePlan(raw,now=Date.now()){
  const plan=parsePlan(raw,now);
- if(plan){nextPlan=plan;write(planKey,{date:plan.date,posted:plan.posted,lifts:Object.entries(plan.lifts).map(([id,r])=>({name:feat[id].name,side:feat[id].side,status:r.status,opens:r.opens,closes:r.closes}))})}
+ if(plan){nextPlan=plan;write(planKey,{date:plan.date,posted:plan.posted,lifts:Object.entries(plan.lifts).map(([id,r])=>({name:feat[id].name,side:feat[id].side,status:r.status,opens:r.opens,closes:r.closes,weather:r.weather}))})}
  else if(nextPlan?.date!==planDay(TahoeHours.windowAt(now)))nextPlan=null
 }
 function restorePlan(now=Date.now()){nextPlan=parsePlan(read(planKey,null),now)}

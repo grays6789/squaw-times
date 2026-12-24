@@ -4,6 +4,9 @@ import {fetchJSON,clockMinutes} from "./ice.mjs";
 export const resortFeed="https://mtnpowder.com/feed?resortId=61";
 const statuses=["open","partial","closed","hold","scheduled","delayed"];
 const weekday=new Intl.DateTimeFormat("en-US",{timeZone:"America/Los_Angeles",weekday:"long"});
+// The resort's "anticipated weather impact": planned, but the weather may delay it.
+const weatherNote=lift=>[lift?.StatusEnglish,lift?.Status].some(v=>typeof v==="string" && /weather impact/i.test(v.replace(/[^a-z]+/gi," ")));
+const planStatuses=["scheduled","delayed","hold","closed"];
 const sideOf=name=>["Palisades","Alpine"].find(side=>globalThis.IceLifts.find(name,side));
 
 export function resortState(value) {
@@ -29,6 +32,7 @@ function resortRow(lift,day,now) {
   const minute=globalThis.TahoeHours.windowAt(now).minute;
   const opens=clockMinutes(lift.Hours?.[day]?.Open), closes=clockMinutes(lift.Hours?.[day]?.Close);
   const row={name,side,status,observedAt:now};
+  if (status==="delayed" && weatherNote(lift)) row.weather=true;
   if (status==="open" || status==="partial") {
     if (opens==null || closes==null || closes<=opens) return null;
     if (minute<opens) Object.assign(row,{status:"scheduled",planned:true});
@@ -53,7 +57,8 @@ export function parseResort(raw,now) {
 }
 
 // After closing, the board shows the next day's plan: lifts the resort has
-// marked "scheduled" and lifts it has marked closed. A board last touched
+// marked "scheduled", lifts it expects the weather to delay or hold, and
+// lifts it has marked closed. A board last touched
 // before late afternoon can still describe today, so it is not a plan.
 export function parseResortPlan(raw,now) {
   const clock=globalThis.TahoeHours.windowAt(now), updated=Date.parse(raw?.LastUpdate);
@@ -64,10 +69,11 @@ export function parseResortPlan(raw,now) {
   for (const lift of raw.MountainAreas.flatMap(area=>Array.isArray(area?.Lifts)?area.Lifts:[]).slice(0,100)) {
     const name=typeof lift?.Name==="string" ? lift.Name.trim() : "", side=sideOf(name);
     const status=resortState(lift?.StatusEnglish) ?? resortState(lift?.Status);
-    if (!side || !["scheduled","closed"].includes(status)) continue;
+    if (!side || !planStatuses.includes(status)) continue;
     const row={name,side,status};
+    if (status==="delayed" && weatherNote(lift)) row.weather=true;
     const opens=clockMinutes(lift.Hours?.[day]?.Open), closes=clockMinutes(lift.Hours?.[day]?.Close);
-    if (status==="scheduled" && opens!=null && closes>opens) Object.assign(row,{opens,closes});
+    if (status!=="closed" && opens!=null && closes>opens) Object.assign(row,{opens,closes});
     lifts.set(name,row);
   }
   const rows=[...lifts.values()];
@@ -80,9 +86,10 @@ export function cleanPlan(plan,now) {
   const day=clock.evening?clock.next:clock.overnight?clock.date:null;
   if (!day || plan?.date!==day || !Number.isSafeInteger(plan.posted) || plan.posted>now+30000 || !Array.isArray(plan.lifts)) return null;
   const lifts=plan.lifts.filter(r=>typeof r?.name==="string" && ["Palisades","Alpine"].includes(r.side) &&
-    globalThis.IceLifts.find(r.name,r.side) && ["scheduled","closed"].includes(r.status)).slice(0,100).map(r=>{
+    globalThis.IceLifts.find(r.name,r.side) && planStatuses.includes(r.status)).slice(0,100).map(r=>{
     const row={name:r.name,side:r.side,status:r.status};
-    if (r.status==="scheduled" && Number.isSafeInteger(r.opens) && Number.isSafeInteger(r.closes) && r.opens>=0 && r.closes<1440 && r.closes>r.opens)
+    if (r.status==="delayed" && r.weather===true) row.weather=true;
+    if (r.status!=="closed" && Number.isSafeInteger(r.opens) && Number.isSafeInteger(r.closes) && r.opens>=0 && r.closes<1440 && r.closes>r.opens)
       Object.assign(row,{opens:r.opens,closes:r.closes});
     return row;
   });

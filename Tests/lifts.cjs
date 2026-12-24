@@ -822,3 +822,29 @@ test('After closing, Lifts shows the resort’s plan for the next day',()=>{
  assert.equal(morning('planMode()'),false);
  assert.equal(morning("reportFor('l-kt-22')"),null);
 });
+test('Tomorrow’s plan keeps lifts the resort expects weather to delay or hold',()=>{
+ const evening=Date.parse('2027-01-13T02:40:00Z');// Tue Jan 12, 6:40 PM PT
+ const plan={date:'2027-01-13',posted:Date.parse('2027-01-13T02:39:00Z'),lifts:[
+  {name:'KT-22 Express',side:'Palisades',status:'scheduled',opens:540,closes:960},
+  {name:'Headwall Express',side:'Palisades',status:'delayed',weather:true,opens:540,closes:960},
+  {name:'Aerial Tram',side:'Palisades',status:'hold',opens:540,closes:960}]};
+ const bag={},run=app(bag,evening);
+ run('globalThis.document={querySelector:()=>null}; globalThis.refreshInfo=()=>{}');
+ run('savePlan('+JSON.stringify(plan)+')');
+ assert.equal(run("reportFor('l-headwall-express').status"),'delayed');
+ assert.equal(run("reportFor('l-headwall-express').weather"),true);
+ assert.equal(run("reportFor('l-headwall-express').opens"),540);
+ assert.equal(run("reportFor('l-aerial-tram').status"),'hold');
+ assert.equal(run("opensLabel(reportFor('l-headwall-express'))"),'Weather impact');
+ const html=run('liftList()');
+ assert.match(html,/Weather impact/);
+ assert.match(html,/On hold/);
+ const again=app(bag,evening);again('restorePlan()');
+ assert.equal(again("reportFor('l-headwall-express').weather"),true);
+});
+test('Live resort rows keep the weather impact note',()=>{
+ const run=app();
+ receive(run,{resort:[{side:'Palisades',name:'Headwall Express',status:'delayed',weather:true,observedAt:winterNoon}]});
+ assert.equal(run("reportFor('l-headwall-express').weather"),true);
+ assert.match(run("statusHtml(reportFor('l-headwall-express'))"),/Weather impact/);
+});

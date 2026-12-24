@@ -153,6 +153,19 @@ try {
   assert.equal(evening1.plan.lifts.filter(l=>l.status==="scheduled").length,planned);
   now=Date.parse("2027-01-09T03:00:00-08:00");assert.equal((await read()).plan.date,"2027-01-09");
   now=Date.parse("2027-01-09T09:00:00-08:00");assert.equal((await read()).plan,null);
+  // A lift the resort expects weather to affect stays in the plan with its hours.
+  const stormy=JSON.parse(JSON.stringify(posting(t1623)));
+  const headwall=stormy.MountainAreas.flatMap(a=>a.Lifts).find(l=>l.Name==="Headwall Express");
+  Object.assign(headwall,{StatusEnglish:"anticipated_weather_impact",Status:"Anticipated Weather Impact"});
+  const tram=stormy.MountainAreas.flatMap(a=>a.Lifts).find(l=>l.Name==="Aerial Tram");
+  Object.assign(tram,{StatusEnglish:"wind_hold",Status:"Wind Hold"});
+  const stormPlan=parseResortPlan(stormy,Date.parse("2027-01-08T18:40:00-08:00"));
+  const hw=stormPlan.lifts.find(l=>l.name==="Headwall Express"),tr=stormPlan.lifts.find(l=>l.name==="Aerial Tram");
+  assert.deepEqual([hw.status,hw.weather,hw.opens,hw.closes],["delayed",true,540,960]);
+  assert.deepEqual([tr.status,tr.weather],["hold",undefined]);
+  const kept=cleanPlan(stormPlan,Date.parse("2027-01-08T21:00:00-08:00"));
+  assert.equal(kept.lifts.find(l=>l.name==="Headwall Express").weather,true);
+  assert.equal(kept.lifts.find(l=>l.name==="Aerial Tram").status,"hold");
   console.log("Next-day plan after closing passed.");
   console.log("Status cache, call limits, public fields, failures, expiry and opening times passed.");
 } finally {globalThis.fetch=savedFetch; Date.now=savedNow}
