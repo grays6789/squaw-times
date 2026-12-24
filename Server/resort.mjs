@@ -4,8 +4,6 @@ import {fetchJSON,clockMinutes} from "./ice.mjs";
 export const resortFeed="https://mtnpowder.com/feed?resortId=61";
 const statuses=["open","partial","closed","hold","scheduled","delayed","unknown"];
 const weekday=new Intl.DateTimeFormat("en-US",{timeZone:"America/Los_Angeles",weekday:"long"});
-// The resort's "anticipated weather impact": planned, but the weather may delay it.
-const weatherNote=lift=>[lift?.StatusEnglish,lift?.Status].some(v=>typeof v==="string" && /weather impact/i.test(v.replace(/[^a-z]+/gi," ")));
 const planStatuses=["scheduled","delayed","hold","unknown","closed"];
 // The resort's own words, for holds, delays and any status we don't know yet.
 // Letters, digits and spaces only, in sentence case, so it is safe to show.
@@ -18,7 +16,8 @@ export function statusLabel(lift) {
 // Every lift row says something. A status we can't read becomes "unknown"
 // with the resort's wording, never a missing report.
 function describe(lift,row) {
-  if (row.status==="delayed" && weatherNote(lift)) row.weather=true;
+  // "Anticipated weather impact" reaches the app as the label, word for word.
+  // Builds up to 1.2 (35) turn a weather flag into a shorter phrase, so none is sent.
   const label=statusLabel(lift);
   if (["hold","delayed","unknown"].includes(row.status) && label && !["Hold","On hold","Delayed"].includes(label)) row.label=label;
   return row;
@@ -105,7 +104,6 @@ export function cleanPlan(plan,now) {
   const lifts=plan.lifts.filter(r=>typeof r?.name==="string" && ["Palisades","Alpine"].includes(r.side) &&
     globalThis.IceLifts.find(r.name,r.side) && planStatuses.includes(r.status)).slice(0,100).map(r=>{
     const row={name:r.name,side:r.side,status:r.status};
-    if (r.status==="delayed" && r.weather===true) row.weather=true;
     if (["hold","delayed","unknown"].includes(r.status) && typeof r.label==="string" && /^[A-Za-z0-9 ]{1,32}$/.test(r.label)) row.label=r.label;
     if (r.status!=="closed" && Number.isSafeInteger(r.opens) && Number.isSafeInteger(r.closes) && r.opens>=0 && r.closes<1440 && r.closes>r.opens)
       Object.assign(row,{opens:r.opens,closes:r.closes});
