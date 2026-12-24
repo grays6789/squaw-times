@@ -2,8 +2,28 @@
 import {fetchJSON,clockMinutes} from "./ice.mjs";
 
 export const resortFeed="https://mtnpowder.com/feed?resortId=61";
-const statuses=["open","partial","closed","hold","scheduled","delayed"];
+const statuses=["open","partial","closed","hold","scheduled","delayed","unknown"];
 const weekday=new Intl.DateTimeFormat("en-US",{timeZone:"America/Los_Angeles",weekday:"long"});
+// The resort's "anticipated weather impact": planned, but the weather may delay it.
+const weatherNote=lift=>[lift?.StatusEnglish,lift?.Status].some(v=>typeof v==="string" && /weather impact/i.test(v.replace(/[^a-z]+/gi," ")));
+const planStatuses=["scheduled","delayed","hold","unknown","closed"];
+// The resort's own words, for holds, delays and any status we don't know yet.
+// Letters, digits and spaces only, in sentence case, so it is safe to show.
+export function statusLabel(lift) {
+  const raw=[lift?.Status,lift?.StatusEnglish].find(v=>typeof v==="string" && /[a-z]/i.test(v));
+  if (!raw) return null;
+  const text=raw.replace(/<[^>]*>/g," ").replace(/[_-]+/g," ").replace(/[^A-Za-z0-9 ]+/g,"").replace(/\s+/g," ").trim().slice(0,32).trim().toLowerCase();
+  return text ? text[0].toUpperCase()+text.slice(1) : null;
+}
+// Every lift row says something. A status we can't read becomes "unknown"
+// with the resort's wording, never a missing report.
+function describe(lift,row) {
+  if (row.status==="delayed" && weatherNote(lift)) row.weather=true;
+  const label=statusLabel(lift);
+  if (["hold","delayed","unknown"].includes(row.status) && label && !["Hold","On hold","Delayed"].includes(label)) row.label=label;
+  return row;
+}
+const readState=lift=>resortState(lift?.StatusEnglish) ?? resortState(lift?.Status) ?? (statusLabel(lift) ? "unknown" : null);
 const sideOf=name=>["Palisades","Alpine"].find(side=>globalThis.IceLifts.find(name,side));
 
 export function resortState(value) {
@@ -24,11 +44,11 @@ export function resortState(value) {
 // 9 to 4 even for lifts that have not opened this season.
 function resortRow(lift,day,now) {
   const name=typeof lift?.Name==="string" ? lift.Name.trim() : "", side=sideOf(name);
-  let status=resortState(lift?.StatusEnglish) ?? resortState(lift?.Status);
+  let status=readState(lift);
   if (!side || !status) return null;
   const minute=globalThis.TahoeHours.windowAt(now).minute;
   const opens=clockMinutes(lift.Hours?.[day]?.Open), closes=clockMinutes(lift.Hours?.[day]?.Close);
-  const row={name,side,status,observedAt:now};
+  const row=describe(lift,{name,side,status,observedAt:now});
   if (status==="open" || status==="partial") {
     if (opens==null || closes==null || closes<=opens) return null;
     if (minute<opens) Object.assign(row,{status:"scheduled",planned:true});
@@ -53,7 +73,8 @@ export function parseResort(raw,now) {
 }
 
 // After closing, the board shows the next day's plan: lifts the resort has
-// marked "scheduled" and lifts it has marked closed. A board last touched
+// marked "scheduled", lifts it expects the weather to delay or hold, and
+// lifts it has marked closed. A board last touched
 // before late afternoon can still describe today, so it is not a plan.
 export function parseResortPlan(raw,now) {
   const clock=globalThis.TahoeHours.windowAt(now), updated=Date.parse(raw?.LastUpdate);
@@ -63,15 +84,17 @@ export function parseResortPlan(raw,now) {
   const day=weekday.format(Date.parse(clock.next+"T12:00:00Z")), lifts=new Map();
   for (const lift of raw.MountainAreas.flatMap(area=>Array.isArray(area?.Lifts)?area.Lifts:[]).slice(0,100)) {
     const name=typeof lift?.Name==="string" ? lift.Name.trim() : "", side=sideOf(name);
-    const status=resortState(lift?.StatusEnglish) ?? resortState(lift?.Status);
-    if (!side || !["scheduled","closed"].includes(status)) continue;
-    const row={name,side,status};
+    const status=readState(lift);
+    if (!side || !status) continue;
+    // Still marked open after closing: the resort hasn't updated this lift yet.
+    const row=["open","partial"].includes(status) ? {name,side,status:"unknown",label:"Not posted yet"} : describe(lift,{name,side,status});
     const opens=clockMinutes(lift.Hours?.[day]?.Open), closes=clockMinutes(lift.Hours?.[day]?.Close);
-    if (status==="scheduled" && opens!=null && closes>opens) Object.assign(row,{opens,closes});
+    if (status!=="closed" && opens!=null && closes>opens) Object.assign(row,{opens,closes});
     lifts.set(name,row);
   }
   const rows=[...lifts.values()];
-  return rows.some(r=>r.status==="scheduled") ? {date:clock.next,posted:updated,lifts:rows} : null;
+  // A board with only closed lifts may not have been flipped for tomorrow yet.
+  return rows.some(r=>r.status!=="closed") ? {date:clock.next,posted:updated,lifts:rows} : null;
 }
 
 // A stored plan is served only for the day it describes.
@@ -80,13 +103,15 @@ export function cleanPlan(plan,now) {
   const day=clock.evening?clock.next:clock.overnight?clock.date:null;
   if (!day || plan?.date!==day || !Number.isSafeInteger(plan.posted) || plan.posted>now+30000 || !Array.isArray(plan.lifts)) return null;
   const lifts=plan.lifts.filter(r=>typeof r?.name==="string" && ["Palisades","Alpine"].includes(r.side) &&
-    globalThis.IceLifts.find(r.name,r.side) && ["scheduled","closed"].includes(r.status)).slice(0,100).map(r=>{
+    globalThis.IceLifts.find(r.name,r.side) && planStatuses.includes(r.status)).slice(0,100).map(r=>{
     const row={name:r.name,side:r.side,status:r.status};
-    if (r.status==="scheduled" && Number.isSafeInteger(r.opens) && Number.isSafeInteger(r.closes) && r.opens>=0 && r.closes<1440 && r.closes>r.opens)
+    if (r.status==="delayed" && r.weather===true) row.weather=true;
+    if (["hold","delayed","unknown"].includes(r.status) && typeof r.label==="string" && /^[A-Za-z0-9 ]{1,32}$/.test(r.label)) row.label=r.label;
+    if (r.status!=="closed" && Number.isSafeInteger(r.opens) && Number.isSafeInteger(r.closes) && r.opens>=0 && r.closes<1440 && r.closes>r.opens)
       Object.assign(row,{opens:r.opens,closes:r.closes});
     return row;
   });
-  return lifts.some(r=>r.status==="scheduled") ? {date:plan.date,posted:plan.posted,lifts} : null;
+  return lifts.some(r=>r.status!=="closed") ? {date:plan.date,posted:plan.posted,lifts} : null;
 }
 
 export const resortPlan=async now=>parseResortPlan(await fetchJSON(resortFeed),now);
