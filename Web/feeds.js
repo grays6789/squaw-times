@@ -30,6 +30,8 @@ function withHours(out,x){
  // The status came from posted hours, so it can't show that a lift just opened.
  if(x?.planned===true&&out.status==='scheduled')out.planned=true;
  if(x?.weather===true&&out.status==='delayed')out.weather=true;
+ // Extra resort wording on an open lift, such as "Windy conditions". It never changes the status.
+ if(canRide(out)&&typeof x?.note==='string'&&/^[A-Za-z0-9 ]{1,32}$/.test(x.note))out.note=x.note;
  if(['hold','delayed','unknown'].includes(out.status)&&typeof x?.label==='string'&&/^[A-Za-z0-9 ]{1,32}$/.test(x.label))out.label=x.label;
  return out
 }

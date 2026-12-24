@@ -877,3 +877,15 @@ test('The label the server sends reads in full, word for word',()=>{
  assert.match(run("statusHtml(reportFor('l-headwall-express'))"),/>Anticipated weather impact</);
  assert.equal(run("opensLabel(reportFor('l-headwall-express'))"),'Anticipated weather impact');
 });
+test('An open lift in windy conditions stays open, keeps its estimate and shows the note',()=>{
+ const run=app();
+ receive(run,{resort:[{side:'Palisades',name:'KT-22 Express',status:'open',note:'Windy conditions',observedAt:winterNoon}],snowlist:queues({lifts:[{id:10478713,model:15,windHold:false}]})});
+ assert.equal(run("canRide(reportFor('l-kt-22'))"),true);
+ assert.equal(run("reports('l-kt-22').minutes"),15);
+ const html=run('liftList()');
+ assert.match(html,/class="liftNote">Windy conditions</);
+ assert.match(html,/class="bigwait"/);
+ // A note on a lift that isn't open is dropped.
+ receive(run,{resort:[{side:'Palisades',name:'Siberia Express',status:'closed',note:'Windy conditions',observedAt:winterNoon}]});
+ assert.equal(run("reportFor('l-siberia-express').note"),undefined);
+});

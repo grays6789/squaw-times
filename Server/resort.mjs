@@ -20,6 +20,8 @@ function describe(lift,row) {
   // Builds up to 1.2 (35) turn a weather flag into a shorter phrase, so none is sent.
   const label=statusLabel(lift);
   if (["hold","delayed","unknown"].includes(row.status) && label && !["Hold","On hold","Delayed"].includes(label)) row.label=label;
+  // An open lift keeps its open status. Any extra wording travels separately.
+  if (row.status==="open" && label && label!=="Open") row.note=label;
   return row;
 }
 const readState=lift=>resortState(lift?.StatusEnglish) ?? resortState(lift?.Status) ?? (statusLabel(lift) ? "unknown" : null);
@@ -33,6 +35,9 @@ export function resortState(value) {
   if (/schedule|expected/.test(text)) return "scheduled";
   if (/^closed/.test(text)) return "closed";
   if (/^open.*mid station/.test(text)) return "partial";
+  // "Windy conditions" is the resort's word for a lift running in the wind.
+  // It loads skiers, so it is open, with the wording kept as a note.
+  if (/^(open )?windy( conditions)?$/.test(text)) return "open";
   return text==="open" ? "open" : null;
 }
 
@@ -52,6 +57,7 @@ function resortRow(lift,day,now) {
     if (opens==null || closes==null || closes<=opens) return null;
     if (minute<opens) Object.assign(row,{status:"scheduled",planned:true});
     else if (minute>=closes) row.status="closed";
+    if (row.status!=="open") delete row.note;
   }
   if (row.status!=="closed" && opens!=null && closes>opens) Object.assign(row,{opens,closes});
   return row;

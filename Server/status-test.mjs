@@ -183,6 +183,17 @@ try {
   const allStorm=JSON.parse(JSON.stringify(stormy));
   for (const l of allStorm.MountainAreas.flatMap(a=>a.Lifts)) Object.assign(l,{StatusEnglish:"anticipated_weather_impact",Status:"Anticipated Weather Impact"});
   assert.equal(parseResortPlan(allStorm,Date.parse("2027-01-08T18:40:00-08:00")).lifts.length,39);
+  // "Windy conditions" lifts are running: open, with the wording as a note.
+  for (const text of ["windy_conditions","Windy Conditions","open_windy_conditions"]) assert.equal(resortState(text),"open",text);
+  const windy=JSON.parse(JSON.stringify(snapshot));
+  const gc=windy.MountainAreas.flatMap(a=>a.Lifts).find(l=>l.Name==="Gold Coast Express");
+  Object.assign(gc,{StatusEnglish:"windy_conditions",Status:"Windy Conditions"});
+  const tenTen=Date.parse("2027-01-08T10:10:00-08:00");
+  const windyRows=parseResort({...windy,LastUpdate:new Date(tenTen-60000).toISOString()},tenTen);
+  const gcRow=windyRows.find(r=>r.name==="Gold Coast Express");
+  assert.deepEqual([gcRow.status,gcRow.note,gcRow.label],["open","Windy conditions",undefined]);
+  const early=parseResort({...windy,LastUpdate:new Date(tenTen-3*3600000).toISOString()},tenTen-3*3600000+60000).find(r=>r.name==="Gold Coast Express");
+  assert.deepEqual([early.status,early.note],["scheduled",undefined]);
   console.log("Next-day plan after closing passed.");
   console.log("Status cache, call limits, public fields, failures, expiry and opening times passed.");
 } finally {globalThis.fetch=savedFetch; Date.now=savedNow}
