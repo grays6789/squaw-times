@@ -131,7 +131,10 @@ try {
   assert.deepEqual([b2b.opens,b2b.closes],[525,960]);
   assert.ok(plan.lifts.filter(l=>l.status==="closed").every(l=>l.opens==null));
   // Served for Saturday from Friday evening through the early hours, then not at all.
-  assert.equal(cleanPlan(plan,Date.parse("2027-01-08T21:00:00-08:00")).lifts.length,planned+shut);
+  // The one lift still marked "open mid station" was not flipped, so it says so.
+  assert.equal(plan.lifts.length,39);
+  assert.deepEqual(plan.lifts.filter(l=>l.status==="unknown").map(l=>l.label),["Not posted yet"]);
+  assert.equal(cleanPlan(plan,Date.parse("2027-01-08T21:00:00-08:00")).lifts.length,39);
   assert.equal(cleanPlan(plan,Date.parse("2027-01-09T04:00:00-08:00")).date,"2027-01-09");
   assert.equal(cleanPlan(plan,Date.parse("2027-01-09T06:00:00-08:00")),null);
   assert.equal(cleanPlan(plan,Date.parse("2027-01-09T17:00:00-08:00")),null);
@@ -166,6 +169,20 @@ try {
   const kept=cleanPlan(stormPlan,Date.parse("2027-01-08T21:00:00-08:00"));
   assert.equal(kept.lifts.find(l=>l.name==="Headwall Express").weather,true);
   assert.equal(kept.lifts.find(l=>l.name==="Aerial Tram").status,"hold");
+  // Any status the resort invents still shows, in its own words, day or evening.
+  const odd=JSON.parse(JSON.stringify(stormy));
+  const kt=odd.MountainAreas.flatMap(a=>a.Lifts).find(l=>l.Name==="KT-22 Express");
+  Object.assign(kt,{StatusEnglish:"mechanical_review",Status:"Mechanical Review!<b>"});
+  const oddPlan=parseResortPlan(odd,Date.parse("2027-01-08T18:40:00-08:00"));
+  assert.deepEqual(["status","label"].map(k=>oddPlan.lifts.find(l=>l.name==="KT-22 Express")[k]),["unknown","Mechanical review"]);
+  const day=parseResort({...odd,LastUpdate:new Date(Date.parse("2027-01-08T11:00:00-08:00")).toISOString()},Date.parse("2027-01-08T11:05:00-08:00"));
+  assert.deepEqual(["status","label"].map(k=>day.find(l=>l.name==="KT-22 Express")[k]),["unknown","Mechanical review"]);
+  assert.equal(day.find(l=>l.name==="Aerial Tram").label,"Wind hold");
+  assert.equal(cleanResort(day,Date.parse("2027-01-08T11:06:00-08:00")).length,day.length);
+  // A board where every lift is weather-affected is still a plan.
+  const allStorm=JSON.parse(JSON.stringify(stormy));
+  for (const l of allStorm.MountainAreas.flatMap(a=>a.Lifts)) Object.assign(l,{StatusEnglish:"anticipated_weather_impact",Status:"Anticipated Weather Impact"});
+  assert.equal(parseResortPlan(allStorm,Date.parse("2027-01-08T18:40:00-08:00")).lifts.length,39);
   console.log("Next-day plan after closing passed.");
   console.log("Status cache, call limits, public fields, failures, expiry and opening times passed.");
 } finally {globalThis.fetch=savedFetch; Date.now=savedNow}

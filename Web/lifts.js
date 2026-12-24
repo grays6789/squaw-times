@@ -8,7 +8,7 @@ const sourceLinks=o=>o==='Icecoast'?iceLink():o===resortOrigin?resortLink():'';
 const sourceList=rows=>[...new Set(rows.map(r=>r?.origin))].sort().reverse().map(sourceLinks).filter(Boolean).join(' · ');
 const measuredName=x=>x?.own?'My wait':'Live Wait Time';
 const labelAgo=n=>n?`${n}m ago`:'Just now';
-const statusHtml=r=>r?`<span class="status ${r.status}">${esc(r.weather?'Weather impact':statusWords[r.status])}</span>`:'';
+const statusHtml=r=>r?`<span class="status ${r.status}">${esc(statusText(r))}</span>`:'';
 const estimateLabel='Palisades estimate';
 const sourceName=v=>v?.predicted?'Joining now':v?.forecast?estimateLabel:measuredName(v);
 const freshReport=rows=>rows.map(x=>x.r).filter(Boolean).sort((a,b)=>b.time-a.time)[0];

@@ -9,16 +9,19 @@ let resortFailed=false,operationsWake=null,calendarDay=today();
 const opsKey='ops-cache-v6';
 // The resort's own feed comes first. Icecoast covers lifts it leaves out and any outage.
 const resortOrigin='Palisades Tahoe';
-const feedStatuses={[resortOrigin]:['open','partial','closed','scheduled','hold','delayed'],Icecoast:['open','closed','scheduled','hold','delayed']};
+const feedStatuses={[resortOrigin]:['open','partial','closed','scheduled','hold','delayed','unknown'],Icecoast:['open','closed','scheduled','hold','delayed']};
 const knownReport=(r,now=Date.now())=>!!r&&Object.hasOwn(feedStatuses,r.origin)&&feedStatuses[r.origin].includes(r.status)&&sameDayStamp(r.time,now);
 const bestReport=(rows,now=Date.now())=>{
  const valid=rows.filter(r=>knownReport(r,now)).sort((a,b)=>b.time-a.time);
- return valid.find(r=>r.origin===resortOrigin&&validStamp(r.time,now))??valid[0]??null
+ // A resort status we can't read yields to a readable one from Icecoast.
+ return valid.find(r=>r.origin===resortOrigin&&validStamp(r.time,now)&&r.status!=='unknown')??valid.find(r=>r.status!=='unknown')??valid[0]??null
 };
 const canRide=r=>r?.status==='open'||r?.status==='partial';
 // Scheduled, delayed, or closed with a reported opening time still ahead today.
 const waitingToOpen=(r,clock=TahoeHours.windowAt())=>!!r&&!canRide(r)&&!pastSchedule(r,clock)&&(r.status==='scheduled'||r.status==='delayed'||r.status==='closed'&&r.opens!=null&&r.opens>clock.minute);
-const opensLabel=r=>r.status==='delayed'?(r.weather?'Weather impact':'Delayed'):r.opens!=null?'Opens '+TahoeHours.time(r.opens):'Scheduled';
+// What a lift's tag says: the resort's own wording for holds, delays and new statuses.
+const statusText=r=>r.weather?'Weather impact':r.label||statusWords[r.status]||'Unconfirmed';
+const opensLabel=r=>r.status==='delayed'?statusText(r):r.opens!=null?'Opens '+TahoeHours.time(r.opens):'Scheduled';
 const stampMs=s=>{let v=Number(s)||Date.parse(s);return v<1e11?v*1000:v};
 // The reported day window, in minutes after midnight Pacific.
 const minuteOfDay=v=>Number.isSafeInteger(v)&&v>=0&&v<1440;
@@ -27,6 +30,7 @@ function withHours(out,x){
  // The status came from posted hours, so it can't show that a lift just opened.
  if(x?.planned===true&&out.status==='scheduled')out.planned=true;
  if(x?.weather===true&&out.status==='delayed')out.weather=true;
+ if(['hold','delayed','unknown'].includes(out.status)&&typeof x?.label==='string'&&/^[A-Za-z0-9 ]{1,32}$/.test(x.label))out.label=x.label;
  return out
 }
 const validStamp=(time,now=Date.now(),ttl=15)=>Number.isFinite(time)&&time<=now+30000&&now-time<ttl*60000&&SkiEngine.clock(time).date===SkiEngine.clock(now).date;
@@ -61,14 +65,14 @@ function parsePlan(raw,now=Date.now()){
  const lifts={};
  for(const row of raw.lifts.slice(0,100)){
    const id=typeof row?.name==='string'?IceLifts.find(row.name,row.side):null;
-   if(!isLiftKey(id)||feat[id].side!==row.side||!['scheduled','delayed','hold','closed'].includes(row.status))continue;
+   if(!isLiftKey(id)||feat[id].side!==row.side||!['scheduled','delayed','hold','unknown','closed'].includes(row.status))continue;
    lifts[id]=withHours({status:row.status,time:posted,origin:resortOrigin,minutes:null,plan:day},row.status==='closed'?{}:row)
  }
- return Object.values(lifts).some(r=>r.status==='scheduled')?{date:day,posted,lifts}:null
+ return Object.values(lifts).some(r=>r.status!=='closed')?{date:day,posted,lifts}:null
 }
 function savePlan(raw,now=Date.now()){
  const plan=parsePlan(raw,now);
- if(plan){nextPlan=plan;write(planKey,{date:plan.date,posted:plan.posted,lifts:Object.entries(plan.lifts).map(([id,r])=>({name:feat[id].name,side:feat[id].side,status:r.status,opens:r.opens,closes:r.closes,weather:r.weather}))})}
+ if(plan){nextPlan=plan;write(planKey,{date:plan.date,posted:plan.posted,lifts:Object.entries(plan.lifts).map(([id,r])=>({name:feat[id].name,side:feat[id].side,status:r.status,opens:r.opens,closes:r.closes,weather:r.weather,label:r.label}))})}
  else if(nextPlan?.date!==planDay(TahoeHours.windowAt(now)))nextPlan=null
 }
 function restorePlan(now=Date.now()){nextPlan=parsePlan(read(planKey,null),now)}

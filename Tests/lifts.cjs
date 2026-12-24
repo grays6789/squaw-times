@@ -848,3 +848,26 @@ test('Live resort rows keep the weather impact note',()=>{
  assert.equal(run("reportFor('l-headwall-express').weather"),true);
  assert.match(run("statusHtml(reportFor('l-headwall-express'))"),/Weather impact/);
 });
+test('A resort status we have never seen shows in the resort’s words, not as No report',()=>{
+ const run=app();
+ receive(run,{resort:[
+  {side:'Palisades',name:'KT-22 Express',status:'unknown',label:'Mechanical review',observedAt:winterNoon},
+  {side:'Palisades',name:'Aerial Tram',status:'hold',label:'Wind hold',observedAt:winterNoon},
+  {side:'Palisades',name:'Headwall Express',status:'unknown',label:'<script>',observedAt:winterNoon}],
+  icecoast:[ice('Headwall','open','Palisades',winterNoon-60000)]});
+ assert.equal(run("reportFor('l-kt-22').status"),'unknown');
+ assert.match(run("statusHtml(reportFor('l-kt-22'))"),/Mechanical review/);
+ assert.match(run("statusHtml(reportFor('l-aerial-tram'))"),/Wind hold/);
+ // A readable Icecoast status wins over a resort status we can't read.
+ assert.equal(run("reportFor('l-headwall-express').status"),'open');
+ assert.equal(run("reportFor('l-headwall-express').label"),undefined);
+ assert.doesNotMatch(run('liftList()'),/<script>/);
+ // The same in tomorrow’s plan.
+ const evening=Date.parse('2027-01-13T02:40:00Z'),r2=app({},evening);
+ r2('globalThis.document={querySelector:()=>null}; globalThis.refreshInfo=()=>{}');
+ r2('savePlan('+JSON.stringify({date:'2027-01-13',posted:evening-60000,lifts:[
+  {name:'KT-22 Express',side:'Palisades',status:'unknown',label:'Not posted yet'},
+  {name:'Siberia Express',side:'Palisades',status:'delayed',weather:true,opens:540,closes:960}]})+')');
+ assert.match(r2("statusHtml(reportFor('l-kt-22'))"),/Not posted yet/);
+ assert.match(r2("statusHtml(reportFor('l-siberia-express'))"),/Weather impact/);
+});
