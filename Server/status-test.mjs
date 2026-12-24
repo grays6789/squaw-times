@@ -164,10 +164,10 @@ try {
   Object.assign(tram,{StatusEnglish:"wind_hold",Status:"Wind Hold"});
   const stormPlan=parseResortPlan(stormy,Date.parse("2027-01-08T18:40:00-08:00"));
   const hw=stormPlan.lifts.find(l=>l.name==="Headwall Express"),tr=stormPlan.lifts.find(l=>l.name==="Aerial Tram");
-  assert.deepEqual([hw.status,hw.weather,hw.opens,hw.closes],["delayed",true,540,960]);
-  assert.deepEqual([tr.status,tr.weather],["hold",undefined]);
+  assert.deepEqual([hw.status,hw.label,hw.weather,hw.opens,hw.closes],["delayed","Anticipated weather impact",undefined,540,960]);
+  assert.deepEqual([tr.status,tr.label],["hold","Wind hold"]);
   const kept=cleanPlan(stormPlan,Date.parse("2027-01-08T21:00:00-08:00"));
-  assert.equal(kept.lifts.find(l=>l.name==="Headwall Express").weather,true);
+  assert.equal(kept.lifts.find(l=>l.name==="Headwall Express").label,"Anticipated weather impact");
   assert.equal(kept.lifts.find(l=>l.name==="Aerial Tram").status,"hold");
   // Any status the resort invents still shows, in its own words, day or evening.
   const odd=JSON.parse(JSON.stringify(stormy));

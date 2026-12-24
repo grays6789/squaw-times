@@ -835,9 +835,9 @@ test('Tomorrow’s plan keeps lifts the resort expects weather to delay or hold'
  assert.equal(run("reportFor('l-headwall-express').weather"),true);
  assert.equal(run("reportFor('l-headwall-express').opens"),540);
  assert.equal(run("reportFor('l-aerial-tram').status"),'hold');
- assert.equal(run("opensLabel(reportFor('l-headwall-express'))"),'Weather impact');
+ assert.equal(run("opensLabel(reportFor('l-headwall-express'))"),'Anticipated weather impact');
  const html=run('liftList()');
- assert.match(html,/Weather impact/);
+ assert.match(html,/Anticipated weather impact/);
  assert.match(html,/On hold/);
  const again=app(bag,evening);again('restorePlan()');
  assert.equal(again("reportFor('l-headwall-express').weather"),true);
@@ -846,7 +846,7 @@ test('Live resort rows keep the weather impact note',()=>{
  const run=app();
  receive(run,{resort:[{side:'Palisades',name:'Headwall Express',status:'delayed',weather:true,observedAt:winterNoon}]});
  assert.equal(run("reportFor('l-headwall-express').weather"),true);
- assert.match(run("statusHtml(reportFor('l-headwall-express'))"),/Weather impact/);
+ assert.match(run("statusHtml(reportFor('l-headwall-express'))"),/Anticipated weather impact/);
 });
 test('A resort status we have never seen shows in the resort’s words, not as No report',()=>{
  const run=app();
@@ -869,5 +869,11 @@ test('A resort status we have never seen shows in the resort’s words, not as N
   {name:'KT-22 Express',side:'Palisades',status:'unknown',label:'Not posted yet'},
   {name:'Siberia Express',side:'Palisades',status:'delayed',weather:true,opens:540,closes:960}]})+')');
  assert.match(r2("statusHtml(reportFor('l-kt-22'))"),/Not posted yet/);
- assert.match(r2("statusHtml(reportFor('l-siberia-express'))"),/Weather impact/);
+ assert.match(r2("statusHtml(reportFor('l-siberia-express'))"),/Anticipated weather impact/);
+});
+test('The label the server sends reads in full, word for word',()=>{
+ const run=app();
+ receive(run,{resort:[{side:'Palisades',name:'Headwall Express',status:'delayed',label:'Anticipated weather impact',observedAt:winterNoon}]});
+ assert.match(run("statusHtml(reportFor('l-headwall-express'))"),/>Anticipated weather impact</);
+ assert.equal(run("opensLabel(reportFor('l-headwall-express'))"),'Anticipated weather impact');
 });

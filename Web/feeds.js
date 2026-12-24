@@ -20,7 +20,7 @@ const canRide=r=>r?.status==='open'||r?.status==='partial';
 // Scheduled, delayed, or closed with a reported opening time still ahead today.
 const waitingToOpen=(r,clock=TahoeHours.windowAt())=>!!r&&!canRide(r)&&!pastSchedule(r,clock)&&(r.status==='scheduled'||r.status==='delayed'||r.status==='closed'&&r.opens!=null&&r.opens>clock.minute);
 // What a lift's tag says: the resort's own wording for holds, delays and new statuses.
-const statusText=r=>r.weather?'Weather impact':r.label||statusWords[r.status]||'Unconfirmed';
+const statusText=r=>r.label||(r.weather?'Anticipated weather impact':'')||statusWords[r.status]||'Unconfirmed';
 const opensLabel=r=>r.status==='delayed'?statusText(r):r.opens!=null?'Opens '+TahoeHours.time(r.opens):'Scheduled';
 const stampMs=s=>{let v=Number(s)||Date.parse(s);return v<1e11?v*1000:v};
 // The reported day window, in minutes after midnight Pacific.
