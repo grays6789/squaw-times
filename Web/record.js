@@ -229,6 +229,20 @@ async function endGPS(stopNative=true){
  render(true);if(q.points.length){const geo=q.points.filter(p=>inMap([p.lng,p.lat])).map(p=>[p.lng,p.lat]);if(geo.length)atlas.fit(geo);else atlas.home();localCount(q);state.myPasses=true;const saved=await saveRecord(true);if(saved)toast('Day saved on this device.');if(sessionKey===finishedKey)await submitTrack(q,true);sync()}else toast('No GPS fixes to save.');
  if(!engine)shareWaits=shareHits=false;
 }
+// A day that began by itself has no screen until the app is opened. Show it then,
+// and again after a while away. A quick switch between apps leaves the page alone.
+const LONG_AWAY=10*60000;
+let startedItself=false,leftAt=0;
+function showRecording(){
+ hideModal();stopHour();
+ state.tab='day';state.open=true;state.expanded=false;state.sel=null;state.focus=null;state.cursor=null;state.fromList=false;
+ render(true)
+}
+function appVisible(visible){
+ if(!visible){leftAt=Date.now();return}
+ if(leftAt&&Date.now()-leftAt>=LONG_AWAY&&startedItself&&isTracking())showRecording();
+ leftAt=0
+}
 function initNative(){
  if(!nativeApp)return;
  addEventListener('squaw-gps',e=>receive(e.detail));
@@ -244,7 +258,8 @@ function initNative(){
    // A new day can begin while an earlier one is still loading. The app sends that one again.
    if(engine&&nativeSession&&session&&session!==nativeSession)engine=null;
    if(!engine){
-    readySession();
+    readySession();startedItself=!!auto;
+    if(auto)showRecording();
     // The iPhone keeps the choice made for this day and may already be sharing.
     shareWaits=!!sharing?.waits;shareHits=!!sharing?.passes;
     if(auto&&status==='recording')toast(e.detail.start>Date.now()?'Your ski day starts recording at 9:00 AM.':'Your ski day started automatically.')

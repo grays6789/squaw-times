@@ -19,7 +19,7 @@ const ctx = {
   matchMedia: () => ({matches: true}),
   localStorage: {getItem: k => local[k], setItem: (k,v) => { local[k] = v }},
   toast: () => {}, atlas: {fit(){}, center(){}, refresh(){}}, render: () => {},
-  dialogName: '', hideModal: () => {}, refreshInfo: () => {},
+  dialogName: '', hideModal: () => { ctx.closed = (ctx.closed || 0) + 1 }, stopHour: () => {}, refreshInfo: () => {},
   fakeStore: async (method, key, val) => {
     if (method === 'put') tracks.set(key, structuredClone(val));
     if (method === 'get') return structuredClone(tracks.get(key));
@@ -138,6 +138,20 @@ assert.equal(requests[0].action,'latest');
   assert.equal(run('startsAt'), 0);
   fire('state', {status: 'idle', session: '', autoStart: auto});
   await new Promise(resolve => setImmediate(resolve));
+  // Opening the app during an automatic day lands on the recording screen.
+  run("state.tab='map'"); ctx.closed = 0;
+  fire('state', {status: 'recording', session: 'itself', auto: true, autoStart: auto});
+  assert.equal(run('state.tab'), 'day');
+  assert.ok(ctx.closed, 'a menu left open must not cover it');
+  // A quick look at another app keeps the page. A long time away does not.
+  run("state.tab='lifts';appVisible(false);leftAt-=60000;appVisible(true)");
+  assert.equal(run('state.tab'), 'lifts');
+  run('appVisible(false);leftAt-=LONG_AWAY;appVisible(true)');
+  assert.equal(run('state.tab'), 'day');
+  fire('state', {status: 'idle', session: '', autoStart: auto});
+  await new Promise(resolve => setImmediate(resolve));
+  run("state.tab='lifts';appVisible(false);leftAt-=LONG_AWAY;appVisible(true)");
+  assert.equal(run('state.tab'), 'lifts', 'nothing is recording');
   // A village stop without skiing leaves nothing behind.
   fire('state', {status: 'recording', session: 'coffee', auto: true, autoStart: auto});
   for (const p of pts.slice(0, 5)) fire('gps', p);
