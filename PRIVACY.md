@@ -1,6 +1,6 @@
 # KT Times privacy policy
 
-Effective December 22, 2026 · [Contact support](mailto:Grayson@tigertail.design) · [Support](SUPPORT.md)
+Effective December 25, 2026 · [Contact support](mailto:Grayson@tigertail.design) · [Support](SUPPORT.md)
 
 KT Times is an independent ski tracker for Palisades Tahoe and Alpine. **You can view available lift waits without giving the app your location or sharing a recording.** Recording and enabling notifications are separate choices. When you record, sharing lift waits and pass counts is on by default. No name or account is attached, but when few people have shared, a pass count may still show others where and when you skied. You can turn either off before you start or at any time.
 
@@ -36,6 +36,7 @@ On first launch the iPhone app joins the KT Times community board without an inv
 
 - **kttimes.app** is hosted on Cloudflare. The public lift list and map don’t record ski days. If you ask the browser to find you on the map, it can request your current location for that view. The web edition stores preferences, favorites and cached lift information in your browser. The site uses no advertising or analytics cookies.
 - **Lift information.** KT Times checks its Cloudflare service for resort and Icecoast lift status and contacts Snowlist for modeled waits. Our server requests reports from the resort’s public lift feed and Icecoast without forwarding your IP address. These providers don’t receive your GPS track or ski reports from the app. Network services receive ordinary connection information, including your IP address. External links follow the destination site’s privacy practices.
+- **App updates.** When you open the iPhone app, it asks Apple’s App Store which version of KT Times is current, and shows the App Store’s update page if yours is older. The request contains only the app’s public App Store ID, and Apple receives ordinary connection information, including your IP address.
 - **Private web preview.** This separate test version stores recordings locally in your browser. Its hosting service uses a daily code derived from your signed-in identity for contributions. It is separate from the iPhone group server.
 - **Support.** If you email us, we receive your address and what you choose to send. We use that information to respond and troubleshoot. Please leave out passwords, invitation tokens and GPS files.
 

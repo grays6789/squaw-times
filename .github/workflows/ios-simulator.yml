@@ -37,6 +37,7 @@ jobs:
           node Tests/bridge.cjs
           node Tests/pairing.cjs
           bash Tests/arrival.sh
+          bash Tests/update.sh
           node Tests/community-join.cjs
           node --test Tests/lifts.cjs
           if [[ -f Server/test.mjs ]]; then node Server/test.mjs; fi

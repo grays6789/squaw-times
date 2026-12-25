@@ -15,6 +15,9 @@ struct SquawTimesApp: App {
                     if phase == .active {
                         recorder.activeAgain()
                         LiftAlerts.shared.restore()
+                        AppUpdate.shared.opened(recorder)
+                    } else if phase == .background {
+                        AppUpdate.shared.leftApp()
                     }
                 }
         }
