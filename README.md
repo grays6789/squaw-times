@@ -75,7 +75,7 @@ Before distribution, verify the build, physical background operation, battery us
 
 ## Website
 
-[kttimes.app](https://kttimes.app) is built from `site/` by `node site/build.mjs` into `_site/`. The privacy and support pages are generated from PRIVACY.md and SUPPORT.md, so edit those files rather than the HTML. `/lifts/` is a web edition of the app built from Web/ with recording, My day, traffic and alerts turned off (`webEdition` in Web/board.js); those actions point to the App Store instead. Pushing to main deploys the site to the `kttimes-site` Cloudflare Worker with static assets (`.github/workflows/website.yml`, `site/wrangler.jsonc`) using the same Cloudflare secrets as the status service. Set `APP_STORE_URL` at the top of site/build.mjs once the App Store listing is live.
+[kttimes.app](https://kttimes.app) is built from `site/` by `node site/build.mjs` into `_site/`. The privacy and support pages are generated from PRIVACY.md and SUPPORT.md, so edit those files rather than the HTML. `/lifts/` is a web edition of the app built from Web/ with recording, My day, traffic and alerts turned off (`webEdition` in Web/board.js); those actions point to the App Store instead. Pushing to main deploys the site to the `kttimes-site` Cloudflare Worker with static assets (`.github/workflows/website.yml`, `site/wrangler.jsonc`) using the same Cloudflare secrets as the status service. The App Store link is `APP_STORE_URL` at the top of site/build.mjs.
 
 ## Development
 
