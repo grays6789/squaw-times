@@ -130,6 +130,7 @@ render(true);atlas.start();initNative();initAlerts();initGroup();sync();schedule
 setTimeout(recountRuns,3000);
 setInterval(()=>{if(!document.hidden){rollDate();if(state.day===today())sync()}},30000);
 document.addEventListener('visibilitychange',()=>{
+ appVisible(!document.hidden);
  if(document.hidden){clearTimeout(operationsWake);if(engine)saveRecord(false)}
  else{rollDate();scheduleOperations();render();sync()}
 });
