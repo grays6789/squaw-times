@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 // Paste the App Store link here once Apple approves the listing,
 // e.g. 'https://apps.apple.com/us/app/kt-times/id1234567890'.
 // While it is empty the site shows "Coming soon to the App Store".
-export const APP_STORE_URL = '';
+export const APP_STORE_URL = 'https://apps.apple.com/us/app/kt-times-tahoe-lift-lines/id6850002835';
 
 export const DOMAIN = 'kttimes.app';
 export const SUPPORT_EMAIL = 'Grayson@tigertail.design';
@@ -96,6 +96,7 @@ function page({ path, title, description, body }) {
 <meta name="description" content="${description}">
 <link rel="canonical" href="${url}">
 <meta name="theme-color" content="#0e2b3c">
+${APP_STORE_URL ? `<meta name="apple-itunes-app" content="app-id=${APP_STORE_URL.match(/id(\d+)/)[1]}">` : ''}
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="KT Times">
 <meta property="og:title" content="${title}">
