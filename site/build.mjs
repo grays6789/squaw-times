@@ -126,7 +126,12 @@ ${path === '/' ? `<script>
 // People who ask their device for less motion get the still image, with the video a tap away.
 (function () {
   var v = document.querySelector('.show video');
-  if (!v || !window.matchMedia || !matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  if (!v) return;
+  // Keep the opening frame clear, with sound and playback controls on interaction.
+  function enableControls() { v.controls = true; }
+  v.addEventListener('pointerenter', enableControls, {once:true});
+  v.addEventListener('focus', enableControls, {once:true});
+  if (!window.matchMedia || !matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   v.removeAttribute('autoplay'); v.pause(); v.controls = true;
 })();
 </script>
@@ -165,7 +170,7 @@ function home() {
 <p class="web">Not on your phone? <a href="/lifts/">See today's lifts in your browser</a>.</p>
 </div>
 </div></section>
-<section class="show"><video src="/assets/showcase.mp4" poster="/assets/showcase.jpg" autoplay muted loop playsinline preload="auto" width="1920" height="1080" aria-label="KT Times in action: live lift waits, lift details and the offline trail map for Palisades and Alpine"></video></section>
+<section class="show"><video src="/assets/showcase.mp4?v=lift-board-2" poster="/assets/showcase.jpg?v=lift-board-2" tabindex="0" autoplay muted loop playsinline preload="auto" width="1920" height="1080" aria-label="KT Times demonstration with example wait times. See how skiers contribute live lift waits, sort by wait time, check the map and replay a ski day."></video></section>
 <section class="what"><div class="wrap">
 <h2>What's in it</h2>
 <dl>
